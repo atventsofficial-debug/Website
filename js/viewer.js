@@ -17,6 +17,7 @@ import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } fr
 import { $, esc, icon, state, QUALITY, spotStats, share, toast } from './ui.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
+import { startIntro, endIntro } from './coach.js';
 import { bindChat, closeChat, syncChat } from './chat.js';
 import { loadMates, matesBlock, bindMates, mateTags, resetMates, mates, startMatesLive, fanCardHtml, fillMatesList } from './fans.js';
 
@@ -214,7 +215,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   if (state.tour) cat = null;
   closePeek();
   if (state.venue?.eventId === id && state.scene) {
-    if (state.tour) { startTour(); return; }
+    if (state.tour) { startTour(); startIntro(); return; }
     state.filter = venue.catById[cat] ? cat : null;
     state.scene.setFilter(state.filter);
     // Back from the tour, which emptied the stands: the crowd as the fan had it.
@@ -268,13 +269,14 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   paintViewer();
   setMode('overview');
   loading.classList.add('gone');
-  if (state.tour) startTour();
+  if (state.tour) { startTour(); startIntro(); }
   showShared();
   paintCompare();
 }
 
 // Drop the scene when leaving the viewer: it is heavy.
 export function closeViewer() {
+  endIntro();
   state.tour = null;
   state.compare = [];
   paintCompare();
