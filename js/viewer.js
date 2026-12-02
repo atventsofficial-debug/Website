@@ -37,6 +37,16 @@ const tourPass = () => (state.tour ? passes.get(state.tour.id) : null);
 // second and names the first.
 const ticketSeat = () => seatOf(tourPass()?.seat);
 const tourSeat = () => placeSeat(state.venue, ticketSeat(), numberingOf(state.venue, tourPass()));
+// The fan's own seat outside the tour, with a confirmed pass of this concert: always A in Compare.
+const ownSeat = () => {
+  const p = state.tour ? tourPass() : pass();
+  if (p?.status !== 'confirmed') return null;
+  const s = placeSeat(state.venue, seatOf(p.seat), numberingOf(state.venue, p)) || null;
+  state.ownSeat = s?.id || '';
+  return s;
+};
+// Run once the camera is back over the venue (setMode).
+let onOverview = null;
 // Seats drawn in coral: the fan's own seat once the tour shows their category, and a seat a
 // friend sent.
 const markedIds = () => [
@@ -215,7 +225,8 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   if (state.tour) cat = null;
   closePeek();
   if (state.venue?.eventId === id && state.scene) {
-    if (state.tour) { startTour(); startIntro(); return; }
+    // Back into the tour (from Compare too): the tray goes, so the tour's panel shows again.
+    if (state.tour) { state.compare = []; paintCompare(); startTour(); startIntro(); return; }
     state.filter = venue.catById[cat] ? cat : null;
     state.scene.setFilter(state.filter);
     // Back from the tour, which emptied the stands: the crowd as the fan had it.
@@ -223,10 +234,16 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
     paintViewer();
     const go = seatOf(sitNext);
     sitNext = null;
-    if (go && canView(venue)) state.scene.flyToSeat(go);
-    else if (go) peek(go);
-    else showShared();
+    const after = () => {
+      if (go && canView(venue)) state.scene.flyToSeat(go);
+      else if (go) peek(go);
+      else showShared();
+    };
+    // From the tour's seat straight to Compare: up over the venue first, so the tray and the
+    // seat's card sit over the map and not over a view from a seat the fan has left.
+    if (state.scene.mode !== 'overview') { onOverview = after; state.scene.backToOverview(); } else after();
     paintCompare();
+    syncCompareBtn();
     return;
   }
   const loading = $('#loading');
@@ -272,6 +289,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   if (state.tour) { startTour(); startIntro(); }
   showShared();
   paintCompare();
+  syncCompareBtn();
 }
 
 // Drop the scene when leaving the viewer: it is heavy.
@@ -412,6 +430,7 @@ function setMode(mode, seat) {
   $('#zoom').hidden = mode !== 'seat' && mode !== 'overview';
   showModeFor(mode);
   paintAccess({ tourSeat });
+  if (mode === 'overview' && onOverview) { const go = onOverview; onOverview = null; go(); }
   // Show mode or the camera, asked for before the seat: once there.
   if (mode === 'seat' && state.tour?.after) {
     const after = state.tour.after;
@@ -453,6 +472,26 @@ function closePeek() {
   state.scene?.setMine(markedIds());
 }
 
+// A seat into Compare from its card. With a pass of this concert the fan's own seat is A and
+// stays A: the tapped seat becomes B (or replaces B). Once there are two the card steps aside,
+// so the tray (top right on a computer, the top on a phone) is what the fan reads next.
+function addToCompare(s) {
+  const mine = ownSeat(), ids = compareIds();
+  if (mine && s.id !== mine.id && (!ids.length || ids[0] === mine.id)) state.compare = [mine.id];
+  addCompare(s, () => {
+    if (compareIds().length === 2) { closePeek(); if (state.scene?.mode === 'seat') state.scene.backToOverview(); }
+    else if (state.viewing || state.peek) fillSeatCard(s);
+    state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]);
+  });
+  syncCompareBtn();
+}
+const cmpLabel = seat => {
+  const ids = compareIds(), mine = ownSeat();
+  if (ids.includes(seat.id)) return `In Compare as ${'AB'[ids.indexOf(seat.id)]}`;
+  if (mine && seat.id !== mine.id && (!ids.length || ids[0] === mine.id)) return 'Compare with my seat';
+  return ids.length === 1 ? 'Compare with A' : 'Compare';
+};
+
 function fillSeatCard(seat) {
   queueMicrotask(() => paintAccess({ tourSeat }));
   const v = state.venue, e = v.meta, cat = v.catById[seat.cat], p = pass();
@@ -479,15 +518,15 @@ function fillSeatCard(seat) {
       ? `<a class="btn btn-coral" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a>${up ? `<a class="btn btn-line" href="#upgrade-${esc(up.id)}">Upgrade to Plus · ${formatFee(UPGRADE_FEE)}</a>` : ''}`
       : p?.status === 'checking' ? `<a class="btn btn-line" href="#passes">${icon('i-clock')}Waiting for payment</a>`
         : `<a class="btn btn-coral" href="#unlock-${e.id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line')}`;
-    $('#sc-actions').insertAdjacentHTML('beforeend', `<button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${compareIds().length === 1 && !compareIds().includes(seat.id) ? 'Compare with A' : 'Compare'}</button>`);
-    if (p?.status === 'confirmed') $('#sc-dist').textContent = 'Your pass opens your own seat. Tap Compare to set this one beside it.';
+    $('#sc-actions').insertAdjacentHTML('beforeend', `<button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${esc(cmpLabel(seat))}</button>`);
+    if (p?.status === 'confirmed') $('#sc-dist').textContent = mine ? 'Your own seat. Tap another seat to compare it with this one.' : 'Your pass opens your own seat. Tap Compare to set this one beside it.';
     return;
   }
   $('#sc-actions').innerHTML = `
     <button class="btn btn-line" type="button" data-act="back">${icon('i-back')}Back to the map</button>
     ${p ? `<button class="btn ${mine ? 'btn-line' : 'btn-coral'}" type="button" data-act="mine" aria-pressed="${mine}">${icon(mine ? 'i-minus' : 'i-check', 'lead')}${mine ? 'Not my seat' : 'This is my seat'}</button>` : ''}
     <button class="btn btn-line" type="button" data-act="share">${icon('i-share')}Share</button>
-    <button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${compareIds().length === 1 && !compareIds().includes(seat.id) ? 'Compare with A' : 'Compare'}</button>`;
+    <button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${esc(cmpLabel(seat))}</button>`;
 }
 
 function showTooltip(seat, ev) {
@@ -517,6 +556,9 @@ export function bindViewer() {
   // Likewise the seat's card, under the buttons on a phone while sitting in a seat.
   const seatCard = $('#seatcard');
   if (seatCard && window.ResizeObserver) new ResizeObserver(() => seatCard.parentElement.style.setProperty('--seat-h', `${seatCard.offsetHeight}px`)).observe(seatCard);
+  // And the Compare tray, a sheet at the foot on a phone: the rail sits above it.
+  const cmpBox = $('#compare');
+  if (cmpBox && window.ResizeObserver) new ResizeObserver(() => cmpBox.parentElement.style.setProperty('--cmp-h', `${cmpBox.offsetHeight}px`)).observe(cmpBox);
   // And the event's card, above them (gone in a seat and in the seat tour).
   const evCard = $('#stage .event-card');
   if (evCard && window.ResizeObserver) new ResizeObserver(() => evCard.parentElement.style.setProperty('--card-h', `${evCard.offsetHeight ? evCard.offsetHeight + 16 : 0}px`)).observe(evCard);
@@ -559,7 +601,7 @@ export function bindViewer() {
     if (act === 'back') state.scene?.backToOverview();
   });
   bindMates($('#app-side'), { pass: matesPass, repaint: paintViewer });
-  bindCompare({ repaint: () => { state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); if (state.viewing || state.peek) fillSeatCard(state.viewing || state.peek); } });
+  bindCompare({ repaint: () => { syncCompareBtn(); state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); if (state.viewing || state.peek) fillSeatCard(state.viewing || state.peek); } });
   bindShow();
   bindSetlist();
   bindChat({ pass: matesPass, chip: chatChip });
@@ -595,7 +637,7 @@ export function bindViewer() {
   $('#sc-actions').addEventListener('click', e => {
     const act = e.target.closest('[data-act]')?.dataset.act, s = state.viewing || state.peek;
     if (act === 'back') state.scene?.backToOverview();
-    if (act === 'compare' && s) { addCompare(s, () => { state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); fillSeatCard(s); }); return; }
+    if (act === 'compare' && s) { addToCompare(s); return; }
     if (!s) return;
     if (act === 'mine' && pass()) {
       toggleSeat(pass(), s.id);   // saves the pass: the 'passes' event paints the panels again
@@ -693,7 +735,7 @@ function compareFromTour(seat, mine) {
 }
 const plusHint = p => (p?.plan === 'plus' ? '<p class="fine">With 3D Pass Plus, tap any other seat to compare it with yours.</p>' : '');
 // The way out of the tour to Compare, for a Plus pass: in the panel over the venue and in the seat.
-const compareBtn = p => (p?.plan === 'plus' ? `<a class="btn btn-line btn-sm" href="#seats-${esc(p.eventId)}">${icon('i-eye', 'lead')}<span class="btn-t">Compare seats</span></a>` : '');
+const compareBtn = p => (p?.plan === 'plus' ? `<a class="btn btn-line btn-sm" href="#seats-${esc(p.eventId)}" data-cmp-go>${icon('i-eye', 'lead')}<span class="btn-t">Compare seats</span></a>` : '');
 
 // The venue numbers another way: the fan's seat moves to where their ticket's row and number
 // are counted the venue's way, and the view follows it. Setting a rule lets go of a seat the
@@ -869,8 +911,17 @@ function syncCapture() {
   if (b) b.hidden = !(t && !t.fan && !t.fanBlock);
   // Compare seats, for a Plus pass: a button in the bar along the top on a computer, on the
   // left beside Crowd (a phone has it in the panel, in the seat).
-  const c = $('#t-compare'), p = tourPass();
-  if (c) { c.hidden = !(t && p?.plan === 'plus'); if (p) c.href = `#seats-${p.eventId}`; }
+  syncCompareBtn();
+}
+function syncCompareBtn() {
+  const c = $('#t-compare');
+  if (!c) return;
+  const p = state.tour ? tourPass() : pass();
+  c.hidden = !(state.venue && p?.plan === 'plus' && p.status === 'confirmed');
+  if (p) c.href = `#seats-${p.eventId}`;
+  const on = !state.tour && !$('#compare')?.hidden;
+  c.classList.toggle('is-on', on);
+  c.setAttribute('aria-pressed', String(on));
 }
 function sitFor(what) {
   const s = state.tour && tourSeat();
@@ -880,6 +931,21 @@ function sitFor(what) {
   if (state.scene.mode === 'overview') state.scene.flyToSeat(s);
 }
 function bindTabs() {
+  // Compare seats from the tour: the fan's own seat goes in as A, so the tray opens over the
+  // venue at once and asks only for the second seat (it used to open on nothing).
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#t-compare, [data-cmp-go]') || state.view !== 'seats') return;
+    const mine = ownSeat();
+    if (state.tour) { if (mine) setCompare([mine.id]); return; }
+    // Already over the venue: the button opens the tray with the fan's seat as A, or closes it.
+    e.preventDefault();
+    if (compareIds().length) state.compare = [];
+    else if (mine) setCompare([mine.id]);
+    closePeek();
+    paintCompare();
+    syncCompareBtn();
+    state.scene?.setMine(markedIds());
+  }, true);
   $('#t-capture')?.addEventListener('click', () => { if (state.tour && state.scene?.mode !== 'seat') sitFor('capture'); else capture(); });
   document.addEventListener('atv:sit', e => sitFor(e.detail));
   const watch = new MutationObserver(placeTabs);
