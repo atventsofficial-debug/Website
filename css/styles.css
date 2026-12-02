@@ -1004,6 +1004,8 @@ body[data-mode="fans"] [data-for="partners"], body[data-mode="partners"] [data-f
   /* A panel's button while the panel is open: white, the way a chosen category is, with a
      point under it towards its panel. */
   .tools .sq.sq-drop.is-on, .tools .sq.sq-drop.is-on:hover { background: #f4f0ee; color: var(--ink); }
+  /* Compare seats while its tray is open: white like an open panel's button. */
+  .tools #t-compare.is-on, .tools #t-compare.is-on:hover { background: #f4f0ee; color: var(--ink); }
   .tools .sq.sq-drop.is-on::before { content: ""; position: absolute; left: 50%; top: calc(100% + 16px); width: 18px; height: 9px; margin-left: -9px; background: var(--glass-2, rgba(24, 21, 21, 0.86)); clip-path: polygon(50% 0, 100% 100%, 0 100%); pointer-events: none; }
   /* A Plus button on a seat pass keeps its icon and word, with a small lock on the icon's
      corner, as on a phone; a tap goes to pay. */
@@ -3192,7 +3194,7 @@ html.lang-swap body { opacity: .35; }
 .compare::-webkit-scrollbar, .show-panel::-webkit-scrollbar { display: none; }
 .compare h2, .show-panel h2 { margin-top: 10px; font: 900 24px/0.95 var(--display); font-stretch: 118%; letter-spacing: -0.03em; text-transform: uppercase; }
 
-.compare { right: max(16px, env(safe-area-inset-right, 0px)); top: 80px; width: 372px; max-height: calc(100% - 112px); }
+.compare { right: max(16px, env(safe-area-inset-right, 0px)); top: 80px; width: 400px; max-height: calc(100% - 112px); }
 .stage.has-compare .app-side { opacity: 0; pointer-events: none; transform: translateY(8px); }
 .cmp-head { display: flex; align-items: flex-start; gap: var(--s3); }
 .cmp-head > div { flex: 1; min-width: 0; }
@@ -3204,7 +3206,15 @@ html.lang-swap body { opacity: .35; }
 .cmp-tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-tag b { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--coral); color: #fff; font: 800 10px/1 var(--display); letter-spacing: 0; }
 .cmp-seat.is-best .cmp-tag { color: var(--coral-3); }
-.cmp-name { font: 900 17px/1 var(--display); font-stretch: 112%; letter-spacing: -0.02em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-name { font: 900 16px/1.02 var(--display); font-stretch: 112%; letter-spacing: -0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.cmp-tag em { flex: none; padding: 3px 6px; border-radius: 999px; background: rgba(236, 84, 70, 0.16); color: var(--coral); font: 700 8px/1 var(--display); font-style: normal; letter-spacing: 0.12em; }
+.cmp-seat.is-best .cmp-tag em { background: rgba(236, 84, 70, 0.12); }
+.cmp-drop { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: inherit; cursor: pointer; }
+.cmp-drop svg { width: 11px; height: 11px; }
+.cmp-seat.is-best .cmp-drop { background: rgba(0, 0, 0, 0.08); color: var(--ink); }
+.cmp-sit.is-one { grid-template-columns: 1fr; }
+.cmp-sit.is-one:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.cmp-sit .btn { min-width: 0; padding: 0 10px; white-space: nowrap; }
 .cmp-spot { font: 600 10px/1.2 var(--mono); text-transform: uppercase; color: var(--muted); }
 .cmp-seat.is-best .cmp-spot { color: var(--ink-muted); }
 .cmp-score { display: flex; align-items: flex-end; gap: 8px; margin-top: 6px; }
@@ -3292,7 +3302,21 @@ html.lang-swap body { opacity: .35; }
 @media (max-width: 960px) {
   .stage.has-compare .sections { opacity: 0; pointer-events: none; }
   .compare, .show-panel { background: rgba(22, 20, 20, 0.98); }
-  .compare { top: 64px; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: auto; max-height: calc(100% - 92px); padding: var(--s4); z-index: 8; }
+  /* On a phone the tray is a sheet at the foot, where the tour's panel was, so the venue stays
+     in sight above it; the seat's card takes its place while it is open, and the rail on the
+     left sits above whichever is there. */
+  .compare { top: auto; bottom: max(12px, env(safe-area-inset-bottom, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: auto; max-height: calc(100% - 92px); padding: var(--s4); gap: var(--s3); z-index: 8; }
+  .stage.is-peek .compare { display: none; }
+  .stage.has-compare:not(.is-peek):not(.is-seat) .tools { bottom: calc(var(--cmp-h, 0px) + max(12px, env(safe-area-inset-bottom, 0px)) + 20px); }
+  .stage.has-compare .event-card { opacity: 0; pointer-events: none; }
+  /* With the tray up the rail keeps Crowd and Chat, as in the tour, so it fits above it. */
+  .stage.has-compare:not(.is-seat) .tools :is(#t-access, #set-btn, #show-btn, #eye-btn) { display: none; }
+  .compare h2 { margin-top: 6px; }
+  .cmp-lede { margin-top: 4px; font-size: 13px; }
+  .cmp-seat { padding: 10px 12px 12px; }
+  .cmp-score b { font-size: 28px; }
+  .cmp-rows div { padding: 5px 0; }
+  .cmp-note { display: none; }
   .compare h2, .show-panel h2 { font-size: 20px; }
   .show-panel { top: auto; bottom: max(12px, env(safe-area-inset-bottom, 0px)); transform: none; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: auto; max-height: 62%; padding: var(--s4); z-index: 8; }
 }

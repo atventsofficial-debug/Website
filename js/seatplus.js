@@ -11,7 +11,7 @@
 // Eye height: from a seat, how tall the fan is and how tall the people a few rows in front
 // are, so the view is the one they will have on the night (or a clearer one). Plus too.
 import { formatFee, PLUS_FEE, UPGRADE_FEE } from './rules.js';
-import { canView, plusOpen, plusOnSale, upgradable } from './passes.js';
+import { activePass, canView, plusOpen, plusOnSale, upgradable } from './passes.js';
 import { compareSeats, pairText } from './compare.js';
 import { accessOf, wayIn } from './access.js';
 import { $, esc, icon, state, share, toast } from './ui.js';
@@ -56,13 +56,15 @@ export function paintCompare() {
   $('#stage')?.classList.toggle('has-compare', !box.hidden);
   if (box.hidden) return;
   const v = state.venue, seats = ids.map(seatOf), open = canView(v);
+  // The fan's own pass for this concert: its seat is A, and the tray leads back to its view.
+  const own = !v.meta.demo ? activePass(v.eventId) : null, ownOk = own?.status === 'confirmed';
   const r = seats.length === 2 ? compareSeats(v, seats[0], seats[1]) : null;
   const title = !r ? 'Pick a second seat' : r.best < 0 ? 'A close call' : `Seat ${'AB'[r.best]} sees more`;
-  const lede = !r ? 'Tap any seat on the map, then Compare on its card.'
+  const lede = !r ? (ownOk ? 'Your seat is A. Tap any other seat on the map, then Compare on its card.' : 'Tap any seat on the map, then Compare on its card.')
     : r.value >= 0 && r.value !== r.best ? `Seat ${'AB'[r.value]} is the better value for the price.`
       : r.best < 0 ? 'Both seats see the stage about as well.' : 'Nearer, straighter on, or both.';
   const card = (s, i) => `<div class="cmp-seat${r?.best === i ? ' is-best' : ''}">
-      <p class="cmp-tag"><b>${'AB'[i]}</b><span>${esc(v.catById[s.cat]?.name || '')}</span></p>
+      <p class="cmp-tag"><b>${'AB'[i]}</b><span>${esc(v.catById[s.cat]?.name || '')}</span>${i === 0 && ownOk && s.id === state.ownSeat ? '<em>Mine</em>' : ''}${i === 1 ? `<button class="cmp-drop" type="button" data-cmp="drop" data-seat="${esc(s.id)}" aria-label="Remove seat B" title="Remove seat B">${icon('i-x')}</button>` : ''}</p>
       <p class="cmp-name">${esc(s.secName)}</p>
       <p class="cmp-spot mono">${s.standing ? 'Free standing' : `Row ${esc(s.row)} · Seat ${esc(String(s.num))}`}</p>
       ${r ? `<p class="cmp-score"><b>${r.score[i]}</b><span>View score</span></p>` : ''}
@@ -80,7 +82,10 @@ export function paintCompare() {
       ${row('Price', a.price == null ? '—' : fmtRp(a.price), b.price == null ? '—' : fmtRp(b.price), a.price != null && b.price != null ? lower(a.price, b.price, 1) : -1)}
     </dl>`;
   }
-  const sit = open && seats.length ? `<div class="cmp-sit">${seats.map((s, i) => `<button class="btn ${i === 0 ? 'btn-coral' : 'btn-line'} btn-sm" type="button" data-cmp="sit" data-seat="${esc(s.id)}">Sit in ${'AB'[i]}</button>`).join('')}</div>` : '';
+  const shareBtn = `<button class="btn btn-line btn-sm" type="button" data-cmp="share">${icon('i-share')}Share this pair</button>`;
+  const sit = open && seats.length ? `<div class="cmp-sit">${seats.map((s, i) => `<button class="btn ${i === 0 ? 'btn-coral' : 'btn-line'} btn-sm" type="button" data-cmp="sit" data-seat="${esc(s.id)}">Sit in ${'AB'[i]}</button>`).join('')}</div>`
+    // A pass opens only the fan's own seat: the way back to it, from the tray.
+    : ownOk ? `<div class="cmp-sit is-one"><a class="btn btn-coral btn-sm" href="#tour-${esc(own.id)}">${icon('i-seat', 'lead')}Back to my seat view</a>${r ? shareBtn : ''}</div>` : '';
   box.innerHTML = `<div class="cmp-head">
       <div><p class="eyebrow">${icon('i-compare')}Compare seats</p><h2>${esc(title)}</h2><p class="cmp-lede">${esc(lede)}</p></div>
       <button class="sq sq-sm" type="button" data-cmp="close" aria-label="Close compare"><svg><use href="#i-x"/></svg></button>
@@ -88,8 +93,7 @@ export function paintCompare() {
     <div class="cmp-seats">${seats.map(card).join('')}${seats.length < 2 ? empty : ''}</div>
     ${rows}
     ${sit}
-    ${r ? `<div class="cmp-foot">
-      <button class="btn btn-line btn-sm" type="button" data-cmp="share">${icon('i-share')}Share this pair</button></div>
+    ${r ? `${sit.includes('data-cmp="share"') ? '' : `<div class="cmp-foot">${shareBtn}</div>`}
     <p class="cmp-note mono">Measured from the 3D model. The real layout on the day may differ.</p>` : ''}`;
 }
 
