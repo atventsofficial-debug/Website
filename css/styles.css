@@ -996,6 +996,7 @@ body[data-mode="fans"] [data-for="partners"], body[data-mode="partners"] [data-f
   #stage .tools { top: var(--bar-t); bottom: auto; left: calc(14px + 10px + 40px + 8px); right: calc(14px + 10px + 40px + 8px); height: var(--bar-h); z-index: 7; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 4px; }
   #stage .tools::after { content: ""; order: 50; flex: 1 1 0; min-width: 0; }
   .tools-g { display: contents; }
+  .tools #t-walk { order: 5; }   /* walk mode: first on the left, beside directions */
   .tools #t-access { order: 10; }
   .tools #t-crowd { order: 20; }
   .tools #t-compare { order: 25; text-decoration: none; }
@@ -1057,11 +1058,11 @@ body[data-mode="fans"] [data-for="partners"], body[data-mode="partners"] [data-f
   .stage.is-tight .tools .sq:not(.is-on.sq-drop):not(.zoom .sq) { padding: 0 11px; }
   .stage.is-tight .tools .sq-lock { left: 20px; }
   /* Only one side short of room: that side's buttons alone give up their words. */
-  .stage.is-tight-l .tools :is(#t-access, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop) .sq-t,
+  .stage.is-tight-l .tools :is(#t-walk, #t-access, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop) .sq-t,
   .stage.is-tight-r .tools :is(#set-btn, #show-btn, #eye-btn, #t-capture, #t-reset):not(.is-on.sq-drop) .sq-t { display: none; }
-  .stage.is-tight-l .tools :is(#t-access, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop),
+  .stage.is-tight-l .tools :is(#t-walk, #t-access, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop),
   .stage.is-tight-r .tools :is(#set-btn, #show-btn, #eye-btn, #t-capture, #t-reset):not(.is-on.sq-drop) { padding: 0 11px; }
-  .stage.is-tight-l .tools :is(#t-access, #chat-btn, #t-crowd, #t-compare) .sq-lock,
+  .stage.is-tight-l .tools :is(#t-walk, #t-access, #chat-btn, #t-crowd, #t-compare) .sq-lock,
   .stage.is-tight-r .tools :is(#set-btn, #show-btn, #eye-btn, #t-capture, #t-reset) .sq-lock { left: 20px; }
 }
 @media (max-width: 960px) {
