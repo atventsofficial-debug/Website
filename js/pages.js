@@ -1746,7 +1746,7 @@ function passCard(p, { actions = true } = {}) {
 // rows that open in place (a), one block per concert with small stubs (b), and a list with
 // the pass beside it (c). localStorage 'atvents:passlayout' picks one; (a) by default.
 const pl = { q: '', when: 'all', open: new Set(), sel: '', sheet: '', tab: '' };
-const LAYOUTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+const LAYOUTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
 const passLayout = () => { try { const v = localStorage.getItem('atvents:passlayout'); return LAYOUTS.includes(v) ? v : 'a'; } catch { return 'a'; } };
 const MANY = 3;
 function passFacts(p) {
@@ -1917,9 +1917,50 @@ function layoutI(list) {
     }).join('')}
   </div>`;
 }
+// Concert chips: a tap fills the search with that concert.
+function plChips(list) {
+  const seen = new Map();
+  list.forEach(p => { const e = eventMeta(p.eventId); seen.set(e.title, (seen.get(e.title) || 0) + 1); });
+  return `<div class="pl-cchips">${[...seen].map(([t, n]) => `<button type="button" class="pl-cchip${pl.q === t ? ' is-on' : ''}" data-pl-chip="${esc(t)}">${esc(t)}<span>${n}</span></button>`).join('')}</div>`;
+}
+const plGroups = list => {
+  const g = new Map();
+  list.forEach(p => { const k = eventMeta(p.eventId).title; if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
+  return [...g];
+};
+// (j) The same ticket, shorter: no note, the seat facts on one line, three to a row.
+function layoutJ(list) {
+  return `${plChips(list)}<div class="pl-tickets">${list.map(p => `<div class="pl-tw" ${plAttrs(p, passFacts(p))}>${passCard(p)}</div>`).join('')}</div>`;
+}
+// (k) A shelf per concert: its tickets side by side, swiped or scrolled sideways.
+function layoutK(list) {
+  return `<div class="pl-shelves">${plGroups(list).map(([title, ps]) => {
+    const e = eventMeta(ps[0].eventId), f0 = passFacts(ps[0]);
+    return `<section class="pl-group pl-shelf">
+      <header class="pl-gh"><span class="pl-gthumb">${coverThumb(e)}</span><span class="pl-gt"><b>${esc(title)}</b><small>${esc(f0.w.date)} · ${esc(placeOf(e).name)}</small></span><span class="pl-gn">${plural(ps.length, 'pass', 'passes')}</span></header>
+      <div class="pl-rail">${ps.map(p => `<div class="pl-tw" ${plAttrs(p, passFacts(p))}>${passCard(p)}</div>`).join('')}</div>
+    </section>`;
+  }).join('')}</div>`;
+}
+// (l) One fold per concert, closed but the next one; open shows its tickets whole.
+function layoutL(list) {
+  const groups = plGroups(list);
+  const first = groups.findIndex(([, ps]) => ps.some(p => upcoming(eventMeta(p.eventId))));
+  return `<div class="pl-folds">${groups.map(([title, ps], i) => {
+    const e = eventMeta(ps[0].eventId), f0 = passFacts(ps[0]);
+    const open = pl.open.has(`g:${title}`) || (!pl.touched && i === Math.max(first, 0));
+    const live = ps.filter(p => p.status === 'confirmed').length;
+    return `<details class="pl-group pl-fold" data-pl-fold="${esc(title)}"${open ? ' open' : ''}>
+      <summary><span class="pl-gthumb">${coverThumb(e)}</span><span class="pl-gt"><b>${esc(title)}</b><small>${esc(f0.w.date)} · ${esc(placeOf(e).name)}</small></span>
+        <span class="pl-codes">${ps.map(p => plCode(passFacts(p))).join('')}</span>
+        <span class="pl-gn">${plural(ps.length, 'pass', 'passes')}${live < ps.length ? ` · ${live} open` : ''}</span><span class="pl-chev" aria-hidden="true"></span></summary>
+      <div class="pass-grid">${ps.map(p => `<div class="pl-tw" ${plAttrs(p, passFacts(p))}>${passCard(p)}</div>`).join('')}</div>
+    </details>`;
+  }).join('')}</div>`;
+}
 function passList(list) {
   const lay = passLayout();
-  return `<div class="pl pl-${lay}">${plTools(list)}${({ b: layoutB, c: layoutC, d: layoutD, e: layoutE, f: layoutF, g: layoutG, h: layoutH, i: layoutI }[lay] || layoutA)(list)}</div>
+  return `<div class="pl pl-${lay}">${plTools(list)}${({ b: layoutB, c: layoutC, d: layoutD, e: layoutE, f: layoutF, g: layoutG, h: layoutH, i: layoutI, j: layoutJ, k: layoutK, l: layoutL }[lay] || layoutA)(list)}</div>
   <dialog class="pl-sheet" id="pl-sheet" aria-label="3D pass"><button class="pl-x" type="button" data-pl-close aria-label="Close">${icon('i-x')}</button><div class="pl-sheet-in"></div></dialog>`;
 }
 // Search and "Upcoming / Past" hide lines on the page; nothing is drawn again.
@@ -1951,6 +1992,7 @@ function bindPassList() {
   document.addEventListener('input', ev => { if (ev.target.id === 'pl-q') { pl.q = ev.target.value; applyPassFilter(); } });
   document.addEventListener('toggle', ev => {
     const d = ev.target;
+    if (d.matches?.('.pl-fold')) { pl.touched = true; const k = `g:${d.dataset.plFold}`; if (d.open) pl.open.add(k); else pl.open.delete(k); return; }
     if (!d.matches?.('.pl-row')) return;
     if (d.open) pl.open.add(d.dataset.plId); else pl.open.delete(d.dataset.plId);
   }, true);
@@ -1960,6 +2002,14 @@ function bindPassList() {
     const w = t.closest('[data-pl-when-btn]');
     if (w) { pl.when = w.dataset.plWhenBtn; applyPassFilter(); return; }
     if (t.closest('[data-pl-clear]')) { pl.q = ''; pl.when = 'all'; const q = $('#pl-q'); if (q) q.value = ''; applyPassFilter(); return; }
+    const ch = t.closest('[data-pl-chip]');
+    if (ch) {
+      pl.q = pl.q === ch.dataset.plChip ? '' : ch.dataset.plChip;
+      const q = $('#pl-q'); if (q) q.value = pl.q;
+      $$('[data-pl-chip]').forEach(b => b.classList.toggle('is-on', b.dataset.plChip === pl.q));
+      applyPassFilter();
+      return;
+    }
     const tb = t.closest('[data-pl-tab]');
     if (tb) {
       pl.tab = tb.dataset.plTab;

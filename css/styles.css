@@ -3903,3 +3903,68 @@ html.lang-swap body { opacity: .35; }
   .pl-tr > .pl-acts { grid-area: acts; }
   .pl-tcat .pl-plus { display: none; }
 }
+
+/* concert chips */
+.pl-cchips { display: flex; gap: 8px; overflow-x: auto; margin: -4px 0 var(--s4); padding-bottom: 4px; scrollbar-width: none; }
+.pl-cchip { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: none; color: var(--text); font: 600 13px/1 var(--font); cursor: pointer; }
+.pl-cchip span { font: 500 11px/1 var(--mono); color: var(--muted); }
+.pl-cchip:hover { border-color: var(--text); }
+.pl-cchip.is-on { background: var(--text); color: var(--ink); border-color: var(--text); }
+.pl-cchip.is-on span { color: var(--ink-muted); }
+
+/* the ticket, shorter (j, k, l) */
+.pl-tw .pass { grid-template-columns: 104px minmax(0, 1fr); filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.32)); }
+.pl-tw .pass-stub { padding: var(--s4) 14px; }
+.pl-tw .pass-k { font-size: 9px; }
+.pl-tw .pass-code { font-size: 22px !important; }
+.pl-tw .pass-n { font-size: 11px; }
+.pl-tw .pass-body { padding: 18px 20px; gap: 4px; }
+.pl-tw .pass-body h3 { font-size: 20px; }
+.pl-tw .pass-note, .pl-tw .pass-wa, .pl-tw .pass-facts > div:nth-child(n+3) { display: none; }
+.pl-tw .pass-facts { margin-top: 6px; padding-top: 10px; }
+.pl-tw .pass .row-btns { margin-top: 12px; padding-top: 12px; gap: 8px; }
+.pl-tw .pass .btn-coral { min-height: 44px; font-size: 14px; }
+.pl-tw .pass .btn-coral svg { padding: 8px; }
+.pl-tw .pass .row-btns .btn-line { min-height: 38px; font-size: 13px; }
+.pl-tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: var(--s4); }
+
+/* (k) shelves */
+.pl-shelves { display: flex; flex-direction: column; gap: var(--s5); }
+.pl-shelf { display: block; padding-top: var(--s4); }
+.pl-shelf .pl-gh { margin-bottom: var(--s3); flex-wrap: nowrap; }
+.pl-shelf .pl-gn { flex-basis: auto; padding: 0; }
+.pl-rail { display: grid; grid-auto-flow: column; grid-auto-columns: min(420px, 86%); gap: var(--s4); overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 18px; scrollbar-width: thin; }
+.pl-rail > * { scroll-snap-align: start; }
+
+/* (l) folds */
+.pl-folds { display: flex; flex-direction: column; gap: 10px; }
+.pl-fold { display: block; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
+.pl-fold summary { display: flex; align-items: center; gap: var(--s3); padding: 12px 18px 12px 12px; list-style: none; cursor: pointer; border-radius: 18px; }
+.pl-fold summary::-webkit-details-marker { display: none; }
+.pl-fold summary:hover { background: var(--panel-2); }
+.pl-fold .pl-codes { display: flex; gap: 10px; margin-left: auto; }
+.pl-fold .pl-codes .pl-code { font-size: 15px; }
+.pl-fold .pl-codes .pl-code.is-long { font-size: 12px; }
+.pl-fold .pl-gn { padding: 0; flex-basis: auto; min-width: 110px; text-align: right; }
+.pl-fold[open] .pl-chev { transform: rotate(225deg) translate(-2px, 0); }
+.pl-fold > .pass-grid { padding: var(--s3) var(--s4) var(--s4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: var(--s4); }
+
+@media (max-width: 760px) {
+  .pl-tw .pass { grid-template-columns: minmax(0, 1fr); }
+  .pl-tw .pass-body { padding: 12px 14px 14px; }
+  .pl-tw .pass-body h3 { font-size: 18px; }
+  .pl-rail { grid-auto-columns: 88%; }
+  .pl-fold summary { flex-wrap: wrap; padding: 10px; }
+  .pl-fold .pl-gt { flex: 1; }
+  .pl-fold .pl-codes { order: 3; margin-left: 64px; flex-basis: calc(100% - 64px); flex-wrap: wrap; }
+  .pl-fold .pl-gn { display: none; }
+  .pl-fold > .pass-grid { padding: 8px 10px 12px; }
+}
+.pl-tw .pass-code { font-size: 18px !important; overflow-wrap: normal; }
+.pl-tw .pass-top .mono { display: none; }
+.pl-tw .pass .row-btns .btn-line { white-space: nowrap; padding: 0 10px; gap: 6px; }
+@media (min-width: 761px) {
+  .pl-shelf { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--s5); align-items: start; border-top: 1px solid var(--line); }
+  .pl-shelf .pl-gh { flex-wrap: wrap; border: 0; }
+  .pl-shelf .pl-gn { flex-basis: 100%; padding-left: 64px; }
+}
