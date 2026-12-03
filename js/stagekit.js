@@ -80,11 +80,16 @@ export function stageKit(ctx, venue, o) {
   const glow = new THREE.MeshStandardMaterial({ color: '#111', emissive: new THREE.Color(theme.glow || '#ff9d5c'), emissiveIntensity: 1.6, roughness: 0.5 });
   ctx.mood(glow, 'emissiveIntensity', 0.6, 2.4);
   const screenGlow = new THREE.MeshBasicMaterial({ color: '#9fc6ff', toneMapped: false });
-  const add = (geos, mat, cast = true) => {
+  // The fine dressing (haze, the rig's heads, the crane, the pit's security, backline) goes in
+  // a group of its own that the scene draws at its top quality only (SeatScene.detail).
+  const fine = new THREE.Group();
+  g.add(fine);
+  ctx.detail?.(fine);
+  const add = (geos, mat, cast = true, to = g) => {
     if (!geos.length) return null;
     const m = new THREE.Mesh(mergeGeometries(geos), mat);
     m.castShadow = cast; m.receiveShadow = true;
-    g.add(m);
+    to.add(m);
     return m;
   };
   const toLocal = (x, z) => {
@@ -138,7 +143,7 @@ export function stageKit(ctx, venue, o) {
       m.makeTranslation(x, 0, bz - 0.7);
       body.setMatrixAt(i, m); vest.setMatrixAt(i, m); head.setMatrixAt(i, m);
     }
-    for (const im of [body, vest, head]) { im.castShadow = true; g.add(im); }
+    for (const im of [body, vest, head]) { im.castShadow = true; fine.add(im); }
   }
 
   // ---- a camera crane by the barricade, on the stage's left.
@@ -158,7 +163,7 @@ export function stageKit(ctx, venue, o) {
     crane.position.set(-Math.min(blen / 2 - 3, w / 2 - 2), 0, bz + 4.2);
     crane.rotation.y = -0.9;
     crane.traverse(m => { if (m.isMesh) m.castShadow = true; });
-    g.add(crane);
+    fine.add(crane);
     ctx.onTick(t => { arm.rotation.y = Math.sin(t * 0.18) * 0.6; arm.rotation.z = 0.28 + Math.sin(t * 0.23) * 0.08; });
   }
 
@@ -211,8 +216,8 @@ export function stageKit(ctx, venue, o) {
       const x = sx * (w * 0.28 + k * 0.9);
       amps.push(box(0.8, 0.8, 0.4, x, h + 0.4, -d + 3.2), box(0.8, 0.8, 0.4, x, h + 1.2, -d + 3.2), box(0.8, 0.32, 0.4, x, h + 1.76, -d + 3.2));
     }
-    add(wedges, grill);
-    add(amps, grill);
+    add(wedges, grill, true, fine);
+    add(amps, grill, true, fine);
   }
 
   // ---- the lighting rig: rows of moving heads under the roof trusses and a line of floor
@@ -228,10 +233,10 @@ export function stageKit(ctx, venue, o) {
       heads.push(box(0.5, 0.3, 0.4, x, h + 0.15, -d + 0.8));
       lenses.push(new THREE.CircleGeometry(0.13, 12).rotateX(-Math.PI / 2 + 0.6).translate(x, h + 0.32, -d + 0.86));
     }
-    add(heads, black);
+    add(heads, black, true, fine);
     const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.wash || '#fff2d8'), toneMapped: false, transparent: true, opacity: 1, side: THREE.DoubleSide });
     ctx.mood(lensMat, 'opacity', 0.08, 1);
-    add(lenses, lensMat, false);
+    add(lenses, lensMat, false, fine);
   }
 
   // ---- haze: the light hangs in the air over the deck once the show is on.
@@ -249,13 +254,13 @@ export function stageKit(ctx, venue, o) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, top * 0.7), haze);
       m.position.set((i - 3) * w * 0.14, h + top * 0.32, -d * (0.2 + 0.1 * (i % 3)));
       m.renderOrder = 2;
-      g.add(m);
+      fine.add(m);
       puffs.push(m);
     }
     // Low smoke rolling on the deck.
     const low = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.1, 3), haze);
     low.position.set(0, h + 0.8, -0.6);
-    g.add(low);
+    fine.add(low);
     ctx.onTick(t => puffs.forEach((m, i) => { m.position.x = (i - 3) * w * 0.14 + Math.sin(t * 0.05 + i) * 2; m.material.opacity; }));
   }
 

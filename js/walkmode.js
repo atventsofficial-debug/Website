@@ -9,7 +9,7 @@
 // Loaded only when walk mode is opened (SeatScene.startWalk).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildNav, startFor, LAYERS } from './walknav.js';
+import { buildNav, startFor, followPath, handStep, unstick, headsInto, LAYERS } from './walknav.js';
 import { lang } from './i18n.js';
 import { walkerMesh } from './crowd3d.js';
 
@@ -313,20 +313,22 @@ function dress(nav, sc) {
         const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len));
         for (let i = 0; i < n; i++) {
           const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-          if (side === p.open && Math.hypot(x - p.door.x, z - p.door.z) < 1.6) continue;
+          if (!nav.fenceAt(p, side, x, z)) continue;
           spots.push([x, z, side[0] === 'x' ? Math.PI / 2 : 0]);
         }
       }
-      const board = sign([p.name.toUpperCase(), id() ? 'Masuk di sini' : 'Entry'], 2.6, 0.7, { accent: '#ffc45c' });
       const side = p.open, along = side[0] === 'x';
-      board.position.set(p.door.x, 2.4, p.door.z);
-      board.rotation.y = along ? Math.PI / 2 : 0;
-      for (const sx of [-1, 1]) {
-        const post = new THREE.Mesh(box(0.1, 2.6, 0.1), steel);
-        post.position.set(p.door.x + (along ? 0 : sx * 1.4), 1.3, p.door.z + (along ? sx * 1.4 : 0));
-        g.add(post);
+      for (const door of p.doors) {
+        const board = sign([p.name.toUpperCase(), id() ? 'Masuk di sini' : 'Entry'], 2.6, 0.7, { accent: '#ffc45c' });
+        board.position.set(door.x, 2.4, door.z);
+        board.rotation.y = along ? Math.PI / 2 : 0;
+        for (const sx of [-1, 1]) {
+          const post = new THREE.Mesh(box(0.1, 2.6, 0.1), steel);
+          post.position.set(door.x + (along ? 0 : sx * 1.4), 1.3, door.z + (along ? sx * 1.4 : 0));
+          g.add(post);
+        }
+        g.add(board);
       }
-      g.add(board);
     }
     if (spots.length) {
       const mesh = new THREE.InstancedMesh(panel, steel, spots.length);
@@ -354,11 +356,62 @@ function dress(nav, sc) {
     g.add(tun);
   }
 
+  bake(g);
   sc.scene.add(g);
   return g;
 }
 
+// The dressing is hundreds of small parts (gates, cores, kiosks, sign boards, the tunnel), each
+// a draw of its own: on a phone that doubled the draws of the whole view. Parts that look the
+// same (one material, the same shadows) become one mesh, in place; what had a picture of its
+// own (each sign's face) stays as it is. `userData.box` marks those built from boxes, which the
+// camera keeps in front of it (occluders).
+function bake(g) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(), groups = new Map();
+  g.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
+    const mt = o.material, geo = o.geometry, isBox = geo.type === 'BoxGeometry';
+    const look = mt.map ? mt.uuid : [mt.type, mt.color?.getHex(), mt.emissive?.getHex(), mt.roughness, mt.metalness, mt.transparent, mt.opacity, mt.toneMapped, mt.side].join('|');
+    const key = [look, isBox, o.castShadow, o.receiveShadow, Object.keys(geo.attributes).sort().join(','), !!geo.index].join('|');
+    let e = groups.get(key);
+    if (!e) groups.set(key, e = { mat: mt, isBox, cast: o.castShadow, recv: o.receiveShadow, parts: [] });
+    e.parts.push(o);
+  });
+  for (const e of groups.values()) {
+    if (e.parts.length < 2) { if (e.parts[0]) e.parts[0].userData.box = e.isBox; continue; }
+    const geos = e.parts.map(o => o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)));
+    const merged = mergeGeometries(geos);
+    geos.forEach(x => x.dispose());
+    if (!merged) continue;
+    for (const o of e.parts) {
+      o.parent.remove(o);
+      o.geometry.dispose();
+      if (o.material !== e.mat && !e.parts.some(p => p !== o && p.parent && p.material === o.material)) o.material.dispose();
+    }
+    const m = new THREE.Mesh(merged, e.mat);
+    m.castShadow = e.cast; m.receiveShadow = e.recv; m.userData.box = e.isBox;
+    g.add(m);
+  }
+}
+
 // ------------------------------------------------------------------ walk mode
+
+// The walking map of a venue for a seat, kept for the venue's last two seats: building it
+// takes the better part of a second on a phone for a stadium, and a fan walks to the same
+// seat again and again.
+const NAVS = new WeakMap();
+function navFor(venue, seat) {
+  const list = NAVS.get(venue) || [];
+  let hit = list.find(e => e.id === seat.id);
+  if (!hit) {
+    hit = { id: seat.id, nav: buildNav(venue, { mine: seat }) };
+    list.unshift(hit);
+    list.length = Math.min(list.length, 2);
+    NAVS.set(venue, list);
+  }
+  return hit.nav;
+}
 
 export class WalkMode {
   constructor(sc, venue, seat, { onArrive, onExit } = {}) {
@@ -366,7 +419,7 @@ export class WalkMode {
     this.venue = venue;
     this.seat = seat;
     this.cb = { onArrive, onExit };
-    this.nav = buildNav(venue, { mine: seat });
+    this.nav = navFor(venue, seat);
     this.dressing = dress(this.nav, sc);
     const gate = this.gate = startFor(this.nav, seat);
     this.pos = new THREE.Vector3(gate.x + gate.fx * 1.6, 0, gate.z + gate.fz * 1.6);
@@ -408,7 +461,7 @@ export class WalkMode {
     if (this.route?.[1]) this.yaw = this.camYaw = yawOf(this.route[1].x - this.pos.x, this.route[1].z - this.pos.z);
     // What the camera keeps in front of it: the gates, cores, kiosks and tunnels drawn here.
     this.occluders = [];
-    this.dressing.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.type === 'BoxGeometry') this.occluders.push(o); });
+    this.dressing.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.userData.box) this.occluders.push(o); });
     this.ray = new THREE.Raycaster();
     // The fan's own seat is empty until they sit in it.
     const i = venue.seatById?.get(seat.id);
@@ -642,7 +695,7 @@ export class WalkMode {
   _autoTo(to, marker = false) {
     const pts = this.nav.path({ x: this.pos.x, y: this.ground, z: this.pos.z }, to);
     if (!pts || pts.length < 2) return;
-    this.auto = { pts, i: 1 };
+    this.auto = { pts, i: 1, to };
     this.$auto.textContent = 'Stop';
     if (marker) this._tapMark(pts[pts.length - 1]);
   }
@@ -668,7 +721,10 @@ export class WalkMode {
   _takeStairs(core, up) {
     const to = up ? core.top : core.bottom;
     const away = up ? [-(core.top.fx || core.nx), -(core.top.fz || core.nz)] : [core.bottom.fx, core.bottom.fz];
-    this.fade = { t: 0, done: false, to: { x: to.x + away[0] * 0.8, y: to.y, z: to.z + away[1] * 0.8 }, yaw: yawOf(away[0], away[1]), core };
+    // Out on the far door's own cell of the walking grid (walknav.js links the core there), so
+    // the person stands on the floor the way on starts from, not just off it in a stand or a void.
+    const node = up ? core.b : core.a, at = node >= 0 ? this.nav.posOf(node) : { x: to.x + away[0] * 0.8, y: to.y, z: to.z + away[1] * 0.8 };
+    this.fade = { t: 0, done: false, to: at, yaw: yawOf(away[0], away[1]), core };
     const tier = core.tier ? `Tier ${core.tier}` : '';   // i18n-id.js PATTERNS
     this.$fade.querySelector('p').textContent = up ? `Up the stairs${tier ? ` to ${tier}` : ''}…` : 'Down the stairs…';
     this.$fade.classList.add('is-on');
@@ -692,11 +748,8 @@ export class WalkMode {
         this.ground = f.to.y;
         this.yaw = this.camYaw = f.yaw;
         this._cool = f.core;
-        if (this.auto) {
-          // Carry on past the core.
-          const k = this.auto.pts.findIndex((p, j) => j >= this.auto.i && p.core === f.core);
-          this.auto.i = Math.min(this.auto.pts.length - 1, (k >= 0 ? k : this.auto.i) + 2);
-        }
+        // Carry on from the far door: the way from here, found again.
+        if (this.auto) { const to = this.auto.to; this.auto = null; this._autoTo(to); if (!this.auto) this.$auto.textContent = 'Walk me there'; }
         this._plan(true);
       }
       if (f.t > 0.9) { this.fade = null; this.$fade.classList.remove('is-on'); }
@@ -722,37 +775,45 @@ export class WalkMode {
       if (l > 0.01) { want = Math.min(1, l) * (run || Math.hypot(this.stick.x, this.stick.y) > 0.95 ? RUN : WALK); mx /= l; mz /= l; }
       if (fwd < 0 && !this.stick.y && !this.stick.x) want = WALK * 0.6;
     } else if (this.auto) {
-      const a = this.auto, p = a.pts[a.i];
-      const dx = p.x - this.pos.x, dz = p.z - this.pos.z, d = Math.hypot(dx, dz);
-      const prev = a.pts[a.i - 1];
-      // Stuck against something for a moment: on to the next point.
-      if (this.speed < 0.3 && d < 1.6) a.stuck = (a.stuck || 0) + dt; else a.stuck = 0;
-      if (d < (p.core ? 0.7 : 0.35) || (prev && prev.core && d < 0.9) || a.stuck > 0.8) {
-        a.stuck = 0;
-        if (p.core && a.pts[a.i + 1]) { this._takeStairs(p.core, a.pts[a.i + 1].y > p.y); a.i += 1; }
-        else if (a.i < a.pts.length - 1) a.i++;
-        else this._stopAuto();
-      } else { mx = dx / d; mz = dz / d; want = WALK * 1.15; }
+      want = WALK * 1.15;
     }
     this.speed += (want - this.speed) * Math.min(1, dt * 8);
+    let movedAuto = false;
+    if (this.auto && !fwd && !this.stick.x && !this.stick.y) {
+      // On its own, the person walks the path itself: it goes round every corner and through
+      // every door, so nothing catches them (they used to aim at each point in a straight line
+      // and could stop against a wall on the way).
+      const p = { x: this.pos.x, z: this.pos.z, y: this.ground };
+      const r = followPath(this.nav, this.auto, p, Math.max(0.02, this.speed) * dt);
+      this.pos.x = p.x; this.pos.z = p.z; this.ground = p.y;
+      if (r.dir) this.yaw += wrap(yawOf(r.dir[0], r.dir[1]) - this.yaw) * Math.min(1, dt * 10);
+      if (r.core) this._takeStairs(r.core, r.up);
+      else if (r.done) {
+        // The end of the path: the last steps to the seat itself, where the grid's cell is off it.
+        const to = this.auto.to, d = Math.hypot(to.x - this.pos.x, to.z - this.pos.z);
+        if (d > 0.05 && d < 1.5 && Math.abs((to.y ?? this.ground) - this.ground) < 0.8) this.auto.pts.push({ x: to.x, y: to.y ?? this.ground, z: to.z });
+        else this._stopAuto();
+      }
+      movedAuto = true;
+    }
     if (want && !this.auto && this.speed > 1) this._hintOff?.();
-    if (this.speed > 0.05 && (mx || mz)) {
+    const hand = this.hand || (this.hand = {});
+    hand.x = this.pos.x; hand.z = this.pos.z; hand.y = this.ground;
+    if (!movedAuto) unstick(nav, hand);
+    if (!movedAuto && this.speed > 0.05 && (mx || mz)) {
       // Facing: towards the step, easing round.
       const target = yawOf(mx, mz);
       const back = fwd < 0 && !this.stick.y && !this.stick.x;
       if (!back) this.yaw += wrap(target - this.yaw) * Math.min(1, dt * 10);
-      const step = this.speed * dt;
-      let nx = this.pos.x + mx * step, nz = this.pos.z + mz * step;
-      let y = nav.floorAt(nx, nz, this.ground);
-      if (y == null) {
-        // Slide along whatever is in the way.
-        const ya = nav.floorAt(nx, this.pos.z, this.ground), yb = nav.floorAt(this.pos.x, nz, this.ground);
-        if (ya != null && Math.abs(mx) > 0.2) { nz = this.pos.z; y = ya; }
-        else if (yb != null && Math.abs(mz) > 0.2) { nx = this.pos.x; y = yb; }
-      }
-      if (y != null) { this.pos.x = nx; this.pos.z = nz; this.ground = y; }
-      else this.speed *= 0.5;
-      // The camera swings round behind a fan steering with the stick or walking on their own.
+      // Straight on, along the arrows, or sliding along the wall (walknav.js handStep).
+      const r = handStep(nav, hand, this.route, mx, mz, this.speed * dt, dt);
+      if (!r.core && !r.moved) this.speed *= 0.5;
+      this.pos.x = hand.x; this.pos.z = hand.z; this.ground = hand.y;
+      if (r.core) this._takeStairs(r.core, r.up);
+    } else if (!movedAuto) { this.pos.x = hand.x; this.pos.z = hand.z; this.ground = hand.y; }
+    if (!(mx || mz)) { hand.stall = 0; hand.stallAt = null; }
+    // The camera swings round behind a fan steering with the stick or walking on their own.
+    if (this.speed > 0.05 && (mx || mz || movedAuto)) {
       const tight = this._ceiling(this.pos.x, this.pos.z, this.ground);
       if (performance.now() - this.lookAt > 1500 && !turn && (tight || this.auto || this.stick.x || this.stick.y)) {
         this.camYaw += wrap(this.yaw - this.camYaw) * Math.min(1, dt * (tight ? 5 : this.auto ? 1.6 : 1.1));
@@ -764,7 +825,8 @@ export class WalkMode {
         if (c.dead || c === this._cool) continue;
         const atBottom = Math.hypot(this.pos.x - c.bottom.x, this.pos.z - c.bottom.z) < 0.75 && Math.abs(this.ground - c.bottom.y) < 0.6;
         const atTop = Math.hypot(this.pos.x - c.top.x, this.pos.z - c.top.z) < 0.6 && Math.abs(this.ground - c.top.y) < 0.6;
-        if ((atBottom || atTop) && this.speed > 0.4) { this._takeStairs(c, atBottom); break; }
+        // Only walking in: passing a door along the concourse does not take the stairs.
+        if ((atBottom || atTop) && this.speed > 0.4 && (mx || mz) && (headsInto(c, atBottom ? c.bottom : c.top, mx, mz) || this.route?.some(q => q.core === c))) { this._takeStairs(c, atBottom); break; }
       }
       if (this._cool) {
         const c = this._cool;

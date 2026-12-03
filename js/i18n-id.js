@@ -11,6 +11,7 @@ export const EXACT = {
 "Walk to your seat": "Jalan ke kursimu",
 "Walk there yourself": "Jalan sendiri ke sana",
 "Walk me there": "Antar aku ke sana",
+"Getting the venue ready for walking…": "Menyiapkan venue untuk jalan kaki…",
 "Stop": "Berhenti",
 "m to go": "m lagi",
 "Leave walk mode": "Keluar dari mode jalan",
