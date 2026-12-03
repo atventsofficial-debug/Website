@@ -15,7 +15,7 @@ import { whenOf, isOver } from './when.js';
 import { buyLink, activePass, openPass, passes, canView, plusPass, plusOnSale, upgradable, toggleSeat, STATUS, refresh } from './passes.js';
 import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } from './seatflip.js';
 import { $, esc, icon, state, QUALITY, spotStats, share, toast } from './ui.js';
-import { addCompare, bindWalk, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
+import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
 import { startIntro, endIntro } from './coach.js';
 import { bindChat, closeChat, syncChat } from './chat.js';
@@ -421,7 +421,6 @@ function setMode(mode, seat) {
   const inSeat = mode !== 'overview';
   if (inSeat) closePeek();
   $('#stage').classList.toggle('is-seat', inSeat);
-  $('#stage').classList.toggle('is-walk', mode === 'walk');
   $('#tooltip').hidden = true;
   if (seat) { state.viewing = seat; fillSeatCard(seat); $('#sc-dist').textContent = 'Walking to the seat'; }
   if (mode === 'overview') state.viewing = null;
@@ -610,7 +609,6 @@ export function bindViewer() {
   bindDock();
   bindTabs();
   bindAccess({ tourSeat });
-  bindWalk({ tourSeat });
   $('#fan-card').addEventListener('click', e => {
     const act = e.target.closest('[data-fancard]')?.dataset.fancard;
     // Closing a lit-up fan's card ends looking at them: colours and panels come back.

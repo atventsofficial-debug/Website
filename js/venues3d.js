@@ -1932,11 +1932,7 @@ function stadiumShow(ctx, venue, brand) {
       const { x, halfW, halfD } = venue.pen;
       const rail = (len, px, pz, ry) => { const b = new THREE.Mesh(crowdBarrier(len), steel); b.position.set(px, 0, pz); b.rotation.y = ry; scene.add(b); };
       rail(halfW * 2, x + halfD, 0, Math.PI / 2);
-      // A gate in the middle of its +z side, into the festival pen there: walk mode's way in
-      // (walknav.js opens a pen shut in by other pens on that side).
-      rail(halfD * 2, x, -halfW, 0);
-      const seg = halfD - 0.9;
-      for (const sx of [-1, 1]) rail(seg, x + sx * (0.9 + seg / 2), halfW, 0);
+      for (const sz of [-1, 1]) rail(halfD * 2, x, sz * halfW, 0);
     }
     // The sound desk is stagekit.js's front of house.
     floorDressing(ctx, venue, { stage: [stageX, 0], foh: venue.foh, steel });
