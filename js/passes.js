@@ -191,6 +191,8 @@ export function holdPass(r) {
   const pass = {
     id: r.id, token: r.token, eventId: r.eventId, cat: r.cat, qty: 1, seat: r.seat, name: r.name, route: 'paid', status: r.status, ref: maskRef(r.id), createdAt: r.createdAt, seats: [r.seat],
     plan: planOf(r.plan), amount: Number.isInteger(r.amount) ? r.amount : feeOf(r.plan, !!r.base), base: r.base || '',
+    // Made at the December promo price: the normal price, for the struck-out figure.
+    ...(Number.isInteger(r.normal) && r.normal > r.amount ? { normal: r.normal } : {}),
     snap: typeof r.snap === 'string' ? r.snap : '', url: PAY_PAGE.test(r.url || '') ? r.url : '', email: r.email || '', expiresAt: r.expiresAt || '',
     method: payMethod(r.method)?.id || '', pay: payDetails(r.method, r.pay) || null,
   };

@@ -6,6 +6,7 @@ import { clientsOf } from './sso.js';
 import { teamKey } from './team.js';
 import { checkFan, SEAT_TAKEN } from './fanrules.js';
 import { checkClick, checkClaim, checkSubscription, checkLead, checkConversions, passStatus, PASS_STATUSES, TAKEN, PAYMENT_ID, planOf, feeOf } from './rules.js';
+import { priceOf } from './order.js';
 
 const DB = 'atvents:demo-db';
 const DEVICE_KEY = 'atvents:device';
@@ -82,10 +83,10 @@ export class LocalStore {
   // A Plus pass costs PLUS_FEE, or the difference as an upgrade of a seat pass (js/order.js).
   async pay({ eventId, email, name, seat, plan, upgrade }) {
     const id = `PAY-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    const kind = upgrade ? 'plus' : planOf(plan), amount = feeOf(kind, !!upgrade);
+    const kind = upgrade ? 'plus' : planOf(plan), amount = feeOf(kind, !!upgrade), normal = priceOf(kind, !!upgrade, false);
     this.db.payments.push({ id, eventId, email, name, seat, plan: kind, amount, status: 'pending', createdAt: new Date().toISOString() });
     this.save();
-    return { id, amount, plan: kind, status: 'pending', demo: true };
+    return { id, amount, plan: kind, status: 'pending', demo: true, ...(normal > amount ? { promo: true, normal } : {}) };
   }
   async payDemo(id) {
     const p = this.db.payments.find(x => x.id === id);

@@ -5,7 +5,7 @@
 // HMAC-SHA256 over them. The HMAC key is derived from the Midtrans server key, so a new server key (Sandbox to production, say) retires every earlier pass key;
 // passes already open on a device stay as they are. Midtrans holds the rest: the buyer's
 // name and email, and whether the order was paid.
-import { ACCESS_FEE, planOf } from '../js/order.js';
+import { SEAT_PRICE, planOf } from '../js/order.js';
 
 const enc = new TextEncoder();
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -23,7 +23,7 @@ async function signingKey(serverKey) {
   return keys.get(serverKey);
 }
 
-export async function signPass(serverKey, { id, eventId, cat, seat, createdAt, plan = 'seat', amount = ACCESS_FEE }) {
+export async function signPass(serverKey, { id, eventId, cat, seat, createdAt, plan = 'seat', amount = SEAT_PRICE }) {
   const body = b64url(enc.encode(JSON.stringify([id, eventId, cat, seat, createdAt, planOf(plan), amount])));
   const sig = await crypto.subtle.sign('HMAC', await signingKey(serverKey), enc.encode(body));
   return `${body}.${b64url(sig)}`;
@@ -38,6 +38,6 @@ export async function readPass(serverKey, token) {
     if (!(await crypto.subtle.verify('HMAC', await signingKey(serverKey), unb64url(m[2]), enc.encode(m[1])))) return null;
     // Keys made before there were plans have five fields: a seat pass at the access fee.
     const [id, eventId, cat, seat, createdAt, plan, amount] = JSON.parse(new TextDecoder().decode(unb64url(m[1])));
-    return { id, eventId, cat, seat, createdAt, plan: planOf(plan), amount: Number.isInteger(amount) ? amount : ACCESS_FEE };
+    return { id, eventId, cat, seat, createdAt, plan: planOf(plan), amount: Number.isInteger(amount) ? amount : SEAT_PRICE };
   } catch { return null; }
 }

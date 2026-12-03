@@ -4,7 +4,8 @@ import { getEvent, isConcert, demoFor } from './events.js';
 import { LocalStore, PayStore } from './store.js';
 import { bindBuyLinks, importPass, passes, refresh } from './passes.js';
 import { bindSoldOut } from './soldpop.js';
-import { formatFee, PAYMENT_ID, PLUS_FEE, UPGRADE_FEE } from './rules.js';
+import { PAYMENT_ID } from './rules.js';
+import { takePromo, startPromo } from './promo.js';
 import { watchIdle } from './account.js';
 import { stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
 import { startHero, stopHero, warmHero } from './hero.js';
@@ -55,6 +56,8 @@ async function boot() {
       // Sandbox payments open on the staging copy, after #paytest, and for the team.
       if (c.mode === 'pay') {
         state.payCfg = c;
+        // The December promo, as the Worker counts it: on or not, and the slots left.
+        takePromo(c.promo || { active: false });
         if (!c.sandbox || c.staging || payTest() || (c.team && teamKey())) state.store = new PayStore(c);
         if (c.staging) stagingBadge();
       }
@@ -64,9 +67,8 @@ async function boot() {
   // DEMO ONLY (this branch): the whole venue booked out, js/demo-full.js.
   if (window.ATV_DEMO) (await import('./demo-full.js')).startDemo();
   $$('[data-brand]').forEach(el => { el.textContent = state.cfg.brand; });
-  $$('[data-fee]').forEach(el => { el.textContent = formatFee(); });
-  $$('[data-plan-fee="plus"]').forEach(el => { el.textContent = formatFee(PLUS_FEE); });
-  $$('[data-plan-fee="upgrade"]').forEach(el => { el.textContent = formatFee(UPGRADE_FEE); });
+  // Every price on the page, struck out beside the promo price in December (js/promo.js).
+  startPromo();
   $$('[data-contact]').forEach(el => { const v = state.cfg.contact[el.dataset.contact]; el.textContent = v || ''; const line = el.closest('.contact-line'); if (line) line.hidden = !v; });
   captureCampaign();
   // A returning partner who opens the bare address lands on their own side.
@@ -92,6 +94,8 @@ async function boot() {
     if (state.view === 'passes') renderPasses();
     if (state.view === 'unlock' && location.hash === '#unlock') renderUnlock();
   });
+  // The promo has just run out: the pages that show prices draw again at the normal ones.
+  on('promo', () => { if (['home', 'concerts', 'event'].includes(state.view)) route(); });
   on('passes', () => {
     navCount();
     if (state.view === 'passes') renderPasses();
