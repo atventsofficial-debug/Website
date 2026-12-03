@@ -233,7 +233,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
       <li><span class="ht-n" data-id="Langkah 02">Step 02</span><h3>Fill in your seat</h3><p>Category, section, row and seat, then your name and email.</p></li>
       <li><span class="ht-n" data-id="Langkah 03">Step 03</span><h3>Pay with QRIS, e&#8209;wallet or card</h3><p>Bank transfer works too. One seat, one concert.</p></li>
       <li><span class="ht-n" data-id="Langkah 04">Step 04</span><h3>Take your seat tour</h3><p>It opens at once: the venue, your category, then your seat.</p></li>
-      <li class="ht-stub"><small>Admit one · 3D view</small><b data-fee>Rp25.000</b><span>per seat, per concert</span></li>
+      <li class="ht-stub"><small>Admit one · 3D view</small><s class="fee-was" data-was="seat" hidden>Rp25.000</s><b data-fee>Rp25.000</b><span>per seat, per concert</span></li>
     </ol>
     <div class="tl-cta">
       <a class="btn btn-coral" href="#unlock">See my seat in 3D <svg><use href="#i-arrow"/></svg></a>
@@ -393,7 +393,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
           <label class="check"><input type="checkbox" name="consent" required><span>I understand the 3D is an illustration, and I agree to the <a class="u" href="#terms">terms</a> and the <a class="u" href="#privacy">privacy policy</a>.</span></label>
           <p class="form-error" id="unlock-error" role="alert" hidden></p>
           <p class="fine pay-test" id="pay-test" hidden>Test mode: this payment goes to the Midtrans Sandbox, and nothing is charged.</p>
-          <button class="btn btn-coral btn-block" type="submit" id="pay-start" aria-disabled="true">Continue to payment · <span id="pay-fee">Rp25.000</span> <svg><use href="#i-arrow"/></svg></button>
+          <button class="btn btn-coral btn-block" type="submit" id="pay-start" aria-disabled="true">Continue to payment · <s class="fee-was" id="pay-fee-was" hidden></s> <span id="pay-fee">Rp25.000</span> <svg><use href="#i-arrow"/></svg></button>
           <p class="fine pay-keep">Your pass is saved for good: the seat view and your story still open after the show.</p>
           <p class="fine">No ticket yet? Each concert page links to its official seller. The 3D view does not include a concert ticket.</p>
         </form>
@@ -402,10 +402,21 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
       <aside class="price-list" id="price-list" aria-label="Price list">
         <header class="pl-head"><div><p class="eyebrow">Price list</p><h2 class="pl-title">Choose your pass</h2></div></header>
         <div class="uf-event pl-for" id="pl-for" hidden></div>
+        <div class="pl-promo" data-promo data-promo-low>
+          <div class="pl-promo-main">
+            <p class="pl-promo-k" data-id="Promo Desember">December promo</p>
+            <p class="pl-promo-t" data-id="Harga lebih murah untuk 1.000 pembeli pertama di bulan Desember">A lower price for the first 1,000 buyers in December</p>
+            <p class="pl-promo-fine" data-id="Sampai 31 Desember 23.59 WIB atau sampai kuota habis. Hargamu terkunci saat kamu menekan Bayar.">Until 31 December, 23:59 WIB, or until the slots run out. Your price is held the moment you press Pay.</p>
+          </div>
+          <div class="pl-promo-meter">
+            <span class="pl-promo-bar" data-promo-bar aria-hidden="true"><i></i></span>
+            <p class="pl-promo-n"><b data-promo-left>1.000</b> <span data-id="dari">of</span> <span data-promo-quota>1.000</span> <span data-id="kuota tersisa">slots left</span></p>
+          </div>
+        </div>
         <div class="pl-cards">
           <div class="pl-card">
             <span class="pl-nm">3D seat view</span>
-            <p class="pl-pr"><b data-fee>Rp25.000</b><small>/ seat</small></p>
+            <p class="pl-pr"><b data-fee>Rp25.000</b><s class="fee-was" data-was="seat" hidden>Rp25.000</s><small>/ seat</small></p>
             <p class="pl-lead">Your own seat in 3D, at one concert. Pay once, it stays yours.</p>
             <button class="pl-more" type="button" aria-expanded="false"><span>See what you get · 8 features</span><svg aria-hidden="true"><use href="#i-down"/></svg></button>
             <ul class="pl-gets">
@@ -424,7 +435,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
           <div class="pl-card is-plus">
             <span class="pl-badge">Most complete</span>
             <div class="pl-top"><span class="pl-nm">3D Pass Plus</span><span class="soon-tag plan-soon" hidden>Coming soon</span></div>
-            <p class="pl-pr"><b data-plan-fee="plus">Rp50.000</b><small>/ concert</small></p>
+            <p class="pl-pr"><b data-plan-fee="plus">Rp50.000</b><s class="fee-was" data-was="plus" hidden>Rp50.000</s><small>/ concert</small></p>
             <p class="pl-lead">The view from your seat, and the show around it. Have a seat pass? Upgrade for <span data-plan-fee="upgrade">Rp25.000</span>.</p>
             <button class="pl-more" type="button" aria-expanded="false"><span>See what you get · 5 features</span><svg aria-hidden="true"><use href="#i-down"/></svg></button>
             <p class="pl-inc"><span class="pl-ic"><svg aria-hidden="true"><use href="#i-check"/></svg></span>Everything in 3D seat view, plus:</p>
@@ -667,7 +678,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
       <h3>When you unlock a 3D view</h3>
       <p>Your name, your email, the concert, the category and seat you choose, and the reference of your payment. We use them to open your pass, send you its link and receipt, and answer you if something goes wrong. If you choose <i>Continue with Google</i> or <i>Continue with Microsoft</i>, we take only your name and email address from that account, as if you had typed them. We get no password, contacts or anything else from it, and keep nothing from the sign-in itself.</p>
       <h3>When you pay for a 3D view</h3>
-      <p>The payment provider handles the Rp25.000 payment and tells us only that it was paid, with its reference. We never see your card, wallet or bank details.</p>
+      <p>The payment provider handles the payment and tells us only that it was paid, with its reference. We never see your card, wallet or bank details.</p>
       <h3>When you show your Instagram to seat mates</h3>
       <p>Only if you choose to, from the 3D view of a paid pass: the name you type and your Instagram username, kept with your seat. Fans with a paid 3D pass for the same concert see them as a tag over your seat, so you can meet before the show. They never see your email, the name on your order or your order number. You can take them down at any time from the same place, and they are gone for everyone at once.</p>
       <h3>When you ask about working with us</h3>
@@ -706,6 +717,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
       <p>The 3D venue is our illustration, built from the venue and the category layout of the show. Distances, angles and sight lines are close, not exact, and the stage, screens and crowd on the night will differ. The view does not promise you a particular seat or view: your ticket decides your seat.</p>
       <h2>4. 3D passes</h2>
       <p>A 3D pass costs Rp25.000 and opens the view from one seat at one concert; 3D Pass Plus costs Rp50.000 (Rp25.000 as an upgrade of a paid seat pass) and adds show mode, the setlist, eye height, seat compare and directions to that view. Both stay open after the show. It opens as soon as the payment goes through. It is a preview of the venue and does not include a concert ticket or guarantee a seat. We refund it if the show is cancelled. We may close a pass that is shared or misused.</p>
+      <p>December 2026 promo: the first 1,000 orders paid in December cost Rp15.000 for a 3D pass and Rp35.000 for 3D Pass Plus (Rp20.000 as an upgrade), until 31 December, 23:59 WIB, or until the slots run out. The price is set when you press Pay and is held for that order while it is paid within the hour.</p>
       <h2>5. Fair use</h2>
       <p>Do not copy, scrape or extract the 3D models, share pass links publicly, send automated requests, or try to get round the payment.</p>
       <h2>6. Ownership</h2>

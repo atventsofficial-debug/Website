@@ -47,10 +47,31 @@ export const dates = s => s.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun|May|Aug|Oct|
 }).replace(/\btime TBA\b/g, 'jam belum diumumkan').replace(/\bstarts (\d)/g, 'mulai $1').replace(/\bends (\d)/g, 'selesai $1');
 const DATE_START = /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|MON|TUE|WED|THU|FRI|SAT|SUN),? )?\d{1,2}(?:[\d ,&]*)? (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|January|February|March|April|May|June|July|August|September|October|November|December)\b/;
 
+// The site's own prices (Rp25.000, Rp15.000 in the December promo) change, and the lines that
+// carry them are written once: a line is also matched with its prices taken out, and its
+// Indonesian gets the prices back in the same order.
+const PRICE = /Rp\d{1,3}(?:\.\d{3})+/g;
+let byShape = null;
+function priced(s) {
+  const found = s.match(PRICE);
+  if (!found) return undefined;
+  if (!byShape) {
+    byShape = new Map();
+    for (const [en, id] of Object.entries(EXACT)) {
+      const n = (en.match(PRICE) || []).length;
+      if (n && (id.match(PRICE) || []).length === n) { const k = en.replace(PRICE, 'Rp#'); if (!byShape.has(k)) byShape.set(k, id); }
+    }
+  }
+  const id = byShape.get(s.replace(PRICE, 'Rp#'));
+  if (id == null) return undefined;
+  let i = 0;
+  return id.replace(PRICE, () => found[i++]);
+}
+
 export function t(raw) {
   const s = raw.replace(/\s+/g, ' ').trim();
   if (!s) return null;
-  let out = EXACT[s];
+  let out = EXACT[s] ?? priced(s);
   if (out == null) {
     for (const [re, rep] of PATTERNS) {
       if (re.test(s)) { out = s.replace(re, typeof rep === 'function' ? rep : (...m) => rep.replace(/\$(\d)/g, (_, i) => dates(m[+i] ?? ''))); break; }

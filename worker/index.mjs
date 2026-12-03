@@ -2,7 +2,8 @@
 // Midtrans, and the email that sends the pass. Cloudflare serves every file in site/ itself;
 // only addresses with no file behind them reach this code.
 //
-//   GET  /api/config            { mode: 'pay', sandbox, fee, clientKey, mail, methods, sso } once MIDTRANS_SERVER_KEY is set, else 404
+//   GET  /api/config            { mode: 'pay', sandbox, fee, promo, clientKey, mail, methods, sso } once MIDTRANS_SERVER_KEY is set, else 404
+//   GET  /api/promo             the December promo: on or not, and how many of its slots are left (promo.mjs)
 //   POST /api/payments          an order and the way to pay it: what to pay with, and the key to the pass.
 //                               { plan: 'plus' } is the Plus pass (every seat); with { upgrade, upgradeToken }
 //                               of a paid seat pass of the concert, Plus for the difference
@@ -29,7 +30,8 @@
 // pass key is signed (passkey.mjs), and every status check asks Midtrans. Clicks, sign-ups
 // and partner requests are not handled here: they stay in the visitor's browser, as before
 // (js/store.js).
-import { ACCESS_FEE, PLUS_FEE, UPGRADE_FEE, PAY_MINUTES, PAYMENT_ID, line, checkBuyer, planOf, feeOf } from '../js/order.js';
+import { SEAT_PRICE, PAY_MINUTES, PAYMENT_ID, line, checkBuyer, planOf, priceOf, formatFee } from '../js/order.js';
+import { promoState, takeSlot, keepSlot, freeSlot } from './promo.mjs';
 import { concert, onSale, seatOf } from './catalog.mjs';
 import { paymentsOf, midtrans, MidtransError, PaymentRefused, chargeOf, payDetailsOf, passStateOf, signedByMidtrans, jakartaTime } from './midtrans.mjs';
 import { payMethod, methodsOn } from '../js/paymethods.js';
@@ -71,7 +73,8 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname, method = request.method;
     try {
-      if (path === '/api/config') return method === 'GET' ? config(env) : notAllowed('GET');
+      if (path === '/api/config') return method === 'GET' ? await config(env) : notAllowed('GET');
+      if (path === '/api/promo') return method === 'GET' ? await promo(request, env) : notAllowed('GET');
       if (path === '/api/payments') return method === 'POST' ? await createPayment(request, env, url) : notAllowed('POST');
       const pass = /^\/api\/passes\/([^/]{1,40})$/.exec(path);
       if (pass) return method === 'GET' ? await passStatus(request, env, ctx, pass[1]) : notAllowed('GET');
@@ -121,11 +124,25 @@ export default {
 // 3D Pass Plus on sale: PASS_PLUS = 'on' in the Cloudflare dashboard.
 const plusOn = env => String(env?.PASS_PLUS ?? '').trim().toLowerCase() === 'on';
 
-function config(env) {
+// The promo as the page shows it. A database that does not answer shows no promo rather than
+// a wrong count; the order is still priced by takeSlot.
+const promoNow = env => promoState(env, UNPAID_CLOSE).catch(err => { console.error(`promo: ${err?.message || err}`); return null; });
+
+// GET /api/promo: the page asks every half minute while it is open, so the slots left go down
+// as fans pay. One COUNT on an index; the limiter keeps a script from hammering it.
+async function promo(request, env) {
+  if (await tooMany(env, 'STATUS_LIMIT', request, 'promo')) return slowDown();
+  const p = await promoNow(env);
+  return p ? json(200, p) : fail(503, 'Try again in a moment.');
+}
+
+async function config(env) {
   const pay = paymentsOf(env);
   if (!pay) return fail(404, 'Payments are not switched on yet.');
+  const p = await promoNow(env), on = !!p?.active;
   return json(200, {
-    mode: 'pay', provider: 'midtrans', sandbox: pay.sandbox, fee: ACCESS_FEE, plus: PLUS_FEE, upgrade: UPGRADE_FEE,
+    mode: 'pay', provider: 'midtrans', sandbox: pay.sandbox, fee: priceOf('seat', false, on), plus: priceOf('plus', false, on), upgrade: priceOf('plus', true, on),
+    ...(p ? { promo: p } : {}),
     // 3D Pass Plus is on sale only once PASS_PLUS is 'on' (README); until then the page shows it
     // as coming soon.
     ...(plusOn(env) ? { plusOn: true } : {}),
@@ -206,13 +223,25 @@ async function createPayment(request, env, url) {
   if (!Object.hasOwn(e.cats, cat)) return fail(400, 'Choose the category on your ticket.', { field: 'cat' });
   const seat = seatOf(e, cat, base ? base.seat : line(d.seat));
   if (!seat) return fail(400, 'Choose your seat.', { field: 'seat' });
-  const amount = base ? UPGRADE_FEE : feeOf(plan);
   const { buyer, field, error } = checkBuyer(d);
   if (error) return fail(400, error, { field });
   const way = payMethod(line(d.method));
   if (!way || !methodsOn(env.MIDTRANS_METHODS).includes(way.id)) return fail(400, 'Choose how to pay.', { field: 'method' });
 
+  // The price, decided here and never by the browser. A new pass at the promo price takes one
+  // of the promo's slots (promo.mjs), held while the payment is open. An upgrade takes none
+  // (the seat pass it is bought on was the buyer's first order) and costs the promo
+  // difference while slots are left.
   const id = newOrderId(), createdAt = Date.now();
+  const promo = base ? !!(await promoNow(env))?.active
+    : await takeSlot(env, id, UNPAID_CLOSE, createdAt).catch(err => { console.error(`promo slot ${id}: ${err?.message || err}`); return false; });
+  const amount = priceOf(base ? 'plus' : plan, !!base, promo);
+  // The page says the price it showed. If the last slot went in the meantime, the fan is told
+  // before anything is charged, and presses Pay again at the price now on the page. A price
+  // lower than the one shown goes ahead.
+  if (d.expect != null && Number.isFinite(Number(d.expect)) && amount > Number(d.expect)) {
+    return fail(409, `The promo has just run out: the price is back to ${formatFee(amount)}. Press Pay again to go on.`, { field: 'promo', amount });
+  }
   const where = seat.standing ? `${seat.secName}, standing` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`;
   const order = {
     transaction_details: { order_id: id, gross_amount: amount },
@@ -224,29 +253,36 @@ async function createPayment(request, env, url) {
   const notify = url.protocol === 'https:' ? `${url.origin}/api/midtrans/notify` : '';
   const mt = midtrans(pay);
   let paying;
-  // The card always goes through Snap. MIDTRANS_SNAP lists other ways (or 'all') that go
-  // through Snap too, for an account whose channels are open in Snap but not in the Core API.
-  if (way.kind === 'card' || snapFor(env.MIDTRANS_SNAP, way.id)) {
-    const page = await mt.createPayment({
-      ...order,
-      enabled_payments: SNAP_PAYMENTS[way.id],
-      credit_card: { secure: true },
-      expiry: { start_time: jakartaTime(createdAt), unit: 'minute', duration: PAY_MINUTES },
-      callbacks: { finish: `${url.origin}/pay/done` },
-    }, { notify });
-    paying = { snap: page.token, url: page.url };
-  } else {
-    let answer;
-    try {
-      answer = await mt.charge({ ...order, ...chargeOf(way.id, url.origin), custom_expiry: { order_time: jakartaTime(createdAt), expiry_duration: PAY_MINUTES, unit: 'minute' } }, { notify });
-    } catch (err) {
-      if (!(err instanceof PaymentRefused)) throw err;
-      console.error(`POST /api/payments ${way.id}: ${err.message}`);
-      return fail(409, `${way.name} is not open right now. Please choose another way to pay.`, { field: 'method' });
+  try {
+    // The card always goes through Snap. MIDTRANS_SNAP lists other ways (or 'all') that go
+    // through Snap too, for an account whose channels are open in Snap but not in the Core API.
+    if (way.kind === 'card' || snapFor(env.MIDTRANS_SNAP, way.id)) {
+      const page = await mt.createPayment({
+        ...order,
+        enabled_payments: SNAP_PAYMENTS[way.id],
+        credit_card: { secure: true },
+        expiry: { start_time: jakartaTime(createdAt), unit: 'minute', duration: PAY_MINUTES },
+        callbacks: { finish: `${url.origin}/pay/done` },
+      }, { notify });
+      paying = { snap: page.token, url: page.url };
+    } else {
+      let answer;
+      try {
+        answer = await mt.charge({ ...order, ...chargeOf(way.id, url.origin), custom_expiry: { order_time: jakartaTime(createdAt), expiry_duration: PAY_MINUTES, unit: 'minute' } }, { notify });
+      } catch (err) {
+        if (!(err instanceof PaymentRefused)) throw err;
+        console.error(`POST /api/payments ${way.id}: ${err.message}`);
+        if (promo && !base) await freeSlot(env, id).catch(() => {});
+        return fail(409, `${way.name} is not open right now. Please choose another way to pay.`, { field: 'method' });
+      }
+      const details = payDetailsOf(way.id, answer);
+      if (!details) throw new MidtransError(`Charge ${way.id}: the answer has no payment details`);
+      paying = { pay: details };
     }
-    const details = payDetailsOf(way.id, answer);
-    if (!details) throw new MidtransError(`Charge ${way.id}: the answer has no payment details`);
-    paying = { pay: details };
+  } catch (err) {
+    // No order was made: its promo slot goes back.
+    if (promo && !base) await freeSlot(env, id).catch(() => {});
+    throw err;
   }
   // Without the order book the pass still opens on this device; only the email cannot go.
   const planned = base ? 'plus' : plan;
@@ -257,7 +293,7 @@ async function createPayment(request, env, url) {
   if (dev && hasOrders(env)) await admit(env, id, dev, createdAt).catch(err => console.error(`order ${id}: device not kept: ${err?.message || err}`));
   const token = await signPass(pay.key, { id, eventId, cat, seat: seat.id, createdAt, plan: planned, amount });
   return json(201, {
-    id, token, method: way.id, ...paying, amount, sandbox: pay.sandbox, plan: planned, ...(base ? { base: base.id } : {}),
+    id, token, method: way.id, ...paying, amount, sandbox: pay.sandbox, plan: planned, ...(base ? { base: base.id } : {}), ...(promo ? { promo: true, normal: priceOf(planned, !!base, false) } : {}),
     status: 'checking', eventId, cat, qty: 1, seat: seat.id, name: buyer.name, email: buyer.email, route: 'paid',
     createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(createdAt + PAY_WINDOW).toISOString(),
   });
@@ -419,7 +455,7 @@ async function notified(request, env) {
   const id = n.order_id;
   if (!PAYMENT_ID.test(id)) return json(200, { ok: true });   // not an order of this site
   // The amount the order was made at, from the order book; an order not in it is a seat pass.
-  const amount = (await orderOf(env, id).catch(() => null))?.amount ?? ACCESS_FEE;
+  const amount = (await orderOf(env, id).catch(() => null))?.amount ?? SEAT_PRICE;
   const status = passStateOf(await midtrans(pay).status(id), { id, amount });
   if (status !== 'checking' && !(await settle(env, pay, id, status))) return fail(500, 'Not done yet');
   return json(200, { ok: true });
@@ -432,6 +468,9 @@ async function settle(env, pay, id, status) {
   try {
     if (!hasOrders(env)) return true;
     await setStatus(env, id, status);
+    // A promo order's slot: kept once paid, back to the quota once closed.
+    if (status === 'confirmed') await keepSlot(env, id);
+    else if (status === 'rejected') await freeSlot(env, id);
     return status === 'confirmed' ? await sendPass(env, pay, id) : true;
   } catch (err) {
     console.error(`order ${id}: ${err?.message || err}`);

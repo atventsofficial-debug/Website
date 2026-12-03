@@ -10,7 +10,8 @@ import { whenOf, startOf, venueClock, gapText, isOver } from './when.js';
 import { waTiles } from './fans.js';
 import { justBought, buyUrl, buyAttrs, buyLink, travelUrl, TRAVEL, passes, activePass, upgradable, plusOnSale, claim, holdPass, refresh, passLink, clicksFor, STATUS, markVerified, sendCode, useCode } from './passes.js';
 import { checkClaim, formatFee } from './rules.js';
-import { PLUS_FEE, UPGRADE_FEE, PAY_MINUTES, line, email as cleanEmail, isEmail, planOf, feeOf } from './order.js';
+import { PLUS_FEE, UPGRADE_FEE, PAY_MINUTES, line, email as cleanEmail, isEmail, planOf, feeOf, normalFee, promoOn } from './order.js';
+import { promo, wasFee, promoTag, takePromo, promoChanged } from './promo.js';
 import { signIn, PROVIDERS } from './sso.js';
 import { TIERS, STAR } from './logomotion.js';
 import { bindPeek } from './peek.js';
@@ -110,7 +111,7 @@ const sellerLogo = e => {
 const priceBox = (e, from) => {
   const what = typeOf(e) === 'concert' ? 'Concert ticket' : 'Ticket';
   return `<div class="ev-prices">
-    <div class="ev-price is-pass"><small>${icon('i-eye')}<span>3D seat view · on Atvents</span></small><b>${formatFee()}</b><span class="ev-price-note">Opens as soon as you pay</span></div>
+    <div class="ev-price is-pass"><small>${icon('i-eye')}<span>3D seat view · on Atvents</span></small><b class="ev-price-now">${formatFee()}${wasFee()}</b><span class="ev-price-note">${promoOn ? promoTag() : 'Opens as soon as you pay'}</span></div>
     <div class="ev-price"><small>${icon('i-out')}<span>${what} · on ${esc(sellerOf(e))}</span></small><b>${from == null ? `Price on ${esc(sellerOf(e))}` : `from ${formatRpShort(from)}`}</b><span class="ev-price-note">${sellerLogo(e) || ''}<span>Official seller, not sold here</span></span></div>
   </div>`;
 };
@@ -583,7 +584,7 @@ export function renderEvent(id) {
         return live ? '<span class="ev-from"><small>Today</small><b>On now</b></span>' : '';
       })()}
       ${pass?.status === 'confirmed' ? `<a class="btn btn-coral ev-bar-go" href="#tour-${esc(pass.id)}"><span class="ev-bar-go-t">Open my seat view</span><span class="ev-bar-go-p">${icon('i-arrow')}</span></a>`
-        : live ? `<a class="btn btn-coral ev-bar-go" href="#unlock-${id}"><span class="ev-bar-go-t">Unlock 3D seat view</span><span class="ev-bar-go-p">${formatFee()}</span></a>` : ''}
+        : live ? `<a class="btn btn-coral ev-bar-go" href="#unlock-${id}"><span class="ev-bar-go-t">Unlock 3D seat view</span><span class="ev-bar-go-p">${wasFee()}${formatFee()}</span></a>` : ''}
     </div>`;
 
   tickCountdowns();
@@ -662,6 +663,13 @@ const unlock = { payment: null, data: null, again: null, method: '', who: null, 
 
 // What the order costs, and what it is called on the checkout.
 const orderFee = d => (Number.isInteger(d?.amount) ? d.amount : feeOf(d?.plan, !!d?.upgrade));
+// The normal price of an order, when it is (or will be) made at the December promo price: an
+// order made already says so (the Worker answers promo and normal); one still to be made
+// follows the promo as it stands. 0 when there is no promo price to show.
+const promoOf = d => {
+  if (Number.isInteger(d?.amount)) return Number.isInteger(d.normal) && d.normal > d.amount ? d.normal : 0;
+  return promoOn ? normalFee(d?.plan, !!(d?.upgrade || d?.base)) : 0;
+};
 const orderName = d => (d?.upgrade || d?.base ? 'Upgrade to 3D Pass Plus' : planOf(d?.plan) === 'plus' ? '3D Pass Plus' : '3D seat view');
 
 // Phones, "My seat 3D": the concerts on sale as cards in a sheet that rises from the bottom,
@@ -755,7 +763,7 @@ const PLAN_TEXT = {
 // The pass chosen on the price list, in one row: its name, what it holds, the price, and Change.
 function planRow(change) {
   const [name, what] = PLAN_TEXT[unlock.plan] || PLAN_TEXT.seat;
-  return `<span class="uf-plan-t"><span class="uf-plan-name"><b>${name}</b><b class="uf-plan-fee">${formatFee(feeOf(unlock.plan, false))}</b></span><small>${what}</small></span>
+  return `<span class="uf-plan-t"><span class="uf-plan-name"><b>${name}</b><b class="uf-plan-fee">${wasFee(planOf(unlock.plan))}${formatFee(feeOf(unlock.plan, false))}</b></span><small>${what}</small></span>
     ${change ? `<a class="uf-plan-change" href="${change}">Change</a>` : ''}`;
 }
 
@@ -909,6 +917,8 @@ function paintPlan(form) {
     if (change) change.hidden = true;
   }
   $('#pay-fee').textContent = formatFee(orderFee({ plan: unlock.plan, upgrade: !!up }));
+  const was = $('#pay-fee-was');
+  if (was) { was.textContent = formatFee(normalFee(unlock.plan, !!up)); was.hidden = !promoOn; }
 }
 
 // The concert. Chosen on the page before (#unlock-<id>), it is shown with its poster, date
@@ -1124,22 +1134,29 @@ function stepper(back) {
 // pass is for, the total and the way to pay. On the first screen it holds the one Pay
 // button, which a phone pins to the bottom of the screen.
 function orderCard(p, way, { go = false } = {}) {
-  const e = eventMeta(p.eventId), s = seatIn(p.eventId, p.seat), fee = formatFee(orderFee(p));
+  const e = eventMeta(p.eventId), s = seatIn(p.eventId, p.seat), fee = formatFee(orderFee(p)), normal = promoOf(p);
   const to = p.email ? (state.store.mail ? `Your pass goes to <b>${esc(p.email)}</b>` : `${esc(p.name || '')} · ${esc(p.email)}`) : '';
   return `<aside class="co-sum${go ? ' is-go' : ''}" aria-label="Your order">
       <div class="co-sum-ev">${thumbImg(e)}<span><b>${esc(e?.title || '3D seat view')}</b>${e ? `<small>${esc(whenOf(e).date)} · ${esc(placeOf(e).name)}</small>` : ''}${s ? `<small>${esc(seatText(s))}</small>` : ''}</span></div>
       ${to ? `<p class="co-sum-to">${icon('i-mail')}<span>${to}</span></p>` : ''}
       <dl class="co-sum-lines">
-        <div><dt>${esc(orderName(p))} × 1</dt><dd>${fee}</dd></div>
+        <div><dt>${esc(orderName(p))} × 1</dt><dd>${normal ? formatFee(normal) : fee}</dd></div>
+        ${normal ? `<div class="co-promo"><dt data-id="Promo Desember">December promo</dt><dd>−${formatFee(normal - orderFee(p))}</dd></div>` : ''}
         <div><dt>Service fee</dt><dd>Free</dd></div>
         <div class="co-total"><dt>Total</dt><dd>${fee}</dd></div>
       </dl>
       <div class="co-sum-way" id="co-sum-way">${wayLine(way)}</div>
+      ${normal ? promoNote(p) : ''}
       ${go ? `<p class="co-error" id="pm-error" role="alert" hidden></p>
       <div class="co-go-row"><span class="co-go-total"><small>Total</small><b>${fee}</b></span>${goButton(way, p)}</div>
       ${payNotes('co-sum-notes')}` : ''}
     </aside>`;
 }
+// Under the order: before it is made, how many promo slots are left and that one is held when
+// Pay is pressed; once made, that the promo price is this order's while it is paid in time.
+const promoNote = p => (Number.isInteger(p?.amount)
+  ? `<p class="co-promo-note">${icon('i-lock')}<span data-id="Harga promo sudah terkunci untuk pesanan ini. Selesaikan pembayaran sebelum waktunya habis.">The promo price is held for this order. Pay before the time runs out to keep it.</span></p>`
+  : `<p class="co-promo-note" data-promo-low>${icon('i-clock')}<span><b class="mono" data-promo-left>${Number(promo.left).toLocaleString('id-ID')}</b> <span data-id="kuota promo tersisa. Harga terkunci saat kamu menekan Bayar.">promo slots left. Your price is held the moment you press Pay.</span></span></p>`);
 const wayLine = way => (way ? `${logos(way)}<span>Paying with <b>${esc(wayName(way))}</b></span>` : '<span class="co-sum-none">Choose a way to pay</span>');
 // "Pay Rp25.000" beside the total on a laptop, "Pay with BCA" on a phone's bar.
 const goButton = (way, p = unlock.data) => `<button class="btn btn-coral btn-block co-go" type="button" id="pay-go" aria-disabled="${way ? 'false' : 'true'}"><span class="co-go-wide">Pay ${formatFee(orderFee(p))}</span><span class="co-go-narrow">${way ? esc(way.id === 'card' ? 'Pay by card' : `Pay with ${way.name}`) : 'Pay'}</span>${icon('i-arrow')}</button>`;
@@ -1147,7 +1164,7 @@ const payNotes = cls => `<div class="${cls}">${state.store.sandbox ? '<p class="
 // On a phone, the order in one line above the ways to pay.
 function miniOrder(p) {
   const e = eventMeta(p.eventId), s = seatIn(p.eventId, p.seat);
-  return `<div class="co-mini">${thumbImg(e)}<span><b>${esc(e?.title || '3D seat view')}</b>${s ? `<small>${esc(seatText(s))}</small>` : ''}</span><b class="co-mini-fee">${formatFee(orderFee(p))}</b></div>`;
+  return `<div class="co-mini">${thumbImg(e)}<span><b>${esc(e?.title || '3D seat view')}</b>${s ? `<small>${esc(seatText(s))}</small>` : ''}</span><b class="co-mini-fee">${promoOf(p) ? `<s class="fee-was">${formatFee(promoOf(p))}</s>` : ''}${formatFee(orderFee(p))}</b></div>`;
 }
 
 function openSheet(form) {
@@ -1251,7 +1268,9 @@ async function chooseWay(form, method, btn) {
   err.hidden = true;
   let leaving = false;   // the buttons stay off while the next screen loads
   try {
-    const p = await state.store.pay({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name, email: data.email, consent: true, method, plan: data.plan, ...(data.upgrade ? { upgrade: data.upgrade, upgradeToken: data.upgradeToken } : {}) });
+    const p = await state.store.pay({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name, email: data.email, consent: true, method, plan: data.plan, expect: orderFee(data), ...(data.upgrade ? { upgrade: data.upgrade, upgradeToken: data.upgradeToken } : {}) });
+    // A promo slot may now be held for this order: the slots left go down for everyone.
+    promoChanged();
     if (state.store.live) {
       const held = holdPass(p);
       leaving = true;
@@ -1264,6 +1283,16 @@ async function chooseWay(form, method, btn) {
     if (p.url) { leaving = true; location.href = p.url; return; }
     previewSheet(p, data, payMethod(method));
   } catch (e) {
+    // The last promo slot went while the fan was choosing: the order shows the price now, and
+    // Pay goes ahead at it. Nothing was charged.
+    if (e.field === 'promo') {
+      takePromo({ active: false, left: 0 });
+      showWays(form);
+      const box = $('#pm-error');
+      box.textContent = e.message;
+      box.hidden = false;
+      return;
+    }
     if (e.field && e.field !== 'method' && form[e.field]) {
       closePay(form);
       $('#unlock-error').textContent = e.message;

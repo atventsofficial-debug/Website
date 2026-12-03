@@ -19,7 +19,9 @@ const { readPass } = await import('../worker/passkey.mjs');
 
 const KEY = 'SB-Mid-server-TESTKEY0123456789abcdef';
 const ORIGIN = 'https://atvents.com';
-const env = (more = {}) => ({ MIDTRANS_SERVER_KEY: KEY, ASSETS: { fetch: async () => new Response('static 404', { status: 404 }) }, ...more });
+// The December promo (js/order.js) is off here unless a test turns it on (promo tests below),
+// so the prices are the normal ones whatever the date the tests run on.
+const env = (more = {}) => ({ MIDTRANS_SERVER_KEY: KEY, PROMO: 'off', ASSETS: { fetch: async () => new Response('static 404', { status: 404 }) }, ...more });
 
 // D1 as the Worker uses it (prepare, bind, run, first, batch), on SQLite in memory.
 function fakeD1() {
@@ -128,6 +130,8 @@ test('payments stay off until the server key is set', async () => {
   assert.equal((await req('/api/config', { env: env({ MIDTRANS_SERVER_KEY: '' }) })).status, 404);
   assert.equal((await post(order(), { env: env({ MIDTRANS_SERVER_KEY: undefined }) })).status, 503);
   const c = await (await req('/api/config')).json();
+  assert.equal(c.promo.active, false);
+  delete c.promo;
   assert.deepEqual(c, { mode: 'pay', provider: 'midtrans', sandbox: true, fee: 25000, plus: 50000, upgrade: 25000, mail: false, methods: PAY_METHODS.map(m => m.id), sso: {} });
   assert.equal((await (await req('/api/config', { env: env({ MIDTRANS_SERVER_KEY: 'Mid-server-LIVEKEY0123456789' }) })).json()).sandbox, false);
   assert.equal((await (await req('/api/config', { env: env({ MIDTRANS_ENV: 'production' }) })).json()).sandbox, false);
@@ -1118,4 +1122,120 @@ test('MIDTRANS_SNAP sends the listed ways through Snap, showing that way alone',
   assert.deepEqual(body.enabled_payments, ['bni_va']);
   ({ body, charged } = await via('bni', 'gopay'));
   assert.ok(!body && charged, 'a way not listed still goes through the Core API');
+});
+
+// ---------------------------------------------------------------- the December promo
+
+const { PROMO } = await import('../js/order.js');
+const PROMO_ON = { PROMO: 'on', PASS_PLUS: 'on' };
+const DEC = PROMO.from + 3 * 864e5;
+// Runs fn as if it were a day in December 2026 (or `at`), Jakarta time.
+async function inDecember(fn, at = DEC) {
+  const now = Date.now;
+  Date.now = () => at;
+  try { return await fn(); } finally { Date.now = now; }
+}
+const promoNow = async e => (await (await req('/api/promo', { env: e })).json());
+// Fills the quota but `left` slots with paid promo orders, straight into the order book.
+async function fill(DB, left) {
+  await promoNow(env({ DB, ...PROMO_ON }));   // the table is made on first use
+  for (let i = 0; i < PROMO.quota - left; i++) {
+    await DB.prepare("INSERT INTO promo_slots (order_id, promo, state, created_at, paid_at) VALUES (?, ?, 'paid', ?, ?)").bind(`PAY-FILL${i}`, PROMO.id, DEC - 864e5, DEC - 864e5).run();
+  }
+}
+
+test('promo: in December a seat pass is Rp15.000, Plus Rp35.000 and an upgrade Rp20.000', () => inDecember(async () => {
+  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
+  const c = await (await req('/api/config', { env: e })).json();
+  assert.equal(c.fee, 15000);
+  assert.equal(c.plus, 35000);
+  assert.equal(c.upgrade, 20000);
+  assert.equal(c.promo.active, true);
+  assert.equal(c.promo.left, PROMO.quota);
+  const p = await (await post(order(), { env: e })).json();
+  assert.equal(p.amount, 15000);
+  assert.equal(p.promo, true);
+  assert.equal(p.normal, 25000);
+  const body = JSON.parse(calls.find(x => x.url.endsWith('/snap/v1/transactions')).init.body);
+  assert.equal(body.transaction_details.gross_amount, 15000);
+  assert.equal((await readPass(KEY, p.token)).amount, 15000);
+  const plus = await (await post(order({ plan: 'plus' }), { env: e })).json();
+  assert.equal(plus.amount, 35000);
+  // Paid at the promo price, the pass opens; paid at the old price, it does not.
+  paid[p.id] = { transaction_status: 'settlement', gross_amount: '15000.00' };
+  assert.equal((await (await status(p.id, p.token, { env: e })).json()).status, 'confirmed');
+  const up = await (await post(order({ plan: 'plus', upgrade: p.id, upgradeToken: p.token }), { env: e })).json();
+  assert.equal(up.amount, 20000);
+  assert.equal(DB.rows().find(x => x.id === up.id).amount, 20000);
+}));
+
+test('promo: each order holds a slot, a paid one keeps it, a closed one gives it back', () => inDecember(async () => {
+  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
+  const a = await (await post(order(), { env: e })).json();
+  const b = await (await post(order({ method: 'qris' }), { env: e })).json();
+  assert.equal((await promoNow(e)).left, PROMO.quota - 2, 'held while they pay');
+  paid[a.id] = { transaction_status: 'settlement', gross_amount: '15000.00' };
+  await status(a.id, a.token, { env: e }); await settled();
+  assert.equal((await promoNow(e)).left, PROMO.quota - 2);
+  // The other way to pay: the order closes, its slot goes back.
+  await req(`/api/passes/${b.id}/cancel`, { method: 'POST', headers: { origin: ORIGIN, 'x-pass-token': b.token }, env: e }); await settled();
+  assert.equal((await promoNow(e)).left, PROMO.quota - 1);
+  // An order nobody pays gives its slot back once its hour is up, on its own.
+  await post(order(), { env: e });
+  assert.equal((await promoNow(e)).left, PROMO.quota - 2);
+  await inDecember(async () => assert.equal((await promoNow(e)).left, PROMO.quota - 1), DEC + 71 * 6e4);
+  // An upgrade takes no slot.
+  await post(order({ plan: 'plus', upgrade: a.id, upgradeToken: a.token }), { env: e });
+  assert.equal((await promoNow(e)).left, PROMO.quota - 2, 'the unpaid one above is still within its hour');
+}));
+
+test('promo: the last slot goes to one buyer only, however many press Pay at once', () => inDecember(async () => {
+  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
+  await fill(DB, 1);
+  assert.deepEqual([(await promoNow(e)).left, (await promoNow(e)).active], [1, true]);
+  const all = await Promise.all(Array.from({ length: 8 }, () => post(order(), { env: e }).then(r => r.json())));
+  assert.deepEqual(all.map(p => p.amount).sort(), [15000, ...Array(7).fill(25000)]);
+  const p = await promoNow(e);
+  assert.deepEqual([p.left, p.active], [0, false]);
+  // The page now shows the normal prices.
+  const c = await (await req('/api/config', { env: e })).json();
+  assert.deepEqual([c.fee, c.plus, c.upgrade], [25000, 50000, 25000]);
+}));
+
+test('promo: a fan shown the promo price is told before paying when the quota has just run out', () => inDecember(async () => {
+  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
+  await fill(DB, 0);
+  const n = calls.length;
+  const r = await post(order({ expect: 15000 }), { env: e });
+  assert.equal(r.status, 409);
+  const j = await r.json();
+  assert.equal(j.field, 'promo');
+  assert.equal(j.amount, 25000);
+  assert.equal(calls.length, n, 'Midtrans never hears of it');
+  // Pressing Pay again at the price now shown goes ahead.
+  assert.equal((await post(order({ expect: 25000 }), { env: e })).status, 201);
+}));
+
+test('promo: a slot goes back when Midtrans cannot make the order', () => inDecember(async () => {
+  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
+  snapFails = true;
+  assert.equal((await post(order(), { env: e })).status, 502);
+  chargeAnswer = () => Response.json({ status_code: '402', status_message: 'Payment channel is not activated.' });
+  assert.equal((await post(order({ method: 'qris' }), { env: e })).status, 409);
+  assert.equal((await promoNow(e)).left, PROMO.quota);
+}));
+
+test('promo: none before or after December, and none once PROMO is off', async () => {
+  const DB = fakeD1();
+  for (const at of [PROMO.from - 1, PROMO.until]) {
+    await inDecember(async () => {
+      // (By January the test's concert may be over: the price is read from the config.)
+      assert.equal((await (await req('/api/config', { env: env({ DB, ...PROMO_ON }) })).json()).fee, 25000);
+      assert.equal((await promoNow(env({ DB, ...PROMO_ON }))).active, false);
+    }, at);
+  }
+  await inDecember(async () => {
+    assert.equal((await (await post(order(), { env: env({ DB, PROMO: 'off' }) })).json()).amount, 25000);
+    assert.equal((await promoNow(env({ DB, PROMO: undefined }))).active, true, 'on by default in December');
+  });
 });

@@ -1,6 +1,12 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+"Is there a promo in December?": "Ada promo di bulan Desember?",
+"Yes. The first 1,000 fans who pay in December get the 3D seat view for Rp15.000 instead of Rp25.000, and 3D Pass Plus for Rp35.000 instead of Rp50.000 (an upgrade costs Rp20.000). It runs until 31 December, 23:59 WIB, or until the slots run out, whichever comes first. The number of slots left is on the price list and on each concert page, and goes down as fans pay. Your price is held the moment you press Pay, for as long as the payment is open.": "Ada. 1.000 fans pertama yang membayar di bulan Desember mendapat tampilan kursi 3D seharga Rp15.000 (normalnya Rp25.000) dan 3D Pass Plus seharga Rp35.000 (normalnya Rp50.000; upgrade Rp20.000). Promo berlaku sampai 31 Desember pukul 23.59 WIB atau sampai kuota habis, mana yang lebih dulu. Sisa kuota tampil di daftar harga dan di setiap halaman konser, dan berkurang setiap ada yang membayar. Hargamu terkunci saat kamu menekan Bayar, selama pembayarannya masih terbuka.",
+"December 2026 promo: the first 1,000 orders paid in December cost Rp15.000 for a 3D pass and Rp35.000 for 3D Pass Plus (Rp20.000 as an upgrade), until 31 December, 23:59 WIB, or until the slots run out. The price is set when you press Pay and is held for that order while it is paid within the hour.": "Promo Desember 2026: 1.000 pesanan pertama yang dibayar di bulan Desember dikenai Rp15.000 untuk pass 3D dan Rp35.000 untuk 3D Pass Plus (Rp20.000 untuk upgrade), sampai 31 Desember pukul 23.59 WIB atau sampai kuota habis. Harga ditetapkan saat kamu menekan Bayar dan terkunci untuk pesanan itu selama dibayar dalam satu jam.",
+"The promo has just run out: the price is back to Rp25.000. Press Pay again to go on.": "Kuota promo baru saja habis: harga kembali ke Rp25.000. Tekan Bayar lagi untuk lanjut.",
+"The payment provider handles the payment and tells us only that it was paid, with its reference. We never see your card, wallet or bank details.": "Penyedia pembayaran memproses pembayaran dan hanya memberi tahu kami bahwa sudah dibayar, beserta referensinya. Kami tidak pernah melihat data kartu, dompet digital, atau rekening bankmu.",
+"December promo": "Promo Desember",
 "Walk": "Jalan",
 "Walk to your seat": "Jalan ke kursimu",
 "Walk there yourself": "Jalan sendiri ke sana",

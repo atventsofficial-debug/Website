@@ -2,10 +2,14 @@
 // the partner plans. Answers are our own markup (links into the site), never visitor input.
 // `{brand}` becomes the brand name from config.js.
 import { state, esc, icon } from './ui.js';
+import { promoOn } from './order.js';
 
 const brand = t => t.replaceAll('{brand}', esc(state.cfg.brand));
 
 export const FAQ_FANS = [
+  // Shown only while the December promo runs (promoOn, js/order.js).
+  { id: 'promo', q: 'Is there a promo in December?', when: () => promoOn,
+    a: 'Yes. The first 1,000 fans who pay in December get the 3D seat view for Rp15.000 instead of Rp25.000, and 3D Pass Plus for Rp35.000 instead of Rp50.000 (an upgrade costs Rp20.000). It runs until 31 December, 23:59 WIB, or until the slots run out, whichever comes first. The number of slots left is on the price list and on each concert page, and goes down as fans pay. Your price is held the moment you press Pay, for as long as the payment is open.' },
   { id: 'price', q: 'How much is the view from my seat?',
     a: 'Rp25.000 for one seat at one concert, or Rp50.000 for 3D Pass Plus, which adds show mode, the setlist, eye height, seat compare and directions to the venue to the view from your seat. A seat pass can go Plus later for the difference, Rp25.000. You pay once, and the pass is yours for good: the view, the seat tour and your story still open after the show.' },
   { id: 'unlock', q: 'How do I get the view from my seat?',
@@ -70,7 +74,7 @@ export const PLANS = [
 
 // Questions as a list of disclosures. `pick` limits it to some, in the order given.
 export function faqHtml(list, pick) {
-  const items = pick ? pick.map(id => list.find(x => x.id === id)).filter(Boolean) : list;
+  const items = (pick ? pick.map(id => list.find(x => x.id === id)).filter(Boolean) : list).filter(x => !x.when || x.when());
   return items.map(x => `<details class="faq-item" id="q-${x.id}">
       <summary><span>${brand(x.q)}</span><i class="faq-ic">${icon('i-plus')}</i></summary>
       <div class="faq-a"><p>${brand(x.a)}</p></div>

@@ -75,6 +75,15 @@ The way is found on a walking grid of the venue (`js/walknav.js`, half-metre cel
 
 Each show's stage (`js/stagekit.js`) has the production round it: subs along the deck and front fills on its lip, flown subs and out-fills beside the main hangs, the photo pit with security in it behind the barricade, a camera crane, production wings, monitor world and road cases, and a covered front-of-house control position with its desks, racks and a camera riser. On top each show has its own look (`LOOKS`, by event id): angled LED wings, an LED arch, LED pillars, stepped LED risers, lighting pods with video on the deck's fascia, warm blinder columns, or a halo. Every rig also has open scaff wings, rows of moving heads and floor fixtures, wedges and amp stacks, and haze once the show is on. These are illustrations, not the tour's own drawings.
 
+## December 2026 promo
+
+From 1 to 31 December 2026 (Jakarta time) the first 1,000 paid orders cost Rp15.000 for a seat pass and Rp35.000 for Plus; an upgrade costs the promo difference, Rp20.000, and takes no slot (`PROMO` in `js/order.js`). After the quota or the month, prices go back to Rp25.000 / Rp50.000 by themselves.
+
+- **The Worker prices every order** (`priceOf`), never the browser. A new pass takes a slot in the `promo_slots` table of the order book (`worker/promo.mjs`) with one `INSERT … SELECT … WHERE count < quota`, so two buyers can never take the last slot together. A slot is *held* while the order's payment is open (70 minutes), *kept* once paid, and given back when the order closes (cancel, expiry, refund) or Midtrans could not make it. The count is paid slots plus held ones still open.
+- **The page** sends the price it showed (`expect`); if the last slot went in the meantime, the Worker answers 409 (`field: 'promo'`) before anything is charged and the checkout shows the normal price.
+- **Slots left**: `GET /api/promo` (and `promo` in `/api/config`). The page asks every 30 seconds while in sight and after each order (`js/promo.js`), and shows it on the price list (a ticket stub with the count), next to the 3D price on concert pages, and at the checkout (the promo as a line of the order).
+- **End it early**: set `PROMO` = `off` in the Worker's variables. To look at the count: `npx wrangler d1 execute atvents-orders --remote --command "SELECT state, COUNT(*) FROM promo_slots GROUP BY state"`.
+
 ## Seat mates
 
 Fans with a paid 3D pass for the same concert can find each other before the show. In the 3D view and the seat tour, a **Seat mates** block shows:
