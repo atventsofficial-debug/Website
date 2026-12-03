@@ -3,7 +3,7 @@
 // viewer in viewer.js.
 import { formatRpShort, crowdSeats, REAL_KEYS } from './layouts.js';
 import { loadScene3d } from './viewer.js';
-import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice, allSoldOut, isConcert, demoFor, onTiket, sellerOf, saleInfo, EVENT_TYPES, typeOf, optionsOf, isCard } from './events.js';
+import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice, isConcert, demoFor, onTiket, sellerOf, saleInfo, EVENT_TYPES, typeOf, optionsOf, isCard } from './events.js';
 import { cardImg, eventImg, kindCover, posterFig, posterImg, thumbImg, coverThumb } from './media.js';
 import { picker } from './picker.js';
 import { whenOf, startOf, venueClock, gapText, isOver } from './when.js';
@@ -46,7 +46,6 @@ export const featured = () => EVENTS.find(e => e.featured && upcoming(e)) || onS
 // Other dates of the show; another ticket class of the same showing is not another date.
 export const datesOf = e => (optionsOf(e).length > 1 ? [e] : EVENTS.filter(x => x.title === e.title)).sort(byDate);
 // The lowest price over a showing's ticket classes.
-const fromOf = e => { const p = optionsOf(e).map(x => minPrice(x.id)).filter(x => x != null); return p.length ? Math.min(...p) : null; };
 
 // Times not yet announced by the promoter read "to be announced", never a guess.
 const doorsKnown = e => timeKnown(e) && e.doors !== 'TBA';
@@ -106,7 +105,15 @@ const sellerLogo = e => {
   const l = SELLER_LOGOS[sellerOf(e)];
   return l ? `<img class="ev-seller-logo${l[3] ? ' chip' : ''}" src="assets/brand/${l[0]}" alt="${esc(sellerOf(e))}" width="${l[1]}" height="${l[2]}" decoding="async">` : '';
 };
-const priceTag = (e, from) => (from == null ? `<small>Tickets on</small><b>${esc(sellerOf(e))}</b>` : `<small>From, on ${esc(sellerOf(e))}</small><b>${formatRpShort(from)}</b>`);
+// The two prices on a concert page, side by side so neither is taken for the other: the 3D
+// seat view, sold here, and the ticket to the show itself, sold by the official seller.
+const priceBox = (e, from) => {
+  const what = typeOf(e) === 'concert' ? 'Concert ticket' : 'Ticket';
+  return `<div class="ev-prices">
+    <div class="ev-price is-pass"><small>${icon('i-eye')}<span>3D seat view · on Atvents</span></small><b>${formatFee()}</b><span class="ev-price-note">Opens as soon as you pay</span></div>
+    <div class="ev-price"><small>${icon('i-out')}<span>${what} · on ${esc(sellerOf(e))}</span></small><b>${from == null ? `Price on ${esc(sellerOf(e))}` : `from ${formatRpShort(from)}`}</b><span class="ev-price-note">${sellerLogo(e) || ''}<span>Official seller, not sold here</span></span></div>
+  </div>`;
+};
 
 // The dates a pass stands for, as its corner prints them: "30 JAN 2027", "16 & 17 JAN 2027",
 // "26, 27 & 29 DEC 2026", "1–4 MAR 2027", or "30 DEC 2026 – 2 JAN 2027" across months.
@@ -139,15 +146,16 @@ function titleLines(t) {
 }
 
 // The home page's cards are concert passes: the poster behind, the logo and the date and
-// venue in the top corners, the name just above the perforation, and the price where a
-// ticket prints it. `run` makes one pass stand for every coming date of the show. Cards carry
+// venue in the top corners, the name just above the perforation, and where a ticket prints
+// its price, a pointer to the 3D view: no price on the cover, since the concert ticket's
+// price read as the price of the 3D pass. Both prices are on the concert page (priceBox). `run` makes one pass stand for every coming date of the show. Cards carry
 // no sold-out marks: what Atvents sells, the 3D seat view, never sells out. Concert tickets
 // that the seller has run out of are said in a note when the fan clicks through to the
 // seller (js/soldpop.js). The whole pass opens its page.
 function ticketCard(e, opts = {}) {
   const v = placeOf(e);
   const dates = opts.run ? datesOf(e).filter(x => x === e || upcoming(x)) : [e];
-  const live = dates.find(x => !allSoldOut(x)) || e, from = fromOf(live), name = titleLines(e.title);
+  const name = titleLines(e.title);
   const tags = [];
   if (!opts.past && dates.some(x => activePass(x.id))) tags.push(`<span class="tag tag-coral">${icon('i-eye')}3D pass</span>`);
   return `<article class="ev tkt${opts.past ? ' is-past' : ''}">
@@ -162,7 +170,7 @@ function ticketCard(e, opts = {}) {
       <div class="tkt-cut" aria-hidden="true"></div>
       <div class="tkt-foot">
         <div class="tkt-code"><small>${PASS_LABEL[typeOf(e)] || 'Concert pass'}</small><i class="barcode"></i></div>
-        <p class="tkt-price">${opts.past ? '<span class="tkt-past">Past event</span>' : priceTag(live, from)}</p>
+        <p class="tkt-price">${opts.past ? '<span class="tkt-past">Past event</span>' : `<span class="tkt-cta">View in 3D${icon('i-arrow')}</span>`}</p>
       </div>
     </div></article>`;
 }
@@ -533,7 +541,7 @@ export function renderEvent(id) {
           ${live && saleInfo(e) ? `<p class="ev-sale">${icon('i-cal')}<span>${esc(saleInfo(e).line)}</span></p>` : ''}
           ${opts.length > 1 ? `<p class="ev-dates ev-opts">Ticket class ${opts.map(x => `<a class="pill" href="#event-${x.id}"${x === e ? ' aria-current="page"' : ''}>${esc(x.option)}<span>${formatRpShort(minPrice(x.id))}</span></a>`).join('')}</p>` : ''}
           ${others.length ? `<p class="ev-dates">Also on ${others.map(x => `<a class="pill" href="#event-${x.id}">${esc(whenOf(x).block.dow)} ${whenOf(x).block.day} ${whenOf(x).block.mon}</a>`).join('')}</p>` : ''}
-          ${live ? `<p class="ev-official${sellerLogo(e) ? ' has-logo' : ''}">${sellerLogo(e) || icon('i-link')}<span>Tickets are sold by ${esc(sellerOf(e))}, the official seller. The 3D view from your seat is sold here for ${formatFee()} and opens as soon as you pay.</span></p>`
+          ${live ? priceBox(e, from)
             : '<p class="ev-official">This concert has taken place. Its 3D venue stays open to look round.</p>'}
           <div class="row-btns">${pass?.status === 'confirmed' ? `<a class="btn btn-coral" href="#tour-${esc(pass.id)}">Open my seat view ${icon('i-arrow')}</a>` : live ? `<a class="btn btn-coral ev-unlock-hero" href="#unlock-${id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>` : ''}${live ? buyLink(e, `Tickets on tiket.com ${out}`, 'btn btn-line') : ''}${live || pass?.status === 'confirmed' ? '' : `<a class="btn btn-line" href="#seats-${id}">Look round in 3D</a>`}${pass?.status === 'confirmed' && pass.plan === 'plus' ? `<a class="btn btn-line" href="#seats-${id}">${icon('i-eye', 'lead')}Compare seats</a>` : ''}</div>
         </div>

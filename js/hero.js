@@ -77,7 +77,7 @@ function card(e, n) {
     </div>
     <div class="hs-buy">
       ${saleBox}
-      <p class="hs-price"><small>${from < Infinity ? `From, on ${esc(seller)}` : 'Tickets on'}</small><b>${from < Infinity ? formatRpShort(from) : esc(seller)}</b></p>
+      <p class="hs-price"><small>${from < Infinity ? `Concert tickets on ${esc(seller)}, from` : 'Tickets on'}</small><b>${from < Infinity ? formatRpShort(from) : esc(seller)}</b></p>
       <div class="row-btns">
         ${live ? `<a class="btn btn-coral" href="#unlock-${esc(e.id)}"><span class="hs-wide">See my seat in 3D</span><span class="hs-narrow">My seat in 3D</span> ${icon('i-arrow')}</a>` : ''}
         <a class="btn btn-line" href="#event-${esc(e.id)}"><span class="hs-wide">Concert details</span><span class="hs-narrow">Details</span></a>
