@@ -14,6 +14,7 @@ import { IMAGES } from './media.js';
 import { themeOf } from './themes.js';
 import { MADYA, jisEnd } from './realvenues.js';
 import { buildArenaDetail, concreteNormalMap } from './arena-detail.js';
+import { stageKit } from './stagekit.js';
 
 // ------------------------------------------------------------------ helpers
 
@@ -660,18 +661,21 @@ export function buildConcert(ctx, venue) {
     barrier.position.set(0, 0, S.front + 2.6);
     scene.add(barrier);
   }
-  const foh = new THREE.Group();
-  const deckF = new THREE.Mesh(new THREE.BoxGeometry(7, 0.5, 4), mats.matteBlack()); deckF.position.y = 0.25;
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 1), new THREE.MeshStandardMaterial({ color: '#222326', roughness: 0.5 })); desk.position.set(0, 1, 0.3);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.12, 4.2), new THREE.MeshStandardMaterial({ color: '#1b1b1d' })); roof.position.y = 3.4;
-  foh.add(deckF, desk, roof);
-  for (const [x, z] of [[-3.4, -1.9], [3.4, -1.9], [-3.4, 1.9], [3.4, 1.9]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6), mats.steel()); leg.position.set(x, 1.8, z); foh.add(leg);
-  }
-  foh.position.set(0, 0, venue.fohZ ?? 15);   // behind the last floor row (layouts.js, realvenues.js)
-  foh.traverse(o => { o.castShadow = o.receiveShadow = true; });
-  // A plan without a sound desk on it (fohZ: false) gets none.
-  if (venue.fohZ !== false) scene.add(foh);
+  // The production round the deck: subs and fills, flown subs and out-fills, the pit with its
+  // security, a camera crane, wings, monitor world, the show's own look, and front of house
+  // (stagekit.js). A plan without a sound desk on it (fohZ: false) gets none.
+  stageKit(ctx, venue, {
+    x: 0, z: S.front, fx: 0, fz: 1, w: S.w, d: S.d, h: S.h,
+    top: S.h + 17.2 * S.k, hang: 19.2 * S.k, barrier: [2.6, barrierLen],
+    foh: venue.fohZ === false ? null : [0, venue.fohZ ?? 15],   // behind the last floor row
+    catwalk: walk, theme,
+    screen: (w, h, pixel) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), screenMaterial({ ...theme.screen, tex: art(w / h), pixel }));
+      ctx.mood(m.material.uniforms.uLevel, 'value', 0.7, 1.35);
+      return m;
+    },
+    beam,
+  });
 
   // Tier front walls with glass balustrade and a ribbon board on the upper tier.
   const front = new THREE.MeshStandardMaterial({ color: '#3b3c40', map: grime(), roughness: 0.9, side: THREE.DoubleSide });
@@ -1898,6 +1902,11 @@ function stadiumShow(ctx, venue, brand) {
     g.rotation.y = Math.PI / 2;
     g.position.set(stageX, 0, 0);
     scene.add(g);
+    stageKit(ctx, venue, {
+      x: stageX, z: 0, fx: 1, fz: 0, w: W, d: D, h: 2.2, top: 26, hang: 24,
+      barrier: [1.6, venue.stage?.barrier || 56], foh: venue.foh || null, theme, beam,
+      screen: (w, h, pixel) => screen(w, h, pixel),
+    });
     const barrier = new THREE.Mesh(crowdBarrier(venue.stage?.barrier || 56), mats.steel());
     barrier.rotation.y = Math.PI / 2;
     barrier.position.set(stageX + 1.6, 0, 0);
@@ -1925,16 +1934,7 @@ function stadiumShow(ctx, venue, brand) {
       rail(halfW * 2, x + halfD, 0, Math.PI / 2);
       for (const sz of [-1, 1]) rail(halfD * 2, x, sz * halfW, 0);
     }
-    if (venue.foh) {
-      const [fx, fz] = venue.foh;
-      const desk = new THREE.Group();
-      desk.add(new THREE.Mesh(box(5.2, 1.0, 7.2, 0, 0.5, 0), mats.darkConcrete()));
-      desk.add(new THREE.Mesh(box(5.6, 0.12, 7.6, 0, 3.6, 0), mats.matteBlack()));
-      for (const [cx, cz] of [[-2.6, -3.6], [2.6, -3.6], [-2.6, 3.6], [2.6, 3.6]]) desk.add(new THREE.Mesh(box(0.12, 2.6, 0.12, cx, 2.3, cz), steel));
-      desk.add(new THREE.Mesh(box(1.4, 0.5, 6, 0.6, 1.25, 0), mats.blackMetal()));
-      desk.position.set(fx, 0, fz);
-      scene.add(desk);
-    }
+    // The sound desk is stagekit.js's front of house.
     floorDressing(ctx, venue, { stage: [stageX, 0], foh: venue.foh, steel });
   } else {
     if (venue.stage?.arm) spin = roundStage(ctx, venue, { screen, beamAt, steel, theme });

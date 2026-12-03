@@ -65,6 +65,16 @@ A fan picks how they are coming and where they arrive. The walk from there to th
 
 The pin among the viewer's tools opens Getting there (`js/access.js`, painted by `js/seatplus.js`): how to reach the venue by MRT, KRL, TransJakarta, car or ride-hailing, from public information and written as an illustration, keyed by the venue's name (`ACCESS`). With a seat picked it also gives the way in: from the outside of the venue nearest the seat's block (from behind for the floor) to the seat, its metres and about how many minutes on foot (`wayIn`). Drawing that route in 3D (`SeatScene.setRoute`) comes with Plus, or a demo venue. The promoter's announcement on gates, parking and road closures always comes first, and the panel says so.
 
+### Walk to your seat
+
+The Walk button (`js/walkmode.js`, from `SeatScene.startWalk`) puts the fan in the venue as a person at a gate, with their seat ahead. On a computer, W or ↑ walks, A D or ← → turn, Shift runs, dragging looks round and a click on the floor walks there. On a phone, a stick at the bottom left walks, dragging looks round and a tap on the floor walks there. "Walk me there" walks the whole way on its own. Coral arrows on the floor show the way, the metres left count down, and at the seat the fan can sit down and see the stage from it.
+
+The way is found on a walking grid of the venue (`js/walknav.js`, half-metre cells in up to four levels): the concourse round the venue, its gates, the stair cores up to each tier (taken with a short fade), the walkways behind the blocks, the aisles at the ends of the rows, the fenced festival pens with their openings, and for a stadium a tunnel onto the field. Gates, stair cores, toilets, food, merch and first aid are drawn on it as illustrations, not the venue's own plan. Walking is part of Plus; demo venues are open. `test/walknav.test.mjs` checks that a seat in each part of every venue can be reached from a gate.
+
+### The stage
+
+Each show's stage (`js/stagekit.js`) has the production round it: subs along the deck and front fills on its lip, flown subs and out-fills beside the main hangs, the photo pit with security in it behind the barricade, a camera crane, production wings, monitor world and road cases, and a covered front-of-house control position with its desks, racks and a camera riser. On top each show has its own look (`LOOKS`, by event id): angled LED wings, an LED arch, LED pillars, stepped LED risers, lighting pods or a halo. These are illustrations, not the tour's own drawings.
+
 ## Seat mates
 
 Fans with a paid 3D pass for the same concert can find each other before the show. In the 3D view and the seat tour, a **Seat mates** block shows:
@@ -258,6 +268,8 @@ js/                     front end, plain ES modules
   events.js             concerts and demo venues: dates, categories, prices, branding
   layouts.js            venue templates: seat positions and categories
   venues3d.js, scene3d.js   3D venues, lighting, picking, camera moves
+  stagekit.js               the production round each show's stage, and its look
+  walknav.js, walkmode.js   walk mode: the walking grid, the person, the HUD
   media.js              cover images: a concert's own artwork, otherwise its venue's render
   when.js               the venue's clock in the fan's time zone
   picker.js             dropdowns (keyboard and screen readers too)
