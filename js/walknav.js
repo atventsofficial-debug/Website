@@ -237,6 +237,16 @@ export function buildNav(venue, { mine = null } = {}) {
   }
   const allPens = [...pensBy.values()];
   for (const p of allPens) { const m = 0.8; Object.assign(p, { bx0: p.x0 - m, bx1: p.x1 + m, bz0: p.z0 - m, bz1: p.z1 + m }); }
+  // A pen's box can take in a smaller pen (festival round a VVIP pen at the front): its fence
+  // does not run through the smaller one, whose own fence closes it.
+  for (const p of allPens) p.area = (p.bx1 - p.bx0) * (p.bz1 - p.bz0);
+  const inSmaller = (x, z, self) => allPens.some(q => q !== self && q.area < self.area && x > q.bx0 && x < q.bx1 && z > q.bz0 && z < q.bz1);
+  const lanes = [];
+  const onLane = (x, z) => lanes.some(l => {
+    const dx = l.bx - l.ax, dz = l.bz - l.az, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - l.ax) * dx + (z - l.az) * dz) / l2));
+    return hyp(x - l.ax - dx * t, z - l.az - dz * t) < 0.85;
+  });
   const inPen = (x, z, self) => allPens.some(q => q !== self && x > q.bx0 - 0.3 && x < q.bx1 + 0.3 && z > q.bz0 - 0.3 && z < q.bz1 + 0.3);
   for (const p of allPens) {
     const { bx0: x0, bx1: x1, bz0: z0, bz1: z1 } = p;
@@ -251,20 +261,68 @@ export function buildNav(venue, { mine = null } = {}) {
     p.open = [back, ...sides].find(side => {
       const [x, z, ux, uz] = mid(side), ox = x + ux * 1.2, oz = z + uz * 1.2, c = cellOf(ox, oz);
       return c >= 0 && ground[c] && !inPen(ox, oz, p);
-    }) || back;
-    const gap = 1.6, [ox, oz] = mid(p.open);
-    p.door = { x: ox, z: oz };
+    });
+    // Shut in by other pens on every open side (a VVIP pen between two festival pens): a side
+    // opens into the bigger pen next to it, the way in through that pen's own door; failing
+    // that, its back opens onto a lane out past them (below). Otherwise nobody could walk in.
+    if (!p.open) p.open = [...sides, back].find(side => {
+      const [x, z, ux, uz] = mid(side), ox = x + ux * 1.2, oz = z + uz * 1.2, c = cellOf(ox, oz);
+      return c >= 0 && ground[c] && !blocked(ox, oz) && allPens.some(q => q !== p && q.area > p.area && ox > q.bx0 && ox < q.bx1 && oz > q.bz0 && oz < q.bz1);
+    });
+    if (!p.open) { p.open = back; p.lane = mid(back).slice(2); }
+    // The doors on that side: one in the middle of each stretch of it that nothing stands in
+    // front of (a runway down the middle of a pen splits it in two, with a door each).
+    const gap = 1.6, [sx, sz, sux, suz] = mid(p.open);
+    const ends = p.open[0] === 'x' ? [[sx, z0], [sx, z1]] : [[x0, sz], [x1, sz]];
+    const [[ex0, ez0], [ex1, ez1]] = ends, slen = hyp(ex1 - ex0, ez1 - ez0);
+    const runs = [];
+    let run = null;
+    for (let t = 0; t <= slen; t += RES) {
+      const x = ex0 + (ex1 - ex0) * t / slen, z = ez0 + (ez1 - ez0) * t / slen;
+      const open = !blocked(x - sux * 0.6, z - suz * 0.6) && !blocked(x + sux * 0.6, z + suz * 0.6);
+      if (open) { if (!run) runs.push(run = [t, t]); else run[1] = t; } else run = null;
+    }
+    const at = t => ({ x: ex0 + (ex1 - ex0) * t / slen, z: ez0 + (ez1 - ez0) * t / slen });
+    p.doors = runs.filter(([a, b]) => b - a >= 2).map(([a, b]) => at((a + b) / 2));
+    if (!p.doors.length) p.doors = [{ x: sx, z: sz }];
+    p.door = p.doors.reduce((a, d) => (hyp(d.x - sx, d.z - sz) < hyp(a.x - sx, a.z - sz) ? d : a));
+    const [ox, oz] = [p.door.x, p.door.z];
     const fence = (ax, az, bx, bz, side) => {
       const len = hyp(bx - ax, bz - az), steps = Math.ceil(len / (RES * 0.5));
       for (let k = 0; k <= steps; k++) {
         const x = ax + (bx - ax) * k / steps, z = az + (bz - az) * k / steps;
-        if (side === p.open && hyp(x - ox, z - oz) < gap) continue;
+        if (side === p.open && p.doors.some(d => hyp(x - d.x, z - d.z) < gap)) continue;
+        if (inSmaller(x, z, p)) continue;
         const c = cellOf(x, z);
         if (c >= 0) ground[c] = 0;
       }
     };
     fence(x0, z0, x1, z0, 'z0'); fence(x0, z1, x1, z1, 'z1'); fence(x0, z0, x0, z1, 'x0'); fence(x1, z0, x1, z1, 'x1');
     pens.push(p);
+  }
+  // Each door goes through whatever rail the venue drew on that line (the VVIP pen's own rails
+  // round a stadium's runway, venues3d.js): a gate in it, signed in walk mode.
+  for (const p of pens) for (const d of p.doors) around(d.x, d.z, 0.85, c => { if (inside(cx_(c), cz_(c)) && !groundShut[c]) ground[c] = 1; });
+  // The lanes: 1.6 m wide, straight out from a shut-in pen's opening to the open ground past
+  // the pens round it (the fences it crosses get a gap).
+  for (const p of pens) {
+    if (!p.lane) continue;
+    const [ux, uz] = p.lane, vx = -uz, vz = ux;
+    for (const door of p.doors) {
+      let t = 0;
+      for (; t < 160; t += RES * 0.5) {
+        const x = door.x + ux * t, z = door.z + uz * t;
+        if (!inside(x, z)) break;
+        const bx = x - ux * 1.5, bz = z - uz * 1.5;   // out past the pens, over the lane's whole width
+        const out = t > 1.5 && [-0.8, 0, 0.8].every(w => !inPen(bx + vx * w, bz + vz * w, null));
+        for (let w = -0.8; w <= 0.8; w += RES * 0.5) {
+          const xx = x + vx * w, zz = z + vz * w, c = cellOf(xx, zz);
+          if (c >= 0 && !blocked(xx, zz) && !groundShut[c]) ground[c] = 1;
+        }
+        if (out) break;
+      }
+      lanes.push({ ax: door.x, az: door.z, bx: door.x + ux * t, bz: door.z + uz * t });
+    }
   }
 
   // The layers.
@@ -303,6 +361,9 @@ export function buildNav(venue, { mine = null } = {}) {
   const nav = {
     venue, res: RES, gx0, gz0, nx, nz, N, h, cx, cz, gates, cores, kiosks, pens, blocks: [...blocks.values()], tunnels: [], hall, room, aisle, radius, ring: RING, pd: PD, plat, standH,
     cellOf, centre: c => [cx_(c), cz_(c)],
+    // Does a pen's fence stand at (x, z) on its `side`? Not at its doors, through a smaller pen
+    // or across a lane (walkmode.js draws the panels where it does).
+    fenceAt: (p, side, x, z) => !(side === p.open && p.doors.some(d => hyp(x - d.x, z - d.z) < 1.6)) && !inSmaller(x, z, p) && !onLane(x, z),
   };
   Object.assign(nav, navMethods(nav));
 
@@ -666,7 +727,9 @@ function navMethods(nav) {
   function floorAt(x2, z2, y) {
     const c = cellOf(x2, z2);
     if (c < 0) return null;
-    const k = stepLayer(c, y, STEP * 1.25);
+    // As high as the path search climbs between two cells corner to corner (STEP * √2), so
+    // every step a path takes can be taken by hand as well.
+    const k = stepLayer(c, y, STEP * 1.45);
     return k < 0 ? null : h[c * L + k];
   }
   // The first walkable floor along a ray (a tap or click on the venue), or null.
@@ -696,4 +759,146 @@ export function startFor(nav, seat) {
     goal = { x: nav.tunnels[0].x1, z: nav.tunnels[0].z1 };
   }
   return nav.gates.reduce((a, g) => (Math.hypot(g.x - goal.x, g.z - goal.z) < Math.hypot(a.x - goal.x, a.z - goal.z) ? g : a));
+}
+
+// One step of a person standing at (x, z) at height y, heading (mx, mz) (a unit vector) by
+// `step` metres. Straight on where the floor goes on; where something is in the way, turned
+// up to about 70° either way so the person slides along it and round its corner, a little
+// slower the further they turn. { x, z, y } after the step, or null where every way is shut.
+const TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.25, -1.25];
+export function stepOn(nav, x, z, y, mx, mz, step) {
+  for (const a of TURNS) {
+    const c = Math.cos(a), s = Math.sin(a), k = step * (a ? Math.max(0.45, c) : 1);
+    const dx = mx * c - mz * s, dz = mx * s + mz * c;
+    const nx = x + dx * k, nz = z + dz * k, ny = nav.floorAt(nx, nz, y);
+    if (ny != null) return { x: nx, z: nz, y: ny };
+  }
+  return null;
+}
+
+// Walking on its own along a path (nav.path's points): `a` is { pts, i }, the point being
+// walked to; `p` the person { x, z, y }, moved `dist` metres along the path itself, so they
+// never leave it and never get caught on a corner it goes round. Returns { dir: [dx, dz] } the
+// way they went (for facing), with `core` set when they reached the door of a stair core the
+// path goes through (a.i is then the door on its far side), and `done` at the path's end.
+export function followPath(nav, a, p, dist) {
+  let dir = null;
+  while (a.i < a.pts.length) {
+    const q = a.pts[a.i], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    if (d > 1e-6) dir = [dx / d, dz / d];
+    if (d > dist) {
+      const t = dist / d, nx = p.x + dx * t, nz = p.z + dz * t;
+      // The floor's own height under the step, or the path's slope where the grid has none.
+      const fy = nav.floorAt(nx, nz, p.y);
+      p.x = nx; p.z = nz; p.y = fy ?? p.y + (q.y - p.y) * t;
+      return { dir };
+    }
+    p.x = q.x; p.z = q.z; p.y = q.y;
+    dist -= d;
+    a.i++;
+    if (q.core && a.i < a.pts.length) return { dir, core: q.core, up: a.pts[a.i].y > q.y };
+  }
+  return { dir, done: true };
+}
+
+// A step by hand where the way straight on is shut, along the route to the seat instead (the
+// arrows), when the person stands on it and pushes roughly its way: up the narrow aisles of a
+// stand and through doors, which a step aimed by hand rarely threads. `p` { x, z, y } is moved
+// as followPath moves it and its answer returned, or null when the route does not apply.
+// `onward`: the person has stood stuck pushing for a moment, so the route is taken on towards
+// the seat unless they push right away from it. `memo`: an object kept from frame to frame.
+export function alongRoute(nav, route, p, mx, mz, step, onward = false, memo = null) {
+  if (!route || route.length < 2) return null;
+  // Carrying on from the last frame's step on the same route (`memo`, kept by the caller): the
+  // same place on it, so a zigzag up an aisle is followed and not found again from scratch
+  // each frame (which can swing between two stretches at a corner). Unless the push turned back.
+  if (memo?.a && memo.route === route && Math.hypot(p.x - memo.x, p.z - memo.z) < 0.05 && memo.a.i < memo.a.pts.length) {
+    const q = memo.a.pts[memo.a.i], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz);
+    if (l < 0.05 || (dx * mx + dz * mz) / l > -0.6) {
+      const r = followPath(nav, memo.a, p, step);
+      memo.x = p.x; memo.z = p.z;
+      if (r.dir && !r.done) return r;
+    }
+  }
+  let best = null;
+  for (let i = 0; i < route.length - 1; i++) {
+    if (route[i].core) continue;
+    const a = route[i], b = route[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2));
+    const qx = a.x + dx * t, qz = a.z + dz * t, qy = a.y + (b.y - a.y) * t;
+    const flat = Math.hypot(p.x - qx, p.z - qz), dy = Math.abs(p.y - qy);
+    if (flat > 0.9 || dy > 1.2) continue;
+    // Where two stretches are about as near (at a corner of the path), the later one: the
+    // person is carried on round the corner, not back to it.
+    const d = flat + dy * 2;
+    if (!best || d < best.d - 0.1 || (d <= best.d + 0.1 && i > best.i)) best = { d, i, q: { x: qx, y: qy, z: qz } };
+  }
+  if (!best) return null;
+  // Which way along the route the push goes: on towards the seat, or back towards the gate
+  // (stopping at the far door of a stair core, which is walked into on purpose).
+  // The way measured over the next metre each way, so a short jog of the path at a corner
+  // does not hide where it is going.
+  const reach = dir => {
+    let cur = best.q, left = 1, i = dir > 0 ? best.i + 1 : best.i;
+    while (i >= 0 && i < route.length) {
+      const r = route[i], d = Math.hypot(r.x - cur.x, r.z - cur.z);
+      if (d >= left) return { x: cur.x + (r.x - cur.x) * left / d, z: cur.z + (r.z - cur.z) * left / d };
+      left -= d; cur = r; i += dir;
+    }
+    return cur;
+  };
+  const way = t => { const dx = t.x - best.q.x, dz = t.z - best.q.z, l = Math.hypot(dx, dz); return l < 0.05 ? -1 : (dx * mx + dz * mz) / l; };
+  const fwd = way(reach(1)), back = way(reach(-1));
+  let pts;
+  if (onward ? fwd > -0.2 : fwd > 0.3 && fwd >= back) pts = [p, best.q, ...route.slice(best.i + 1)];
+  else if (back > 0.3) {
+    pts = [p, best.q];
+    for (let m = best.i; m >= 0; m--) { pts.push({ x: route[m].x, y: route[m].y, z: route[m].z }); if (m > 0 && route[m - 1].core) break; }
+  } else return null;
+  const a2 = { pts, i: 1 }, r = followPath(nav, a2, p, step);
+  if (memo) Object.assign(memo, { route, a: a2, x: p.x, z: p.z });
+  return r.dir ? r : null;
+}
+
+// Is a person at a stair core's door (core.bottom or core.top) heading (mx, mz) going in, and
+// not just walking past it along the concourse or the walkway? Towards the core's middle.
+export function headsInto(core, door, mx, mz) {
+  const dx = core.x - door.x, dz = core.z - door.z, l = Math.hypot(dx, dz);
+  return l < 0.05 || (dx * mx + dz * mz) / l > 0.25;
+}
+
+// One frame's step by hand (walkmode.js), as a person steers it: `s` is the person and what is
+// kept between frames, { x, z, y } and the rest filled in here; (mx, mz) the way pushed, a unit
+// vector; `step` metres; `dt` seconds. Straight on where the floor goes on; where it does not,
+// along the arrows (alongRoute) when on them and pushing their way; else sliding along the wall
+// (stepOn). Pushing for half a second without getting anywhere (back and forth at a step, into
+// a corner) hands the step to the arrows. Returns { core, up } when that walks into a stair
+// core's door, else { moved }.
+export function handStep(nav, s, route, mx, mz, step, dt) {
+  const stalled = (s.stall || 0) > 0.5;
+  const ahead = nav.floorAt(s.x + mx * step, s.z + mz * step, s.y);
+  let to = ahead != null && !stalled ? { x: s.x + mx * step, z: s.z + mz * step, y: ahead } : null;
+  if (!to) {
+    const p = { x: s.x, z: s.z, y: s.y };
+    const r = alongRoute(nav, route, p, mx, mz, step, stalled, s.memo || (s.memo = {}));
+    s.railed = !!r;
+    if (r?.core) { s.x = p.x; s.z = p.z; s.y = p.y; s.stall = 0; s.stallAt = null; return { core: r.core, up: r.up }; }
+    if (r) to = p;
+  } else s.railed = false;
+  if (!to && ahead != null) to = { x: s.x + mx * step, z: s.z + mz * step, y: ahead };
+  if (!to) to = stepOn(nav, s.x, s.z, s.y, mx, mz, step);
+  const from = s.stallAt || (s.stallAt = { x: s.x, z: s.z });
+  if (to) { s.x = to.x; s.z = to.z; s.y = to.y; }
+  if (Math.hypot(s.x - from.x, s.z - from.z) > 0.6) { s.stall = 0; s.stallAt = null; }
+  else s.stall = (s.stall || 0) + dt;
+  return { moved: !!to };
+}
+
+// Off the walking grid (a step along the arrows cut a corner of it, and the person stopped
+// there): back onto the nearest floor, or every step from here would be refused. Not while the
+// arrows carry them, where the path clips a cell for a step or two.
+export function unstick(nav, s) {
+  if (s.railed || nav.floorAt(s.x, s.z, s.y) != null) return;
+  const n = nav.nodeAt(s.x, s.y, s.z, 2);
+  if (n >= 0) { const q = nav.posOf(n); s.x = q.x; s.z = q.z; s.y = q.y; }
 }

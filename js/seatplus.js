@@ -326,10 +326,22 @@ export async function walkTo(seat) {
   const sc = state.scene;
   if (!sc || !seat || sc.walk) return;
   closeAccess();
-  await sc.startWalk(seat, {
-    onArrive: s => sc.stopWalk({ sit: canView(state.venue) ? s : null }),
-    onExit: () => sc.stopWalk(),
-  });
+  // The walking map takes a moment to build on a phone (walknav.js): say so before it starts.
+  const btn = $('#t-walk');
+  btn?.classList.add('is-busy');
+  btn?.setAttribute('aria-busy', 'true');
+  toast('Getting the venue ready for walking…');
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  try {
+    await sc.startWalk(seat, {
+      onArrive: s => sc.stopWalk({ sit: canView(state.venue) ? s : null }),
+      onExit: () => sc.stopWalk(),
+    });
+  } finally {
+    btn?.classList.remove('is-busy');
+    btn?.removeAttribute('aria-busy');
+    $('#toast').hidden = true;
+  }
 }
 
 export function bindWalk(opts = {}) {

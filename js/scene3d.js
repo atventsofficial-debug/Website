@@ -181,6 +181,11 @@ export class SeatScene {
 
   cutaway(obj) { this.cutaways.push(obj); obj.visible = this.moodValue > 0.5; }
 
+  // Fine dressing (stagekit.js: haze, the lighting rig's heads, the crane, the pit's security,
+  // backline): drawn at the top quality only. Phones start a level lower, and any device that
+  // cannot keep up steps down (_watchPerf), so they skip its draws and its overdraw.
+  detail(obj) { this.details.push(obj); obj.visible = this.level === 2; }
+
   setAtmosphere({ house, live, fogNear, fogFar, exposure = [1, 1], sky = false }) {
     this.atmo = { house: new THREE.Color(house), live: new THREE.Color(live), fogNear, fogFar, exposure, sky };
     if (!sky) this.scene.background = new THREE.Color(house);
@@ -225,6 +230,7 @@ export class SeatScene {
     this.ticks = [];
     this.rig = [];
     this.cutaways = [];
+    this.details = [];
     this.moodValue = 0;
     this.moodTarget = 0;
     this.realColors = false;
@@ -398,6 +404,7 @@ export class SeatScene {
         this.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
       }
     }
+    for (const d of this.details || []) d.visible = lv === 2;
     const heavyCast = lv === 2;
     [this.seatMesh, this.bodyMesh, this.standMesh, this.headMesh, this.hairMesh].forEach(m => { if (m) m.castShadow = heavyCast; });
     if (lv >= 1 && !this.composer) {

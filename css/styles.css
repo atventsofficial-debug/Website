@@ -997,6 +997,7 @@ body[data-mode="fans"] [data-for="partners"], body[data-mode="partners"] [data-f
   #stage .tools::after { content: ""; order: 50; flex: 1 1 0; min-width: 0; }
   .tools-g { display: contents; }
   .tools #t-walk { order: 5; }   /* walk mode: first on the left, beside directions */
+  .tools #t-walk.is-busy { opacity: 0.6; cursor: progress; pointer-events: none; }
   .tools #t-access { order: 10; }
   .tools #t-crowd { order: 20; }
   .tools #t-compare { order: 25; text-decoration: none; }
