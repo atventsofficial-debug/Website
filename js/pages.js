@@ -1746,7 +1746,7 @@ function passCard(p, { actions = true } = {}) {
 // rows that open in place (a), one block per concert with small stubs (b), and a list with
 // the pass beside it (c). localStorage 'atvents:passlayout' picks one; (a) by default.
 const pl = { q: '', when: 'all', open: new Set(), sel: '', sheet: '' };
-const LAYOUTS = ['a', 'b', 'c'];
+const LAYOUTS = ['a', 'b', 'c', 'd', 'e', 'f'];
 const passLayout = () => { try { const v = localStorage.getItem('atvents:passlayout'); return LAYOUTS.includes(v) ? v : 'a'; } catch { return 'a'; } };
 const MANY = 3;
 function passFacts(p) {
@@ -1817,9 +1817,61 @@ function layoutC(list) {
     <div class="pl-detail">${passCard(passes.get(pl.sel))}</div>
   </div>`;
 }
+// (d) A wallet: each pass a slim paper ticket, stacked; a tap opens the whole ticket in place.
+function layoutD(list) {
+  return `<div class="pl-wallet">${list.map(p => {
+    const f = passFacts(p), open = pl.open.has(p.id);
+    return `<details class="pl-row pl-tk${p.status === 'rejected' ? ' is-closed' : ''}" ${plAttrs(p, f)}${open ? ' open' : ''}>
+      <summary>
+        <span class="pl-tk-stub"><span>${p.plan === 'plus' ? '3D Pass Plus' : '3D pass'}</span>${plCode(f)}</span>
+        <span class="pl-tk-body">
+          <span class="pl-main"><b>${esc(f.e.title)}</b><small>${esc(f.w.date)} · ${esc(placeOf(f.e).name)}</small></span>
+          <span class="pl-tk-seat">${esc(f.seat)}</span>
+          ${plPill(p, f)}
+          ${p.status === 'confirmed' ? `<a class="pl-go" href="#tour-${esc(p.id)}" aria-label="Open my seat view" title="Open my seat view">${icon('i-arrow')}</a>` : '<span class="pl-go is-empty"></span>'}
+        </span>
+      </summary>
+      <div class="pl-full">${passCard(p)}</div>
+    </details>`;
+  }).join('')}</div>`;
+}
+// (e) A calendar: month by month, a date block for each show day, its passes as chips.
+function layoutE(list) {
+  const months = new Map();
+  list.forEach(p => {
+    const e = eventMeta(p.eventId), w = whenOf(e), mk = w.pill.split(' ').slice(1).join(' '), dk = `${e.id}`;
+    if (!months.has(mk)) months.set(mk, new Map());
+    const days = months.get(mk);
+    if (!days.has(dk)) days.set(dk, { e, w, ps: [] });
+    days.get(dk).ps.push(p);
+  });
+  return `<div class="pl-cal">${[...months].map(([mk, days]) => `<section class="pl-month">
+    <h3 class="pl-mh">${esc(mk)}</h3>
+    ${[...days.values()].map(({ e, w, ps }) => {
+      const fs = ps.map(p => [p, passFacts(p)]);
+      const hay = fs.map(([, f]) => f.hay).join(' '), past = fs[0][1].past;
+      return `<div class="pl-day" data-pl-id="${esc(ps[0].id)}" data-pl-q="${esc(hay)}" data-pl-when="${past ? 'past' : 'up'}">
+        <span class="pl-date"><b>${w.block.day}</b><small>${w.block.dow}</small></span>
+        <span class="pl-main"><b>${esc(e.title)}</b><small>${esc(placeOf(e).name)}${w.time ? ` · ${esc(w.time)}` : ''}</small></span>
+        <span class="pl-chips">${fs.map(([p, f]) => `<button type="button" class="pl-chip is-${p.status}" data-pl-open="${esc(p.id)}" title="${esc(f.seat)}">${esc(f.code)}<small>${esc(f.seat.replace(/^.*· /, ''))}</small></button>`).join('')}</span>
+      </div>`;
+    }).join('')}
+  </section>`).join('')}</div>`;
+}
+// (f) Posters: a small tile per pass on the concert's picture; a tap opens the whole pass.
+function layoutF(list) {
+  return `<div class="pl-posters">${list.map(p => {
+    const f = passFacts(p);
+    return `<button type="button" class="pl-poster${p.status === 'rejected' ? ' is-closed' : ''}" data-pl-open="${esc(p.id)}" ${plAttrs(p, f)}>
+      ${coverThumb(f.e, 'pl-poster-img')}
+      <span class="pl-poster-top">${plPill(p, f)}${p.plan === 'plus' ? '<span class="pl-plus">Plus</span>' : ''}</span>
+      <span class="pl-poster-in">${plCode(f)}<b>${esc(f.e.title)}</b><small>${esc(f.w.date)}</small><small>${esc(f.seat)}</small></span>
+    </button>`;
+  }).join('')}</div>`;
+}
 function passList(list) {
   const lay = passLayout();
-  return `<div class="pl pl-${lay}">${plTools(list)}${lay === 'b' ? layoutB(list) : lay === 'c' ? layoutC(list) : layoutA(list)}</div>
+  return `<div class="pl pl-${lay}">${plTools(list)}${({ b: layoutB, c: layoutC, d: layoutD, e: layoutE, f: layoutF }[lay] || layoutA)(list)}</div>
   <dialog class="pl-sheet" id="pl-sheet" aria-label="3D pass"><button class="pl-x" type="button" data-pl-close aria-label="Close">${icon('i-x')}</button><div class="pl-sheet-in"></div></dialog>`;
 }
 // Search and "Upcoming / Past" hide lines on the page; nothing is drawn again.
@@ -1833,7 +1885,7 @@ function applyPassFilter() {
     el.hidden = !ok;
     if (ok) shown++;
   });
-  box.querySelectorAll('.pl-group').forEach(g => { g.hidden = !g.querySelector('[data-pl-id]:not([hidden])'); });
+  box.querySelectorAll('.pl-group, .pl-month').forEach(g => { g.hidden = !g.querySelector('[data-pl-id]:not([hidden])'); });
   box.querySelectorAll('[data-pl-when-btn]').forEach(b => { const on = b.dataset.plWhenBtn === pl.when; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
   box.querySelector('.pl-none').hidden = shown > 0;
 }
