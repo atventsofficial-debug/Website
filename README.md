@@ -81,7 +81,7 @@ From 1 to 31 December 2026 (Jakarta time) the first 1,000 paid orders cost Rp15.
 
 - **The Worker prices every order** (`priceOf`), never the browser. A new pass takes a slot in the `promo_slots` table of the order book (`worker/promo.mjs`) with one `INSERT … SELECT … WHERE count < quota`, so two buyers can never take the last slot together. A slot is *held* while the order's payment is open (70 minutes), *kept* once paid, and given back when the order closes (cancel, expiry, refund) or Midtrans could not make it. The count is paid slots plus held ones still open.
 - **The page** sends the price it showed (`expect`); if the last slot went in the meantime, the Worker answers 409 (`field: 'promo'`) before anything is charged and the checkout shows the normal price.
-- **Slots left**: `GET /api/promo` (and `promo` in `/api/config`). The page asks every 30 seconds while in sight and after each order (`js/promo.js`), and shows it in the strip above the nav, on the price list (a meter), next to the 3D price on concert pages, and at the checkout (the promo as a line of the order).
+- **Slots left**: `GET /api/promo` (and `promo` in `/api/config`). The page asks every 30 seconds while in sight and after each order (`js/promo.js`), and shows it on the price list (a ticket stub with the count), next to the 3D price on concert pages, and at the checkout (the promo as a line of the order).
 - **End it early**: set `PROMO` = `off` in the Worker's variables. To look at the count: `npx wrangler d1 execute atvents-orders --remote --command "SELECT state, COUNT(*) FROM promo_slots GROUP BY state"`.
 
 ## Seat mates

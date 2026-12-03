@@ -1,9 +1,6 @@
 // The December promo on the page (PROMO in js/order.js; the quota is counted by the Worker,
 // worker/promo.mjs). Three places show it, each where it helps the fan decide:
 //
-//   - a thin strip above the nav on every page (#promo-strip): that there is a promo, the
-//     prices and how many slots are left. It is the one place a visitor from an ad or a story
-//     sees it, on whatever page they land;
 //   - the price list on Unlock 3D and the 3D price on each concert page: the old price struck
 //     out beside the new one, and how many slots are left (data-was, data-promo-left);
 //   - the checkout: the promo as a line of the order, and on the payment screen that the
@@ -55,8 +52,8 @@ export function paintPromo() {
 
 // The struck-out normal price, before the price now, where a price shows large.
 export const wasFee = (plan = 'seat', upgrade = false) => `<s class="fee-was" data-was="${plan}${upgrade ? ':up' : ''}"${promoOn ? '' : ' hidden'}>${formatFee(normalFee(plan, upgrade))}</s>`;
-// A small "Promo · 873 left" mark.
-export const promoTag = () => `<span class="promo-tag" data-promo data-promo-low${promoOn ? '' : ' hidden'}><i aria-hidden="true"></i><span>Promo</span><span class="promo-tag-n"><b data-promo-left>${num(promo.left)}</b> <span data-id="tersisa">left</span></span></span>`;
+// A quiet "873 promo slots left" line.
+export const promoTag = () => `<span class="promo-tag" data-promo data-promo-low${promoOn ? '' : ' hidden'}><b data-promo-left>${num(promo.left)}</b><span data-id="kuota promo tersisa">promo slots left</span></span>`;
 
 let timer = null;
 async function ask() {

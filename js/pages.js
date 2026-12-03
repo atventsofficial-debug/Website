@@ -1141,7 +1141,7 @@ function orderCard(p, way, { go = false } = {}) {
       ${to ? `<p class="co-sum-to">${icon('i-mail')}<span>${to}</span></p>` : ''}
       <dl class="co-sum-lines">
         <div><dt>${esc(orderName(p))} × 1</dt><dd>${normal ? formatFee(normal) : fee}</dd></div>
-        ${normal ? `<div class="co-promo"><dt><span class="ps-tag"><i aria-hidden="true"></i><span data-id="Promo Desember">December promo</span></span></dt><dd>−${formatFee(normal - orderFee(p))}</dd></div>` : ''}
+        ${normal ? `<div class="co-promo"><dt data-id="Promo Desember">December promo</dt><dd>−${formatFee(normal - orderFee(p))}</dd></div>` : ''}
         <div><dt>Service fee</dt><dd>Free</dd></div>
         <div class="co-total"><dt>Total</dt><dd>${fee}</dd></div>
       </dl>
@@ -1155,8 +1155,8 @@ function orderCard(p, way, { go = false } = {}) {
 // Under the order: before it is made, how many promo slots are left and that one is held when
 // Pay is pressed; once made, that the promo price is this order's while it is paid in time.
 const promoNote = p => (Number.isInteger(p?.amount)
-  ? `<p class="co-promo-note">${icon('i-check')}<span data-id="Harga promo sudah terkunci untuk pesanan ini. Selesaikan pembayaran sebelum waktunya habis.">The promo price is held for this order. Pay before the time runs out to keep it.</span></p>`
-  : `<p class="co-promo-note" data-promo-low>${icon('i-clock')}<span><b data-promo-left>${Number(promo.left).toLocaleString('id-ID')}</b> <span data-id="kuota promo tersisa. Harga terkunci saat kamu menekan Bayar.">promo slots left. Your price is held the moment you press Pay.</span></span></p>`);
+  ? `<p class="co-promo-note">${icon('i-lock')}<span data-id="Harga promo sudah terkunci untuk pesanan ini. Selesaikan pembayaran sebelum waktunya habis.">The promo price is held for this order. Pay before the time runs out to keep it.</span></p>`
+  : `<p class="co-promo-note" data-promo-low>${icon('i-clock')}<span><b class="mono" data-promo-left>${Number(promo.left).toLocaleString('id-ID')}</b> <span data-id="kuota promo tersisa. Harga terkunci saat kamu menekan Bayar.">promo slots left. Your price is held the moment you press Pay.</span></span></p>`);
 const wayLine = way => (way ? `${logos(way)}<span>Paying with <b>${esc(wayName(way))}</b></span>` : '<span class="co-sum-none">Choose a way to pay</span>');
 // "Pay Rp25.000" beside the total on a laptop, "Pay with BCA" on a phone's bar.
 const goButton = (way, p = unlock.data) => `<button class="btn btn-coral btn-block co-go" type="button" id="pay-go" aria-disabled="${way ? 'false' : 'true'}"><span class="co-go-wide">Pay ${formatFee(orderFee(p))}</span><span class="co-go-narrow">${way ? esc(way.id === 'card' ? 'Pay by card' : `Pay with ${way.name}`) : 'Pay'}</span>${icon('i-arrow')}</button>`;

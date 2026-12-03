@@ -151,14 +151,6 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
 </svg>
 
 <div class="frame" id="frame">
-<!-- ======================================================= DECEMBER PROMO (js/promo.js) -->
-<a class="promo-strip" id="promo-strip" href="#unlock" data-promo data-promo-low>
-  <span class="ps-tag"><i aria-hidden="true"></i><span class="ps-wide" data-id="Promo Desember">December promo</span><span class="ps-narrow">Promo</span></span>
-  <span class="ps-deal ps-wide"><span>3D seat view</span> <b data-fee>Rp15.000</b> <s data-was="seat">Rp25.000</s><span class="ps-plus"><span class="ps-dot" aria-hidden="true">·</span><span>3D Pass Plus</span> <b data-plan-fee="plus">Rp35.000</b> <s data-was="plus">Rp50.000</s></span></span>
-  <span class="ps-deal ps-narrow"><span class="ps-from" data-id="Mulai">From</span> <b data-fee>Rp15.000</b> <s data-was="seat">Rp25.000</s></span>
-  <span class="ps-left"><span class="ps-bar" data-promo-bar aria-hidden="true"><i></i></span><span class="ps-n"><span class="ps-wide" data-id="Kuota tersisa">Slots left</span> <b data-promo-left>1.000</b><span class="ps-of">/<span data-promo-quota>1.000</span></span><span class="ps-narrow ps-left-t" data-id="sisa">left</span></span></span>
-  <span class="ps-go"><span class="ps-wide" data-id="Ambil promonya">Get the promo</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
-</a>
 <!-- ======================================================= GLOBAL NAV -->
 <header class="nav" id="nav">
   <button class="nav-back" id="nav-back" type="button" aria-label="Back" hidden><svg><use href="#i-back"/></svg></button>
@@ -411,9 +403,16 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
         <header class="pl-head"><div><p class="eyebrow">Price list</p><h2 class="pl-title">Choose your pass</h2></div></header>
         <div class="uf-event pl-for" id="pl-for" hidden></div>
         <div class="pl-promo" data-promo data-promo-low>
-          <div class="pl-promo-top"><span class="ps-tag"><i aria-hidden="true"></i><span data-id="Promo Desember">December promo</span></span><p class="pl-promo-t" data-id="Harga khusus untuk 1.000 pembeli pertama di bulan Desember.">A lower price for the first 1,000 buyers in December.</p></div>
-          <div class="pl-promo-meter"><span class="ps-bar" data-promo-bar aria-hidden="true"><i></i></span><p class="pl-promo-n"><b data-promo-left>1.000</b> <span data-id="dari">of</span> <span data-promo-quota>1.000</span> <span data-id="kuota tersisa">slots left</span></p></div>
-          <p class="pl-promo-fine" data-id="Berlaku sampai 31 Desember 23.59 WIB atau sampai kuota habis. Harga terkunci saat kamu menekan Bayar.">Until 31 December, 23:59 WIB, or until the slots run out. Your price is held the moment you press Pay.</p>
+          <div class="pl-promo-main">
+            <p class="pl-promo-k" data-id="Promo Desember">December promo</p>
+            <p class="pl-promo-t" data-id="Harga lebih murah untuk 1.000 pembeli pertama di bulan Desember">A lower price for the first 1,000 buyers in December</p>
+            <p class="pl-promo-fine" data-id="Sampai 31 Desember 23.59 WIB atau sampai kuota habis. Hargamu terkunci saat kamu menekan Bayar.">Until 31 December, 23:59 WIB, or until the slots run out. Your price is held the moment you press Pay.</p>
+          </div>
+          <div class="pl-promo-stub">
+            <p class="pl-promo-n"><b data-promo-left>1.000</b><span>/<span data-promo-quota>1.000</span></span></p>
+            <p class="pl-promo-l" data-id="kuota tersisa">slots left</p>
+            <span class="pl-promo-bar" data-promo-bar aria-hidden="true"><i></i></span>
+          </div>
         </div>
         <div class="pl-cards">
           <div class="pl-card">

@@ -3611,85 +3611,56 @@ html.lang-swap body { opacity: .35; }
   .walk-fade p { padding: 0 24px; text-align: center; }
 }
 
-/* ---------- December promo (js/promo.js): the strip over the nav, the price list's meter,
-   the struck-out prices, and the promo line at the checkout ---------- */
-.promo-strip { position: relative; z-index: 31; display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 42px; padding: 6px var(--gut); background: linear-gradient(90deg, #1d0f0d 0%, #3a1611 45%, #3a1611 55%, #1d0f0d 100%); border-bottom: 1px solid rgba(236, 84, 70, 0.38); color: var(--text); font: 500 13px/1.25 var(--font); text-decoration: none; white-space: nowrap; transition: background-color .2s; }
-.promo-strip:hover .ps-go { color: #fff; }
-.promo-strip:hover .ps-go svg { transform: translateX(3px); }
-.promo-strip:focus-visible { outline: 2px solid var(--spot); outline-offset: -2px; }
-.ps-tag { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px 5px 8px; border-radius: 999px; background: var(--coral); color: #fff; font: 700 10.5px/1 var(--font); letter-spacing: 0.09em; text-transform: uppercase; }
-.ps-tag i, .promo-tag i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: ps-pulse 1.8s ease-out infinite; }
-.promo-tag i { background: var(--spot); }
-@keyframes ps-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.75); } 70% { box-shadow: 0 0 0 6px rgba(255, 255, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } }
-@media (prefers-reduced-motion: reduce) { .ps-tag i, .promo-tag i { animation: none; } }
-.ps-deal { display: inline-flex; align-items: baseline; gap: 6px; color: rgba(244, 240, 238, 0.82); }
-.ps-deal b { color: #fff; font-weight: 700; font-size: 14px; }
-.ps-deal s { color: rgba(244, 240, 238, 0.5); font-size: 12px; text-decoration-color: rgba(255, 125, 107, 0.9); }
-.ps-plus { display: inline-flex; align-items: baseline; gap: 6px; }
-.ps-dot { margin: 0 4px; color: rgba(244, 240, 238, 0.4); }
-.ps-narrow { display: none; }
-.ps-left { display: inline-flex; align-items: center; gap: 10px; padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, 0.14); }
-.ps-bar { --left: 1; position: relative; display: block; width: 84px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-.ps-bar i { position: absolute; inset: 0 auto 0 0; width: calc(var(--left) * 100%); border-radius: inherit; background: linear-gradient(90deg, var(--coral), var(--spot)); transition: width .6s ease; }
-.ps-n { display: inline-flex; align-items: baseline; gap: 5px; color: rgba(244, 240, 238, 0.82); font-variant-numeric: tabular-nums; }
-.ps-n b { color: var(--spot); font-weight: 700; font-size: 14px; }
-.ps-of { color: rgba(244, 240, 238, 0.5); font-size: 12px; }
-.ps-go { display: inline-flex; align-items: center; gap: 6px; color: var(--spot); font-weight: 600; }
-.ps-go svg { width: 15px; height: 15px; transition: transform .2s; }
-.is-low .ps-n b, .is-low.promo-tag b { color: var(--coral-2); }
-.is-low .ps-bar i { background: var(--coral); }
-/* Out of the way where the fan is paying, in the 3D view and on the partners' side. */
-body[data-view="partners"] .promo-strip, body[data-view="admin"] .promo-strip, body:has(#unlock-body.is-paying) .promo-strip { display: none; }
-
-.fee-was { color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-color: rgba(255, 125, 107, 0.9); text-decoration-thickness: 1.5px; }
-.pl-pr .fee-was { font: 500 22px/1 var(--font); letter-spacing: -0.01em; }
-.ht-stub .fee-was { margin-top: 10px; color: rgba(255, 255, 255, 0.78); font: 600 15px/1 var(--font); text-decoration-color: #fff; }
+/* ---------- December promo (js/promo.js): a ticket stub on the price list, the struck-out
+   prices, a quiet line on concert pages, and the promo as a line of the order ---------- */
+.fee-was { color: var(--dim); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; font-variant-numeric: tabular-nums; }
+.pl-pr .fee-was { font: 400 20px/1 var(--font); }
+.ht-stub .fee-was { margin-top: 12px; color: rgba(255, 255, 255, 0.72); font: 500 14px/1 var(--font); }
 .ht-stub .fee-was + b { margin-top: 4px; }
-.ev-price-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.ev-price .fee-was { font-size: 15px; font-weight: 500; letter-spacing: 0; }
-.ev-bar-go-p .fee-was { margin-right: 6px; color: #8a817e; font-size: 12px; font-weight: 600; }
-.uf-plan-fee .fee-was { margin-right: 6px; font-size: 12.5px; }
-.uf-plan-sum .uf-plan-fee .fee-was { color: rgba(255, 255, 255, 0.75); text-decoration-color: #fff; }
-#pay-fee-was { color: rgba(255, 255, 255, 0.72); font-weight: 500; text-decoration-color: #fff; }
-.co-mini-fee .fee-was { margin-right: 6px; color: #8a817e; font-size: 12px; }
+.ev-price-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.ev-price .fee-was { font-size: 14px; letter-spacing: 0; }
+.ev-bar-go-p .fee-was { margin-right: 6px; color: #8a817e; font-size: 12px; font-weight: 500; }
+.uf-plan-fee .fee-was { margin-right: 6px; font-size: 12px; }
+.uf-plan-sum .uf-plan-fee .fee-was, #pay-fee-was { color: rgba(255, 255, 255, 0.7); }
+.co-mini-fee .fee-was { margin-right: 6px; color: #8a817e; font-size: 12px; font-weight: 400; }
 
-.promo-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 7px; border-radius: 999px; background: rgba(244, 177, 115, 0.14); border: 1px solid rgba(244, 177, 115, 0.32); color: var(--spot); font: 600 11.5px/1.1 var(--font); white-space: nowrap; }
-.promo-tag b { color: #fff; font-variant-numeric: tabular-nums; }
-.promo-tag-n span { color: rgba(244, 240, 238, 0.78); font-weight: 500; }
+/* Concert page: one line under the 3D price */
+.promo-tag { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.promo-tag b, .ev-price .promo-tag b, .ev-hero .ev-price .promo-tag b { color: var(--text); font: 500 12px/1.35 var(--mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.promo-tag.is-low b { color: var(--coral-2); }
 
-.pl-promo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); align-items: center; gap: 10px 28px; margin-bottom: var(--s5); padding: 18px 22px; border-radius: 20px; background: linear-gradient(120deg, rgba(236, 84, 70, 0.2), rgba(244, 177, 115, 0.07) 70%); border: 1px solid rgba(244, 177, 115, 0.32); }
-.pl-promo-top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
-.pl-promo-t { margin: 0; font: 600 16px/1.35 var(--font); color: var(--text); }
-.pl-promo-meter { display: flex; flex-direction: column; gap: 8px; }
-.pl-promo-meter .ps-bar { width: 100%; height: 8px; }
-.pl-promo-n { margin: 0; color: rgba(244, 240, 238, 0.8); font-size: 13px; font-variant-numeric: tabular-nums; }
-.pl-promo-n b { color: var(--spot); font: 700 20px/1 var(--font); }
+/* Price list: the promo as a ticket with a torn-off stub holding the count */
+.pl-promo { --notch: 8px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 200px; margin-bottom: var(--s5); border-radius: 16px; background: #1a1717; border: 1px solid var(--line); }
+.pl-promo-main { display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; }
+.pl-promo-k { margin: 0 0 4px; color: var(--coral-2); font: 500 13px/1.3 var(--font); }
+.pl-promo-t { margin: 0; color: var(--text); font: 500 18px/1.35 var(--font); }
+.pl-promo-fine { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.pl-promo-stub { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 20px 24px; border-left: 1px dashed var(--line-2); }
+.pl-promo-stub::before, .pl-promo-stub::after { content: ""; position: absolute; left: calc(var(--notch) * -1 - 0.5px); width: calc(var(--notch) * 2); height: calc(var(--notch) * 2); border-radius: 50%; background: var(--frame); border: 1px solid var(--line); }
+.pl-promo-stub::before { top: calc(var(--notch) * -1 - 1px); clip-path: inset(50% 0 0 0); }
+.pl-promo-stub::after { bottom: calc(var(--notch) * -1 - 1px); clip-path: inset(0 0 50% 0); }
+.pl-promo-n { display: flex; align-items: baseline; gap: 4px; margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.pl-promo-n b { color: var(--text); font-size: 32px; font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.pl-promo-n span { color: var(--dim); font-size: 13px; }
+.pl-promo-l { margin: 0; color: var(--muted); font-size: 13px; }
+.pl-promo-bar { --left: 1; position: relative; display: block; height: 2px; margin-top: 8px; background: var(--line-2); }
+.pl-promo-bar i { position: absolute; inset: 0 auto 0 0; width: calc(var(--left) * 100%); background: var(--coral); transition: width .4s cubic-bezier(0.22, 1, 0.36, 1); }
 .pl-promo.is-low .pl-promo-n b { color: var(--coral-2); }
-.pl-promo-fine { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12.5px; }
 
-.co-promo dt { display: flex; align-items: center; }
-.co-promo .ps-tag { padding: 4px 9px 4px 7px; font-size: 10px; }
-.co-promo dd { color: #d2412f; font-weight: 700; }
-.co-promo-note { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff1e8; color: #7a3410; font-size: 12.5px; line-height: 1.4; }
-.co-promo-note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: #d2412f; }
-.co-promo-note b { color: #c23219; font-variant-numeric: tabular-nums; }
+/* Checkout (light card): the promo as one line of the order, and a plain note */
+.co-promo dd { color: #c23219; font-variant-numeric: tabular-nums; }
+.co-promo-note { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; color: var(--c-muted); font-size: 12.5px; line-height: 1.45; }
+.co-promo-note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--c-muted); }
+.co-promo-note b { color: var(--c-text); font-weight: 500; }
 
-@media (max-width: 1100px) { .ps-plus { display: none; } }
 @media (max-width: 760px) {
-  .promo-strip { justify-content: space-between; gap: 10px; min-height: 40px; padding: 6px 14px; font-size: 12.5px; }
-  .ps-wide { display: none !important; }
-  .ps-narrow { display: inline-flex; }
-  .ps-tag { padding: 5px 8px 5px 7px; font-size: 9.5px; letter-spacing: 0.06em; }
-  .ps-deal b { font-size: 13.5px; }
-  .ps-deal s { font-size: 11.5px; }
-  .ps-left { gap: 7px; padding-left: 10px; margin-left: auto; }
-  .ps-bar { width: 40px; height: 5px; }
-  .ps-n b { font-size: 13.5px; }
-  .ps-of { font-size: 11px; }
-  .ps-go svg { width: 16px; height: 16px; }
-  .pl-promo { grid-template-columns: minmax(0, 1fr); padding: 16px; }
-  .pl-promo-t { font-size: 15px; }
+  .pl-promo { grid-template-columns: minmax(0, 1fr); }
+  .pl-promo-main { padding: 20px 20px 16px; }
+  .pl-promo-t { font-size: 16px; }
+  .pl-promo-stub { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; column-gap: 8px; padding: 16px 20px 20px; border-left: 0; border-top: 1px dashed var(--line-2); }
+  .pl-promo-stub::before, .pl-promo-stub::after { top: calc(var(--notch) * -1 - 0.5px); bottom: auto; }
+  .pl-promo-stub::before { left: calc(var(--notch) * -1 - 1px); clip-path: inset(0 0 0 50%); }
+  .pl-promo-stub::after { left: auto; right: calc(var(--notch) * -1 - 1px); clip-path: inset(0 50% 0 0); }
+  .pl-promo-n b { font-size: 26px; }
+  .pl-promo-bar { flex-basis: 100%; }
 }
-@media (max-width: 430px) { .ps-from { display: none; } .ps-left { padding-left: 0; border-left: 0; } }
-@media (max-width: 350px) { .ps-of, .ps-deal s { display: none; } }
-.ps-left-t { color: rgba(244, 240, 238, 0.6); font-size: 11.5px; }
