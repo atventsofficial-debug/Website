@@ -144,8 +144,8 @@ export const passes = {
 export const activePass = eventId => passes.all().filter(p => p.eventId === eventId && p.status !== 'rejected').at(-1) || null;
 // Only a checked pass opens the venue from the seat, and only its own seat (see tour.js).
 export const openPass = eventId => passes.all().filter(p => p.eventId === eventId && p.status === 'confirmed').at(-1) || null;
-// A paid 3D Pass Plus of the concert: show mode, the setlist, eye height, directions and the
-// walk to the seat. It does not open other seats (only demo venues do): the seat view is the
+// A paid 3D Pass Plus of the concert: show mode, the setlist, eye height and directions.
+// It does not open other seats (only demo venues do): the seat view is the
 // fan's own seat, as with a seat pass.
 export const plusPass = eventId => passes.all().filter(p => p.eventId === eventId && p.status === 'confirmed' && p.plan === 'plus').at(-1) || null;
 // A preview build (workers.dev, or this site run on localhost) opened with ?open shows every seat view and Plus feature, to

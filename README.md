@@ -65,17 +65,11 @@ A fan picks how they are coming and where they arrive. The walk from there to th
 
 The pin among the viewer's tools opens Getting there (`js/access.js`, painted by `js/seatplus.js`): how to reach the venue by MRT, KRL, TransJakarta, car or ride-hailing, from public information and written as an illustration, keyed by the venue's name (`ACCESS`). With a seat picked it also gives the way in: from the outside of the venue nearest the seat's block (from behind for the floor) to the seat, its metres and about how many minutes on foot (`wayIn`). Drawing that route in 3D (`SeatScene.setRoute`) comes with Plus, or a demo venue. The promoter's announcement on gates, parking and road closures always comes first, and the panel says so.
 
-### Walk to your seat
-
-The Walk button (`js/walkmode.js`, from `SeatScene.startWalk`) puts the fan in the venue as a person at a gate (the crowd's own human body, `walkerMesh` in `js/crowd3d.js`), with their seat ahead. On a computer, W or ↑ walks, A D or ← → turn, Shift runs, dragging looks round and a click on the floor walks there. On a phone, a stick at the bottom left walks, dragging looks round and a tap on the floor walks there. "Walk me there" walks the whole way on its own. Coral arrows on the floor show the way, the metres left count down, and at the seat the fan can sit down and see the stage from it.
-
-The way is found on a walking grid of the venue (`js/walknav.js`, half-metre cells in up to four levels): the concourse round the venue, its gates, the stair cores up to each tier (taken with a short fade), the walkways behind the blocks, the aisles at the ends of the rows, the fenced festival pens with their openings, and for a stadium a tunnel onto the field. Gates, stair cores, toilets, food, merch and first aid are drawn on it as illustrations, not the venue's own plan. Walking is part of Plus; demo venues are open. "Walk me there" walks the path itself (`followPath`), so it never stops against a wall. By hand, a step that runs into something slides along it (`stepOn`), and where the fan is on the arrows and pushing their way (up a stand's narrow aisle, through a pen's gate) the step follows them (`handStep`, `alongRoute`). The walking map is built when Walk is pressed and kept for the venue's last two seats. `test/walknav.test.mjs` checks that a seat in each part of every venue can be reached from a gate, that "Walk me there" gets there, and that a fan steering at the arrows by hand does too.
-
-The stage's fine dressing (haze, the rig's heads, the crane, the pit's security, backline) is drawn at the top quality only (`SeatScene.detail`), so phones and devices that step down skip it; walk mode's gates, cores and kiosks are merged into a few meshes when it opens.
-
 ### The stage
 
 Each show's stage (`js/stagekit.js`) has the production round it: subs along the deck and front fills on its lip, flown subs and out-fills beside the main hangs, the photo pit with security in it behind the barricade, a camera crane, production wings, monitor world and road cases, and a covered front-of-house control position with its desks, racks and a camera riser. On top each show has its own look (`LOOKS`, by event id): angled LED wings, an LED arch, LED pillars, stepped LED risers, lighting pods with video on the deck's fascia, warm blinder columns, or a halo. Every rig also has open scaff wings, rows of moving heads and floor fixtures, wedges and amp stacks, and haze once the show is on. These are illustrations, not the tour's own drawings.
+
+The stage's fine dressing (haze, the rig's heads, the crane, the pit's security, backline) is drawn at the top quality only (`SeatScene.detail`), so phones and devices that step down skip it.
 
 ## December 2026 promo
 
@@ -280,7 +274,6 @@ js/                     front end, plain ES modules
   layouts.js            venue templates: seat positions and categories
   venues3d.js, scene3d.js   3D venues, lighting, picking, camera moves
   stagekit.js               the production round each show's stage, and its look
-  walknav.js, walkmode.js   walk mode: the walking grid, the person, the HUD
   media.js              cover images: a concert's own artwork, otherwise its venue's render
   when.js               the venue's clock in the fan's time zone
   picker.js             dropdowns (keyboard and screen readers too)

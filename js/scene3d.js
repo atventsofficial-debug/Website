@@ -297,7 +297,6 @@ export class SeatScene {
 
   disposeScene() {
     if (!this.scene) return;
-    if (this.walk) { this.walk.dispose(); this.walk = null; this.container.classList.remove('is-walking'); this.mode = 'overview'; }
     this.setRoute(null);
     this.scene.traverse(o => {
       if (o.isCSS2DObject) o.element.remove();
@@ -997,7 +996,6 @@ export class SeatScene {
     };
     const pick = e => this.pickSeat(ndcOf(e));
     const onDown = e => {
-      if (this.mode === 'walk') return;
       down = { x: e.clientX, y: e.clientY, t: performance.now() };
       if (this.mode === 'seat' && !this.anim) {
         drag = { x: e.clientX, y: e.clientY, yaw: this.look.yaw, pitch: this.look.pitch };
@@ -1005,7 +1003,6 @@ export class SeatScene {
       }
     };
     const onMove = e => {
-      if (this.mode === 'walk') return;
       if (drag) {
         const k = (this.camera.fov / SEAT_FOV) * 0.0045;
         this.look.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * k, -1.9, 1.9);
@@ -1025,7 +1022,7 @@ export class SeatScene {
     };
     const onUp = e => {
       drag = null;
-      if (!down || this.mode === 'walk') { down = null; return; }
+      if (!down) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       const quick = performance.now() - down.t < 450;
       down = null;
@@ -1037,7 +1034,7 @@ export class SeatScene {
     };
     const onLeave = () => { this.setHover(-1); this.setFanHover(-1); };
     const onWheel = e => {
-      if (this.mode !== 'seat') return;   // walk mode zooms with its own listener
+      if (this.mode !== 'seat') return;
       e.preventDefault();
       this.zoomSeatView(e.deltaY * 0.03);
     };
@@ -1592,40 +1589,6 @@ export class SeatScene {
     this.route = { group, tick };
   }
 
-  // ---------- walk mode ----------
-
-  // The fan walks a person of their own from a gate to `seat` (walkmode.js, loaded now).
-  // cb.onArrive(seat): "Sit down" at the seat; cb.onExit(): the fan leaves walk mode.
-  async startWalk(seat, cb = {}) {
-    if (!this.scene || this.walk || this._walkLoading) return false;
-    this._walkLoading = true;
-    try {
-      const { WalkMode } = await import('./walkmode.js');
-      if (!this.scene) return false;
-      if (this.mode === 'overview') this.savedOverview = { pos: this.camera.position.clone(), target: this.controls.target.clone() };
-      this.anim = null;
-      this.setRoute(null);
-      this.controls.enabled = false;
-      this.moodTarget = 0;
-      this.walk = new WalkMode(this, this.venue, seat, cb);
-      this.mode = 'walk';
-      this.container.classList.add('is-walking');
-      this.cb.onMode?.('walk');
-      return true;
-    } finally { this._walkLoading = false; }
-  }
-
-  // Out of walk mode: back up over the venue, or (`sit`) straight into the seat's view.
-  stopWalk({ sit = null } = {}) {
-    if (!this.walk) return;
-    this.walk.dispose();
-    this.walk = null;
-    this.container.classList.remove('is-walking');
-    if (sit) { this.mode = 'flying'; this.flyToSeat(sit); return; }
-    this.mode = 'flying';
-    this.backToOverview();
-  }
-
   // ---------- show mode ----------
 
   // The light sticks round the seat (viewer.js): `color` a CSS colour, `mix` how much of the
@@ -1752,8 +1715,6 @@ export class SeatScene {
         this.camera.fov += (L.fov - this.camera.fov) * Math.min(1, dt * 8);
         this.camera.updateProjectionMatrix();
       }
-    } else if (this.mode === 'walk') {
-      this.walk?.update(dt, time);
     } else if (this.mode === 'overview') {
       this.controls.update();
     }
