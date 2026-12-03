@@ -1745,8 +1745,8 @@ function passCard(p, { actions = true } = {}) {
 // fit on a screen. The whole pass card opens from its line. Three layouts while we choose:
 // rows that open in place (a), one block per concert with small stubs (b), and a list with
 // the pass beside it (c). localStorage 'atvents:passlayout' picks one; (a) by default.
-const pl = { q: '', when: 'all', open: new Set(), sel: '', sheet: '' };
-const LAYOUTS = ['a', 'b', 'c', 'd', 'e', 'f'];
+const pl = { q: '', when: 'all', open: new Set(), sel: '', sheet: '', tab: '' };
+const LAYOUTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
 const passLayout = () => { try { const v = localStorage.getItem('atvents:passlayout'); return LAYOUTS.includes(v) ? v : 'a'; } catch { return 'a'; } };
 const MANY = 3;
 function passFacts(p) {
@@ -1869,9 +1869,57 @@ function layoutF(list) {
     </button>`;
   }).join('')}</div>`;
 }
+// (g) The next show's pass in full, then the rest as small paper tickets three to a row.
+function layoutG(list) {
+  const next = list.find(p => p.status === 'confirmed' && upcoming(eventMeta(p.eventId))) || list[0];
+  const rest = list.filter(p => p !== next);
+  const nf = passFacts(next);
+  return `<div class="pl-hero" ${plAttrs(next, nf)}><p class="pl-label">Next up</p>${passCard(next)}</div>
+    <p class="pl-label">All passes</p>
+    <div class="pl-minis">${rest.map(p => {
+      const f = passFacts(p);
+      return `<button type="button" class="pl-mini${p.status === 'rejected' ? ' is-closed' : ''}" data-pl-open="${esc(p.id)}" ${plAttrs(p, f)}>
+        <span class="pl-mini-stub">${plCode(f)}</span>
+        <span class="pl-mini-body"><b>${esc(f.e.title)}</b><small>${esc(f.w.date)}</small><small>${esc(f.seat)}</small>${p.status === 'confirmed' ? '' : plPill(p, f)}</span>
+      </button>`;
+    }).join('')}</div>`;
+}
+// (h) Tabs, one per concert: the passes of the concert picked show whole, two to a row.
+function layoutH(list) {
+  const groups = new Map();
+  list.forEach(p => { const k = eventMeta(p.eventId).title; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
+  const keys = [...groups.keys()];
+  if (!keys.includes(pl.tab)) pl.tab = keys[0];
+  return `<div class="pl-tabs" role="tablist">${keys.map(k => {
+    const ps = groups.get(k), e = eventMeta(ps[0].eventId), f = passFacts(ps[0]);
+    return `<button type="button" role="tab" class="pl-tab${k === pl.tab ? ' is-on' : ''}" data-pl-tab="${esc(k)}" aria-selected="${k === pl.tab}" data-pl-id="${esc(ps[0].id)}" data-pl-q="${esc(ps.map(p => passFacts(p).hay).join(' '))}" data-pl-when="${f.past ? 'past' : 'up'}">
+      <span class="pl-tab-img">${coverThumb(e)}</span><span class="pl-tab-t"><b>${esc(k)}</b><small>${esc(f.w.date)}</small></span><span class="pl-tab-n">${ps.length}</span>
+    </button>`;
+  }).join('')}</div>
+  <div class="pl-tabpane">${[...groups].map(([k, ps]) => `<div class="pass-grid" data-pl-pane="${esc(k)}"${k === pl.tab ? '' : ' hidden'}>${ps.map(p => passCard(p)).join('')}</div>`).join('')}</div>`;
+}
+// (i) A table: every pass on one line with its own buttons, nothing to open.
+function layoutI(list) {
+  return `<div class="pl-table" role="table">
+    <div class="pl-tr pl-th" role="row"><span>Concert</span><span>Category</span><span>Seat</span><span>Status</span><span></span></div>
+    ${list.map(p => {
+      const f = passFacts(p);
+      const acts = p.status === 'confirmed'
+        ? `<a class="btn btn-coral btn-sm" href="#tour-${esc(p.id)}">Open ${icon('i-arrow')}</a>${p.seat ? `<button class="pl-ic" type="button" data-story-pass="${esc(p.id)}" aria-label="Story" title="Story">${icon('i-share')}</button>` : ''}${p.token ? `<button class="pl-ic" type="button" data-copy-pass="${esc(p.id)}" aria-label="Copy pass link" title="Copy pass link">${icon('i-link')}</button>` : ''}`
+        : `<button class="btn btn-line btn-sm" type="button" data-pl-open="${esc(p.id)}">Details</button>`;
+      return `<div class="pl-tr${p.status === 'rejected' ? ' is-closed' : ''}" role="row" ${plAttrs(p, f)}>
+        <span class="pl-main"><b>${esc(f.e.title)}</b><small>${esc(f.w.date)} · ${esc(placeOf(f.e).name)}</small></span>
+        <span class="pl-tcat">${plCode(f)}${p.plan === 'plus' ? '<span class="pl-plus">Plus</span>' : ''}</span>
+        <span class="pl-tseat">${esc(f.seat)}</span>
+        <span>${plPill(p, f)}</span>
+        <span class="pl-acts">${acts}</span>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
 function passList(list) {
   const lay = passLayout();
-  return `<div class="pl pl-${lay}">${plTools(list)}${({ b: layoutB, c: layoutC, d: layoutD, e: layoutE, f: layoutF }[lay] || layoutA)(list)}</div>
+  return `<div class="pl pl-${lay}">${plTools(list)}${({ b: layoutB, c: layoutC, d: layoutD, e: layoutE, f: layoutF, g: layoutG, h: layoutH, i: layoutI }[lay] || layoutA)(list)}</div>
   <dialog class="pl-sheet" id="pl-sheet" aria-label="3D pass"><button class="pl-x" type="button" data-pl-close aria-label="Close">${icon('i-x')}</button><div class="pl-sheet-in"></div></dialog>`;
 }
 // Search and "Upcoming / Past" hide lines on the page; nothing is drawn again.
@@ -1912,6 +1960,13 @@ function bindPassList() {
     const w = t.closest('[data-pl-when-btn]');
     if (w) { pl.when = w.dataset.plWhenBtn; applyPassFilter(); return; }
     if (t.closest('[data-pl-clear]')) { pl.q = ''; pl.when = 'all'; const q = $('#pl-q'); if (q) q.value = ''; applyPassFilter(); return; }
+    const tb = t.closest('[data-pl-tab]');
+    if (tb) {
+      pl.tab = tb.dataset.plTab;
+      $$('[data-pl-tab]').forEach(b => { const on = b === tb; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
+      $$('[data-pl-pane]').forEach(g => { g.hidden = g.dataset.plPane !== pl.tab; });
+      return;
+    }
     const o = t.closest('[data-pl-open]');
     if (o) { openPlSheet(o.dataset.plOpen); return; }
     const k = t.closest('[data-pl-pick]');
