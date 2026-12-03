@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildNav, startFor, LAYERS } from './walknav.js';
 import { lang } from './i18n.js';
+import { walkerMesh } from './crowd3d.js';
 
 const WALK = 3.0, RUN = 6.2, TURN = 2.1;   // metres and radians a second
 const EYE = 1.55;                            // where the camera looks: about the person's neck
@@ -365,6 +366,16 @@ export class WalkMode {
     this.me = me;
     me.g.position.copy(this.pos);
     sc.scene.add(me.g);
+    // The person is a real human body, the same as the crowd's (crowd3d.js), once it has
+    // loaded; the stand-in above shows until then.
+    this.body = walkerMesh();
+    this.body.group.scale.setScalar(1.04);
+    this.body.ready.then(() => {
+      if (this.disposed) return;
+      me.g.children.forEach(c => { c.visible = false; });
+      me.g.add(this.body.group);
+      me.real = true;
+    }).catch(() => {});
     this._seatMarker();
     this._arrows();
     this._hud();
@@ -513,7 +524,7 @@ export class WalkMode {
     // The hint goes once the fan has started (or after a while).
     const hint = el.querySelector('.walk-hint');
     this._hintOff = () => hint.classList.add('is-gone');
-    setTimeout(this._hintOff, 12000);
+    setTimeout(this._hintOff, matchMedia("(pointer: coarse)").matches ? 7000 : 12000);
     el.addEventListener('click', e => {
       const act = e.target.closest('[data-w]')?.dataset.w;
       if (act === 'exit') this.cb.onExit?.();
@@ -766,6 +777,11 @@ export class WalkMode {
     me.arms[0].rotation.x = -sw * 0.8; me.arms[1].rotation.x = sw * 0.8;
     me.g.children.forEach(c => { if (c.isMesh) c.position.y = c.userData.y0 ?? (c.userData.y0 = c.position.y); });
     me.head.position.y = 1.72 + Math.abs(Math.cos(this.phase)) * 0.025 * sp;
+    if (me.real) {
+      this.body.set(this.phase, sp);
+      // A little bob at each step.
+      this.body.group.position.y = Math.abs(Math.cos(this.phase)) * 0.03 * sp;
+    }
 
     // Third person: behind and above, closer under a roof or a stand.
     const cam = this.sc.camera;
@@ -831,7 +847,9 @@ export class WalkMode {
   }
 
   dispose() {
+    this.disposed = true;
     this._unbind?.();
+    this.body?.dispose();
     const sc = this.sc;
     for (const o of [this.me.g, this.marker.g, this.arrowMesh, this.tap, this.dressing].filter(Boolean)) {
       sc.scene?.remove(o);

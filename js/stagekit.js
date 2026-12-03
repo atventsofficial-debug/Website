@@ -30,10 +30,10 @@ export const LOOKS = {
   'evt-thescript': 'columns',
   'evt-m2m': 'wings',
   'evt-simpleplan': 'pods',
-  'evt-westlife': 'arch',
+  'evt-westlife': 'golden',     // warm blinder columns angled either side, a golden glow
   'evt-bocelli': 'arch',
 };
-const ALL = ['wings', 'arch', 'columns', 'tiered', 'pods', 'ring'];
+const ALL = ['wings', 'arch', 'columns', 'tiered', 'pods', 'ring', 'golden'];
 
 export function lookOf(venue) {
   const id = venue.meta?.id || venue.eventId || venue.key || '';
@@ -170,7 +170,12 @@ export function stageKit(ctx, venue, o) {
       const x0 = s * (w / 2 + 0.6), x1 = s * (w / 2 + 0.6 + ww);
       for (const x of [x0, (x0 + x1) / 2, x1]) for (const z of [-d + 0.5, -d / 2, -0.4]) scaff.push(box(0.08, H, 0.08, x, H / 2, z));
       for (let y = 2; y < H; y += 2) for (const z of [-d + 0.5, -0.4]) scaff.push(box(ww, 0.06, 0.06, (x0 + x1) / 2, y, z));
-      scrim.push(box(ww + 0.2, H, 0.05, (x0 + x1) / 2, H / 2, -0.1));
+      scrim.push(box(ww + 0.2, 4.2, 0.05, (x0 + x1) / 2, 2.1, -0.1));   // a skirt of scrim; the scaff stays open above
+      // Diagonal bracing, the way real scaff is tied.
+      for (let y = 0; y < H - 2; y += 4) for (const z of [-d + 0.5, -0.4]) {
+        const len = Math.hypot(ww, 4);
+        scaff.push(box(len, 0.05, 0.05).rotateZ(s * Math.atan2(4, ww)).translate((x0 + x1) / 2, y + 2, z));
+      }
       // Side-stage lights: a ladder of heads on the downstage scaff.
       for (let y = 2.5; y < H - 1; y += 2.2) cases.push(box(0.4, 0.35, 0.35, x0 - s * 0.1, y, 0.05));
     }
@@ -193,6 +198,67 @@ export function stageKit(ctx, venue, o) {
   }
 
   // ---- the show's own look.
+  // ---- backline: wedge monitors along the downstage edge, amp stacks and a drum riser upstage.
+  {
+    const wedges = [], amps = [];
+    const nW = Math.max(4, Math.round(w / 5));
+    for (let i = 0; i < nW; i++) {
+      const x = (i - (nW - 1) / 2) * (w * 0.7 / Math.max(1, nW - 1));
+      if (o.catwalk && Math.abs(x) < o.catwalk.w / 2 + 0.4) continue;
+      wedges.push(box(0.7, 0.34, 0.5, x, h + 0.17, -0.9).rotateX(0).translate(0, 0, 0));
+    }
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const x = sx * (w * 0.28 + k * 0.9);
+      amps.push(box(0.8, 0.8, 0.4, x, h + 0.4, -d + 3.2), box(0.8, 0.8, 0.4, x, h + 1.2, -d + 3.2), box(0.8, 0.32, 0.4, x, h + 1.76, -d + 3.2));
+    }
+    add(wedges, grill);
+    add(amps, grill);
+  }
+
+  // ---- the lighting rig: rows of moving heads under the roof trusses and a line of floor
+  // fixtures upstage, their lenses lit in the show's colours once the house lights go down.
+  {
+    const heads = [], lenses = [];
+    const rows = [[top - 1.6, -1.5], [top - 1.6, -d * 0.5], [top - 1.6, -d + 1.5]];
+    for (const [y, z] of rows) for (let x = -w / 2 + 1.5; x <= w / 2 - 1.5; x += 1.8) {
+      heads.push(box(0.36, 0.22, 0.36, x, y, z), box(0.08, 0.5, 0.36, x - 0.2, y - 0.3, z), box(0.08, 0.5, 0.36, x + 0.2, y - 0.3, z), box(0.3, 0.4, 0.34, x, y - 0.48, z));
+      lenses.push(new THREE.CircleGeometry(0.12, 12).rotateX(Math.PI / 2).translate(x, y - 0.69, z));
+    }
+    for (let x = -w / 2 + 2; x <= w / 2 - 2; x += 2.4) {
+      heads.push(box(0.5, 0.3, 0.4, x, h + 0.15, -d + 0.8));
+      lenses.push(new THREE.CircleGeometry(0.13, 12).rotateX(-Math.PI / 2 + 0.6).translate(x, h + 0.32, -d + 0.86));
+    }
+    add(heads, black);
+    const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.wash || '#fff2d8'), toneMapped: false, transparent: true, opacity: 1, side: THREE.DoubleSide });
+    ctx.mood(lensMat, 'opacity', 0.08, 1);
+    add(lenses, lensMat, false);
+  }
+
+  // ---- haze: the light hangs in the air over the deck once the show is on.
+  {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x2 = c.getContext('2d'), gr = x2.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x2.fillStyle = gr; x2.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    const haze = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(theme.glow || '#ffb37a'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+    ctx.mood(haze, 'opacity', 0, 0.32);
+    const puffs = [];
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, top * 0.7), haze);
+      m.position.set((i - 3) * w * 0.14, h + top * 0.32, -d * (0.2 + 0.1 * (i % 3)));
+      m.renderOrder = 2;
+      g.add(m);
+      puffs.push(m);
+    }
+    // Low smoke rolling on the deck.
+    const low = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.1, 3), haze);
+    low.position.set(0, h + 0.8, -0.6);
+    g.add(low);
+    ctx.onTick(t => puffs.forEach((m, i) => { m.position.x = (i - 3) * w * 0.14 + Math.sin(t * 0.05 + i) * 2; m.material.opacity; }));
+  }
+
   const look = o.look || lookOf(venue);
   const screens = [];
   const screen = (sw, sh, pixel = 60) => { const m = o.screen(sw, sh, pixel); screens.push(m); return m; };
@@ -241,6 +307,10 @@ export function stageKit(ctx, venue, o) {
     for (let k = 0; k < 9; k++) steps.push(box(2.2, 0.2 * (k + 1), 0.5, 0, h + 0.1 * (k + 1), -d + 5.5 - k * 0.5));
     add(steps, black);
   } else if (look === 'pods') {
+    // Video on the deck's fascia, under the band, the way a big rock show runs it.
+    const fas = screen(w * 0.9, Math.max(0.8, h - 0.4), 40);
+    fas.position.set(0, h / 2, 0.03);
+    g.add(fas);
     const ring = new THREE.TorusGeometry(2.2, 0.16, 6, 6);
     ring.rotateX(Math.PI / 2);
     const n = 5;
@@ -265,6 +335,19 @@ export function stageKit(ctx, venue, o) {
       g.add(pod);
       ctx.onTick(t => { pod.rotation.y = t * 0.15 * (i % 2 ? 1 : -1); });
     }
+  } else if (look === 'golden') {
+    // Warm blinder columns, angled in a fan either side of the band, and a gold line along
+    // the deck's edge.
+    const gold = new THREE.MeshStandardMaterial({ color: '#2a2016', emissive: new THREE.Color('#ffc46b'), emissiveIntensity: 1.4, roughness: 0.4 });
+    ctx.mood(gold, 'emissiveIntensity', 0.4, 2.8);
+    const cols = [], cells = [];
+    for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const x = sx * (w * 0.18 + k * w * 0.075), ch = top * (0.75 - k * 0.08), lean = sx * (0.08 + k * 0.05);
+      cols.push(box(0.5, ch, 0.4).translate(0, ch / 2, 0).rotateZ(-lean).translate(x, h, -d + 1.2 + k * 0.4));
+      for (let j = 0; j < Math.floor(ch / 1.1); j++) cells.push(box(0.36, 0.36, 0.06).translate(0, 0.6 + j * 1.1, 0.23).rotateZ(-lean).translate(x, h, -d + 1.2 + k * 0.4));
+    }
+    add(cols, black);
+    add(cells, gold, false);
   } else if (look === 'ring') {
     const R = Math.min(w * 0.32, 14);
     const halo = new THREE.Mesh(new THREE.TorusGeometry(R, 0.45, 10, 96), glow);
