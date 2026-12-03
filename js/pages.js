@@ -544,7 +544,7 @@ export function renderEvent(id) {
           ${others.length ? `<p class="ev-dates">Also on ${others.map(x => `<a class="pill" href="#event-${x.id}">${esc(whenOf(x).block.dow)} ${whenOf(x).block.day} ${whenOf(x).block.mon}</a>`).join('')}</p>` : ''}
           ${live ? priceBox(e, from)
             : '<p class="ev-official">This concert has taken place. Its 3D venue stays open to look round.</p>'}
-          <div class="row-btns">${pass?.status === 'confirmed' ? `<a class="btn btn-coral" href="#tour-${esc(pass.id)}">Open my seat view ${icon('i-arrow')}</a>` : live ? `<a class="btn btn-coral ev-unlock-hero" href="#unlock-${id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>` : ''}${live ? buyLink(e, `Tickets on tiket.com ${out}`, 'btn btn-line') : ''}${live || pass?.status === 'confirmed' ? '' : `<a class="btn btn-line" href="#seats-${id}">Look round in 3D</a>`}${pass?.status === 'confirmed' && pass.plan === 'plus' ? `<a class="btn btn-line" href="#seats-${id}">${icon('i-eye', 'lead')}Compare seats</a>` : ''}</div>
+          <div class="row-btns">${pass?.status === 'confirmed' ? `<a class="btn btn-coral" href="#tour-${esc(pass.id)}">Open my seat view ${icon('i-arrow')}</a>` : live ? `<a class="btn btn-coral ev-unlock-hero" href="#unlock-${id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>` : ''}${live ? buyLink(e, `Tickets on tiket.com ${out}`, 'btn btn-line') : ''}${live || pass?.status === 'confirmed' ? '' : `<a class="btn btn-line" href="#seats-${id}">Look round in 3D</a>`}</div>
         </div>
         <div class="ev-actions">
           <div class="row-btns">
@@ -1732,13 +1732,148 @@ function passCard(p, { actions = true } = {}) {
       </dl>
       ${actions ? `<div class="row-btns">
         ${p.status === 'rejected' ? `${ended ? '' : `<a class="btn btn-coral btn-sm" href="#unlock-${p.eventId}">Unlock again</a>`}<a class="btn btn-line btn-sm" href="#contact">Write to us</a>`
-          : p.status === 'confirmed' ? `<a class="btn btn-coral btn-sm" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a>${p.seat ? `<button class="btn btn-line btn-sm" type="button" data-story-pass="${esc(p.id)}">${icon('i-share')}Story</button>` : ''}${!ended && upgradable(p.eventId)?.id === p.id ? `<a class="btn btn-line btn-sm pass-up" href="#upgrade-${esc(p.id)}">${icon('i-eye')}<span class="pass-up-t">Upgrade to Plus</span><b class="pass-up-fee">${formatFee(UPGRADE_FEE)}</b></a>` : ''}${p.plan === 'plus' ? `<a class="btn btn-line btn-sm" href="#seats-${esc(p.eventId)}">${icon('i-eye')}Compare seats</a>` : ''}`
+          : p.status === 'confirmed' ? `<a class="btn btn-coral btn-sm" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a>${p.seat ? `<button class="btn btn-line btn-sm" type="button" data-story-pass="${esc(p.id)}">${icon('i-share')}Story</button>` : ''}${!ended && upgradable(p.eventId)?.id === p.id ? `<a class="btn btn-line btn-sm pass-up" href="#upgrade-${esc(p.id)}">${icon('i-eye')}<span class="pass-up-t">Upgrade to Plus</span><b class="pass-up-fee">${formatFee(UPGRADE_FEE)}</b></a>` : ''}`
             : `<a class="btn btn-line btn-sm" href="#seats-${p.eventId}">Look round the venue ${icon('i-arrow')}</a>`}
         ${p.token && p.status !== 'device' ? `<button class="btn btn-line btn-sm" type="button" data-copy-pass="${esc(p.id)}">${icon('i-link')}Copy pass link</button>` : ''}
       </div>${p.status === 'device' ? otpForm(p) : ''}${waButtons(p) ? `<div class="pass-wa">${waButtons(p)}</div>` : ''}
 ` : ''}
     </div>
   </article>`;
+}
+
+// Many passes: a short line each, found by search and by "Upcoming / Past", so twelve passes
+// fit on a screen. The whole pass card opens from its line. Three layouts while we choose:
+// rows that open in place (a), one block per concert with small stubs (b), and a list with
+// the pass beside it (c). localStorage 'atvents:passlayout' picks one; (a) by default.
+const pl = { q: '', when: 'all', open: new Set(), sel: '', sheet: '' };
+const LAYOUTS = ['a', 'b', 'c'];
+const passLayout = () => { try { const v = localStorage.getItem('atvents:passlayout'); return LAYOUTS.includes(v) ? v : 'a'; } catch { return 'a'; } };
+const MANY = 3;
+function passFacts(p) {
+  const e = eventMeta(p.eventId), venue = getEvent(p.eventId), c = venue.catById[p.cat];
+  const s = (p.seats || []).map(id => venue.seats[venue.seatById.get(id)]).filter(Boolean)[0];
+  const seat = s ? (s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.row} · Seat ${s.num}`) : 'Seat not given';
+  const st = STATUS[p.status] || STATUS.checking, past = !upcoming(e);
+  return { e, c, seat, st, past, w: whenOf(e), code: code(c || { name: p.cat }), cat: c?.name || p.cat,
+    hay: [e.title, placeOf(e).name, c?.name, p.cat, seat, p.id, p.name].filter(Boolean).join(' ').toLowerCase() };
+}
+const plAttrs = (p, f) => `data-pl-id="${esc(p.id)}" data-pl-q="${esc(f.hay)}" data-pl-when="${f.past ? 'past' : 'up'}"`;
+const plPill = (p, f) => `<span class="pass-pill is-${p.status}">${f.st.label}</span>`;
+const plCode = f => `<b class="pl-code${f.code.length > 5 ? ' is-long' : ''}">${esc(f.code)}</b>`;
+function plTools(list) {
+  const up = list.filter(p => upcoming(eventMeta(p.eventId))).length, past = list.length - up;
+  const seg = (k, label, n) => `<button type="button" class="pl-seg${pl.when === k ? ' is-on' : ''}" data-pl-when-btn="${k}" aria-pressed="${pl.when === k}">${label}<span>${n}</span></button>`;
+  return `<div class="pl-tools">
+    <label class="search pl-search">${icon('i-search')}<input id="pl-q" type="search" placeholder="Search a concert, category, seat or pass ID" value="${esc(pl.q)}" autocomplete="off" aria-label="Search your passes"></label>
+    <div class="pl-segs" role="group" aria-label="Show">${seg('all', 'All', list.length)}${seg('up', 'Upcoming', up)}${past ? seg('past', 'Past', past) : ''}</div>
+  </div>
+  <p class="pl-none" hidden>No pass matches. <button class="link" type="button" data-pl-clear>Show all passes</button></p>`;
+}
+// (a) One line per pass, in order of date; a tap opens the whole card under it.
+function layoutA(list) {
+  return `<div class="pl-rows">${list.map(p => {
+    const f = passFacts(p), open = pl.open.has(p.id);
+    return `<details class="pl-row${p.status === 'rejected' ? ' is-closed' : ''}" ${plAttrs(p, f)}${open ? ' open' : ''}>
+      <summary>${plCode(f)}
+        <span class="pl-main"><b>${esc(f.e.title)}</b><small>${esc(f.w.date)} · ${esc(placeOf(f.e).name)}</small></span>
+        <span class="pl-seat"><small>${esc(f.cat)}</small>${esc(f.seat)}</span>
+        <span class="pl-tags">${plPill(p, f)}${p.plan === 'plus' ? '<span class="pl-plus">Plus</span>' : ''}</span>
+        ${p.status === 'confirmed' ? `<a class="pl-go" href="#tour-${esc(p.id)}" aria-label="Open my seat view" title="Open my seat view">${icon('i-arrow')}</a>` : '<span class="pl-go is-empty"></span>'}
+        <span class="pl-chev" aria-hidden="true"></span>
+      </summary>
+      <div class="pl-full">${passCard(p)}</div>
+    </details>`;
+  }).join('')}</div>`;
+}
+// (b) One block per concert: its picture and date, then a small stub for each pass.
+function layoutB(list) {
+  const groups = new Map();
+  list.forEach(p => { const k = eventMeta(p.eventId).title; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
+  return `<div class="pl-groups">${[...groups].map(([title, ps]) => {
+    const e = eventMeta(ps[0].eventId), dates = [...new Set(ps.map(p => whenOf(eventMeta(p.eventId)).date))];
+    return `<section class="pl-group">
+      <header class="pl-gh"><span class="pl-gthumb">${coverThumb(e)}</span><span class="pl-gt"><b>${esc(title)}</b><small>${esc(dates.join(' · '))} · ${esc(placeOf(e).name)}</small></span><span class="pl-gn">${plural(ps.length, 'pass', 'passes')}</span></header>
+      <div class="pl-stubs">${ps.map(p => {
+        const f = passFacts(p);
+        return `<button type="button" class="pl-stub${p.status === 'rejected' ? ' is-closed' : ''}" data-pl-open="${esc(p.id)}" ${plAttrs(p, f)}>
+          <span class="pl-stub-k">${p.plan === 'plus' ? '3D Pass Plus' : '3D pass'}</span>${plCode(f)}
+          <span class="pl-stub-s">${esc(f.seat)}</span>
+          <span class="pl-stub-f">${plPill(p, f)}${dates.length > 1 ? `<small>${esc(f.w.date)}</small>` : ''}</span>
+        </button>`;
+      }).join('')}</div>
+    </section>`;
+  }).join('')}</div>`;
+}
+// (c) The list on the left, the chosen pass whole on the right (on a phone it opens over the list).
+function layoutC(list) {
+  if (!list.some(p => p.id === pl.sel)) pl.sel = list[0].id;
+  return `<div class="pl-split">
+    <div class="pl-list">${list.map(p => {
+      const f = passFacts(p);
+      return `<button type="button" class="pl-item${p.id === pl.sel ? ' is-on' : ''}${p.status === 'rejected' ? ' is-closed' : ''}" data-pl-pick="${esc(p.id)}" ${plAttrs(p, f)}>
+        ${plCode(f)}<span class="pl-main"><b>${esc(f.e.title)}</b><small>${esc(f.w.date)} · ${esc(f.seat)}</small></span>${plPill(p, f)}
+      </button>`;
+    }).join('')}</div>
+    <div class="pl-detail">${passCard(passes.get(pl.sel))}</div>
+  </div>`;
+}
+function passList(list) {
+  const lay = passLayout();
+  return `<div class="pl pl-${lay}">${plTools(list)}${lay === 'b' ? layoutB(list) : lay === 'c' ? layoutC(list) : layoutA(list)}</div>
+  <dialog class="pl-sheet" id="pl-sheet" aria-label="3D pass"><button class="pl-x" type="button" data-pl-close aria-label="Close">${icon('i-x')}</button><div class="pl-sheet-in"></div></dialog>`;
+}
+// Search and "Upcoming / Past" hide lines on the page; nothing is drawn again.
+function applyPassFilter() {
+  const box = $('#passes-body .pl');
+  if (!box) return;
+  const words = pl.q.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  box.querySelectorAll('[data-pl-id]').forEach(el => {
+    const ok = (pl.when === 'all' || el.dataset.plWhen === pl.when) && words.every(w => el.dataset.plQ.includes(w));
+    el.hidden = !ok;
+    if (ok) shown++;
+  });
+  box.querySelectorAll('.pl-group').forEach(g => { g.hidden = !g.querySelector('[data-pl-id]:not([hidden])'); });
+  box.querySelectorAll('[data-pl-when-btn]').forEach(b => { const on = b.dataset.plWhenBtn === pl.when; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  box.querySelector('.pl-none').hidden = shown > 0;
+}
+function openPlSheet(id) {
+  const d = $('#pl-sheet'), p = passes.get(id);
+  if (!d || !p) return;
+  pl.sheet = id;
+  d.querySelector('.pl-sheet-in').innerHTML = passCard(p);
+  if (!d.open) d.showModal?.();
+}
+let plBound = false;
+function bindPassList() {
+  if (plBound) return;
+  plBound = true;
+  document.addEventListener('input', ev => { if (ev.target.id === 'pl-q') { pl.q = ev.target.value; applyPassFilter(); } });
+  document.addEventListener('toggle', ev => {
+    const d = ev.target;
+    if (!d.matches?.('.pl-row')) return;
+    if (d.open) pl.open.add(d.dataset.plId); else pl.open.delete(d.dataset.plId);
+  }, true);
+  document.addEventListener('close', ev => { if (ev.target.id === 'pl-sheet') pl.sheet = ''; }, true);
+  document.addEventListener('click', ev => {
+    const t = ev.target;
+    const w = t.closest('[data-pl-when-btn]');
+    if (w) { pl.when = w.dataset.plWhenBtn; applyPassFilter(); return; }
+    if (t.closest('[data-pl-clear]')) { pl.q = ''; pl.when = 'all'; const q = $('#pl-q'); if (q) q.value = ''; applyPassFilter(); return; }
+    const o = t.closest('[data-pl-open]');
+    if (o) { openPlSheet(o.dataset.plOpen); return; }
+    const k = t.closest('[data-pl-pick]');
+    if (k) {
+      pl.sel = k.dataset.plPick;
+      $$('.pl-item').forEach(b => b.classList.toggle('is-on', b === k));
+      const det = $('.pl-detail');
+      if (det) det.innerHTML = passCard(passes.get(pl.sel));
+      if (matchMedia('(max-width: 900px)').matches) openPlSheet(pl.sel);
+      return;
+    }
+    const d = $('#pl-sheet');
+    if (d?.open && (t.closest('[data-pl-close]') || t === d || t.closest('#pl-sheet a[href]'))) d.close();
+  });
 }
 
 // A paid pass open on two other devices: the code goes to the buyer's email, and the code
@@ -1925,8 +2060,9 @@ export function renderPasses({ check = false, after = false } = {}) {
     : m ? 'No paid 3D pass for this email yet.' : 'Passes you unlock appear here, on the device you unlocked them on.';
   if (m) $('#passes-note').insertAdjacentHTML('beforeend', ` <span class="me-line">Signed in as <b>${esc(m.email)}</b> · <button class="link" type="button" id="me-out">Sign out</button></span>`);
   $('#passes-body').innerHTML = list.length
-    ? `<div class="pass-grid${after ? ' is-arriving' : ''}">${list.map(p => passCard(p)).join('')}</div>`
+    ? list.length >= MANY ? passList(list) : `<div class="pass-grid${after ? ' is-arriving' : ''}">${list.map(p => passCard(p)).join('')}</div>`
     : `<div class="empty-state"><h3>No 3D passes yet.</h3><p>Pick your concert and your seat, pay ${formatFee()}, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Unlock my seat view ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find a concert</a></div></div>`;
+  if (list.length >= MANY) { bindPassList(); applyPassFilter(); if (pl.sheet) openPlSheet(pl.sheet); }
   // Ask the server how each check is going, once per visit to the page.
   if (check) list.forEach(p => refresh(p));
 }
