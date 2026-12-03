@@ -331,6 +331,10 @@
   .ev-hero .ev-specs div + div { border-top: 1px solid var(--line-2); }
   .ev-hero .ev-specs dt { margin: 3px 0 0; }
   .ev-hero .ev-official { order: 8; padding: 0; border: 0; background: none; color: var(--muted); }
+  .ev-hero .ev-prices { order: 6; max-width: none; }
+  .ev-hero .ev-price { padding: 10px 12px; }
+  .ev-hero .ev-price b { font-size: 19px; }
+  .ev-hero .ev-price small, .ev-hero .ev-price-note { font-size: 11.5px; }
   .ev-hero .ev-actions { order: 9; }
 
 }
@@ -346,6 +350,7 @@
   :is(#home-events, #concerts-grid) .tkt-when span { font-size: 12px; }
   :is(#home-events, #concerts-grid) .tkt-price b { font-size: 14px; }
   :is(#home-events, #concerts-grid) .tkt-price small { font-size: 11px; }
+  :is(#home-events, #concerts-grid) .tkt-price .tkt-cta { height: auto; padding: 0; background: none; color: var(--coral-2); font-size: 13px; }
 }
 
 /* ---------- Events page: the type of event in a dropdown next to the search ----------
