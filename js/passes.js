@@ -148,9 +148,9 @@ export const openPass = eventId => passes.all().filter(p => p.eventId === eventI
 // walk to the seat. It does not open other seats (only demo venues do): the seat view is the
 // fan's own seat, as with a seat pass.
 export const plusPass = eventId => passes.all().filter(p => p.eventId === eventId && p.status === 'confirmed' && p.plan === 'plus').at(-1) || null;
-// A preview build (workers.dev) opened with ?open shows every seat view and Plus feature, to
+// A preview build (workers.dev, or this site run on localhost) opened with ?open shows every seat view and Plus feature, to
 // try a change without a pass. Never on atvents.com.
-const previewOpen = typeof location !== 'undefined' && /\.workers\.dev$/.test(location.hostname) && new URLSearchParams(location.search).has('open');
+const previewOpen = typeof location !== 'undefined' && /\.workers\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('open');
 // Sit in any seat: demo venues and previews only.
 export const canView = venue => !!venue.meta.demo || previewOpen;
 // The Plus features (seatplus.js): with a Plus pass, on a demo venue or a preview.

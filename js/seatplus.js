@@ -270,7 +270,8 @@ export function paintAccess(opts = {}) {
       <p class="cmp-name">${esc(seat.secName)}${seat.standing ? '' : ` · ${esc(seat.row)}${esc(String(seat.num))}`}</p>
       <p class="acc-walk"><b>${w.minutes}</b><span>min on foot<br>${w.metres} m from outside</span></p>
       ${open ? `<button class="btn ${on && !mapView ? 'btn-line' : 'btn-coral'} btn-sm" type="button" data-acc="${on && !mapView ? 'hide' : 'route'}" data-seat="${esc(seat.id)}">${on && !mapView ? 'Hide the route' : `Show the way to the seat in 3D ${icon('i-arrow')}`}</button>`
-        : `<div class="cmp-lock">${plusOffer('The route in 3D')}</div>`}</div>`;
+        : `<div class="cmp-lock">${plusOffer('The route in 3D')}</div>`}
+      ${open ? `<button class="btn btn-line btn-sm acc-walkbtn" type="button" data-acc="walk" data-seat="${esc(seat.id)}">${icon('i-walk')}Walk there yourself</button>` : ''}</div>`;
   }
   const hasMap = !!mapArea() && !mapFailed;
   const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Streets round it</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
@@ -304,6 +305,7 @@ export function bindAccess(opts = {}) {
     if (act === 'view') { if (b.dataset.val === 'map') { if (!mapView) openMap(opts); } else { closeMap(); paintAccess(opts); } return; }
     if (act === 'kind') { mapKind = b.dataset.kind; const first = city?.walks.find(w => w.kind === mapKind); if (first) { pickStop(first.id, opts); return; } }
     if (act === 'stop') { pickStop(+b.dataset.stop, opts); return; }
+    if (act === 'walk' && seat && plusOpen(state.venue)) { walkTo(seat); return; }
     if (act === 'hide') { routeSeat = null; state.scene?.setRoute(null); }
     if (act === 'route' && seat && plusOpen(state.venue)) {
       closeMap();
@@ -314,6 +316,40 @@ export function bindAccess(opts = {}) {
     }
     paintAccess(opts);
   });
+}
+
+// ---------------------------------------------------------------- walk mode
+
+// Walk mode (walkmode.js): the fan walks a person from the gate to their seat. With 3D Pass
+// Plus, as the rest of Directions; the demo venues are open to all.
+export async function walkTo(seat) {
+  const sc = state.scene;
+  if (!sc || !seat || sc.walk) return;
+  closeAccess();
+  await sc.startWalk(seat, {
+    onArrive: s => sc.stopWalk({ sit: canView(state.venue) ? s : null }),
+    onExit: () => sc.stopWalk(),
+  });
+}
+
+export function bindWalk(opts = {}) {
+  const btn = $('#t-walk');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    if (state.scene?.walk) { state.scene.stopWalk(); return; }
+    if (!plusOpen(state.venue)) { if (!toUpgrade()) $('#t-access')?.click(); return; }
+    const seat = accessSeat(opts) || mySeat();
+    if (seat) { walkTo(seat); return; }
+    // No seat yet: Directions asks for one ("tap a seat on the map").
+    if ($('#access')?.hidden) $('#t-access')?.click();
+  });
+}
+
+// The fan's own seat for this concert, marked on their pass.
+function mySeat() {
+  const p = activePass(state.venue?.meta?.id);
+  const id = p?.seat || p?.seats?.[0];
+  return id ? seatOf(typeof id === 'string' ? id : id.id) : null;
 }
 
 // ---------------------------------------------------------------- show mode
@@ -356,6 +392,7 @@ export function showModeFor(mode) {
   btn.classList.toggle('is-locked', !showOpen());
   $('#set-btn')?.classList.toggle('is-locked', !showOpen());
   $('#t-access')?.classList.toggle('is-locked', !showOpen());
+  $('#t-walk')?.classList.toggle('is-locked', !showOpen());
   if (!panel.hidden) paintShow();
 }
 

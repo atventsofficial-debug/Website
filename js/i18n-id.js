@@ -1,6 +1,20 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+"Walk": "Jalan",
+"Walk to your seat": "Jalan ke kursimu",
+"Walk there yourself": "Jalan sendiri ke sana",
+"Walk me there": "Antar aku ke sana",
+"Stop": "Berhenti",
+"m to go": "m lagi",
+"Leave walk mode": "Keluar dari mode jalan",
+"Use the stick to walk, drag to look round, tap the floor to walk there.": "Pakai joystick untuk berjalan, geser layar untuk melihat sekeliling, ketuk lantai untuk berjalan ke sana.",
+"W or ↑ to walk, A D or ← → to turn, Shift to run. Drag to look round, click the floor to walk there.": "W atau ↑ untuk berjalan, A D atau ← → untuk berbelok, Shift untuk berlari. Seret untuk melihat sekeliling, klik lantai untuk berjalan ke sana.",
+"You made it": "Kamu sampai",
+"This is your seat": "Ini kursimu",
+"Sit down and see the stage": "Duduk dan lihat panggungnya",
+"Keep walking": "Lanjut jalan-jalan",
+"Down the stairs…": "Turun tangga…",
 "Sign in with the email you paid with. Your 3D passes open on this device, wherever you bought them.": "Masuk dengan email yang kamu pakai saat membayar. 3D pass-mu terbuka di perangkat ini, di mana pun kamu membelinya.",
 "Sign in to your 3D passes": "Masuk ke 3D pass-mu",
 "Buyers only": "Khusus pembeli",
@@ -1131,6 +1145,9 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^From Gate (\d+)$/, 'Dari Pintu $1'],
+  [/^Up the stairs to Tier (\d+)…$/, 'Naik tangga ke Tribun $1…'],
+  [/^Up the stairs…$/, 'Naik tangga…'],
   [/^\+(\d+) more messages$/, '+$1 pesan lainnya'],
   [/^Code sent to (\S+)\. It works for (\d+) minutes\.$/, 'Kode dikirim ke $1. Berlaku $2 menit.'],
   [/^A code was just sent\. Wait (\d+) seconds to ask for another\.$/, 'Kode baru saja dikirim. Tunggu $1 detik untuk minta lagi.'],

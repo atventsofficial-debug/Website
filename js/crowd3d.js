@@ -23,7 +23,9 @@ const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6
 export const ACT = { watch: 0, clap: 1, stick: 2, phone: 3, handsUp: 4, dance: 5,
   // On stage: singing into a handheld microphone, playing guitar or bass, drums (seated), keys,
   // and a dance routine for groups. Performers show only once the house lights are down.
-  sing: 6, guitar: 7, drums: 8, keys: 9, routine: 10 };
+  sing: 6, guitar: 7, drums: 8, keys: 9, routine: 10,
+  // The fan's own person in walk mode (walkmode.js): arms swinging with the stride, house lights or not.
+  walker: 11 };
 // Rig bones (as weighted in the body file).
 const BONE = { hips: 0, torso: 1, head: 2, hair: 3, upperL: 4, upperR: 5, foreL: 6, foreR: 7, thighL: 8, thighR: 9, shinL: 10, shinR: 11 };
 
@@ -352,7 +354,8 @@ if (walk > 0.001) {
   if (act != 7.) { aL = mix(aL, vec3(0.06 - 0.38 * stride, 0., -0.06), walk); eL = mix(eL, 0.35, walk); }
   if (act != 6. && act != 7.) { aR = mix(aR, vec3(0.06 + 0.38 * stride, 0., 0.06), walk); eR = mix(eR, 0.35, walk); }
 }
-aL = mix(restL, aL, on); aR = mix(restR, aR, on); eL = mix(restE, eL, on); eR = mix(restE, eR, on);
+float onA = act > 10.5 ? 1. : on;
+aL = mix(restL, aL, onA); aR = mix(restR, aR, onA); eL = mix(restE, eL, onA); eR = mix(restE, eR, onA);
 gMaL = rotZ(aL.z) * rotY(aL.y) * rotX(aL.x);
 gMaR = rotZ(aR.z) * rotY(aR.y) * rotX(aR.x);
 gMeL = rotX(eL); gMeR = rotX(eR);
@@ -372,7 +375,7 @@ if (prop == 4.) keep = act == 6. ? 1. : 0.;
 if (prop == 5.) keep = act == 8. ? 1. : 0.;
 if (prop >= 16.) keep = mod(floor((prop - 16.) / exp2(style)), 2.) > 0.5 ? 1. : 0.;
 // The act takes the stage once the house lights are down.
-if (act > 5.5 && on < 0.25) keep = 0.;
+if (act > 5.5 && act < 10.5 && on < 0.25) keep = 0.;
 vec3 nrm = mix(boneTurn(aRig.x, objectNormal), boneTurn(aRig.y, objectNormal), aRig.z);
 // A few vertices of the coarse body have no normal of their own.
 objectNormal = dot(nrm, nrm) > 1e-8 ? normalize(nrm) : vec3(0., 1., 0.);
@@ -402,7 +405,7 @@ else if (mat == 6.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
 else vCrowdCol = vec3(0.035);
 // Performers are lit by the stage's own lights: no stand-in rim light from the stage, and
 // colours scaled for the wash, which on the deck is many times what reaches the floor.
-if (act > 5.5) { vRimK = 0.; vSpec = 0.08; vCrowdCol *= 0.4; }
+if (act > 5.5 && act < 10.5) { vRimK = 0.; vSpec = 0.08; vCrowdCol *= 0.4; }
 `;
 
 const BEGIN = /* glsl */`
@@ -455,7 +458,7 @@ export function crowdMaterial(share = null) {
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => 'atv-crowd-6';
+  mat.customProgramCacheKey = () => 'atv-crowd-7';
   return mat;
 }
 
@@ -750,6 +753,33 @@ export class Crowd {
     for (const mesh of this.meshes) { mesh.geometry.dispose(); this.scene.remove(mesh); }
     this.material.dispose();
   }
+}
+
+// ------------------------------------------------------------------ the fan, walking
+
+// One person from the crowd's body for walk mode, in its own material so its clock is the
+// stride's: `set(phase, pace)` each frame, the phase in radians of the stride and the pace
+// from 0 (standing) to 1. Standing, the person's origin is STAND_LIFT_LOCAL above the floor.
+export function walkerMesh({ shirt = '#e2553f', pants = '#20232c', skin = '#c68a62', hair = '#1c140f', female = false } = {}) {
+  const mat = crowdMaterial();
+  const u = mat.userData.crowd;
+  const group = new THREE.Group();
+  const hex = h => parseInt(h.slice(1), 16);
+  const out = { group, lift: STAND_LIFT_LOCAL, ready: null, set(phase, pace) { u.uTime.value = phase / 5.4; if (out.geo) { out.geo.attributes.aLook.array[1] = 1 + pace; out.geo.attributes.aLook.needsUpdate = true; } } };
+  out.ready = loadBody().then(lods => {
+    const geo = bodyGeometry(lods[0], true);
+    geo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(new Float32Array([ACT.walker, 0, 0.5, 0.4]), 4));
+    geo.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array([hex(shirt), hex(skin), hex(hair), hex(pants)]), 4));
+    geo.setAttribute('aLook', new THREE.InstancedBufferAttribute(new Float32Array([(female ? STYLE.long : STYLE.short) + 16 + (female ? 32 : 0), 1, 0, 0.1]), 4));
+    const mesh = new THREE.InstancedMesh(geo, mat, 1);
+    mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, STAND_LIFT_LOCAL, 0));
+    mesh.frustumCulled = false;
+    out.geo = geo; out.mesh = mesh;
+    group.add(mesh);
+    return out;
+  });
+  out.dispose = () => { out.geo?.dispose(); mat.dispose(); };
+  return out;
 }
 
 // ------------------------------------------------------------------ the act on stage
