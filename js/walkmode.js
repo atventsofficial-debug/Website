@@ -141,14 +141,37 @@ function dress(nav, sc) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const c = document.createElement('canvas'); c.width = c.height = 256;
+    // Granite pavers, each its own shade, with dark joints, wear and a few stains; a relief
+    // map from the same canvas so the joints catch the light.
+    const c = document.createElement('canvas'); c.width = c.height = 512;
     const x = c.getContext('2d');
-    x.fillStyle = '#7c7a75'; x.fillRect(0, 0, 256, 256);
-    x.strokeStyle = 'rgba(40,40,40,0.35)'; x.lineWidth = 3;
-    for (let i = 0; i <= 256; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(256, i); x.stroke(); }
-    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
-    const pave = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    x.fillStyle = '#3c3b39'; x.fillRect(0, 0, 512, 512);
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) {
+      const off = j % 2 ? 64 : 0, v = 96 + Math.floor(rnd() * 26);
+      x.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
+      for (const dx of [0, -512]) x.fillRect(i * 128 + off + dx + 2, j * 64 + 2, 124, 60);
+    }
+    for (let k = 0; k < 2600; k++) { const a = rnd() * 0.08; x.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a * 0.7})`; x.fillRect(rnd() * 512, rnd() * 512, 2, 2); }
+    for (let k = 0; k < 6; k++) { const g2 = x.createRadialGradient(0, 0, 2, 0, 0, 30 + rnd() * 40); g2.addColorStop(0, 'rgba(20,18,15,0.18)'); g2.addColorStop(1, 'rgba(20,18,15,0)'); x.save(); x.translate(rnd() * 512, rnd() * 512); x.fillStyle = g2; x.fillRect(-80, -80, 160, 160); x.restore(); }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const bump = new THREE.CanvasTexture(c); bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    const pave = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 0.6, roughness: 0.62, metalness: 0.02, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+    pave.material.map.repeat.set(0.5, 0.5); bump.repeat.set(0.5, 0.5);
     add(pave, false);
+    // A yellow tactile guide strip round the concourse, as on Jakarta's public paving.
+    {
+      const sp = [], si = [];
+      for (let i = 0; i <= segs; i++) {
+        const a = i / segs * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a), r = nav.radius(nav.cx + ux * 50, nav.cz + uz * 50) + nav.ring * 0.62;
+        sp.push(nav.cx + ux * r, 0.045, nav.cz + uz * r, nav.cx + ux * (r + 0.4), 0.045, nav.cz + uz * (r + 0.4));
+      }
+      for (let i = 0; i < segs; i++) { const a = i * 2; si.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+      sg.setIndex(si); sg.computeVertexNormals();
+      add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: '#d9b21f', roughness: 0.7, side: THREE.DoubleSide })), false);
+    }
     // Lamp posts round its outer edge.
     const lampGeo = mergeGeometries([new THREE.CylinderGeometry(0.08, 0.1, 6, 8).translate(0, 3, 0), box(0.9, 0.12, 0.3, 0.35, 6, 0)]);
     const headGeo = box(0.5, 0.06, 0.24, 0.55, 5.93, 0);
