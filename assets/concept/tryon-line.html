@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Fit Check, the line · Atvents design preview</title>
+<link rel="stylesheet" href="tryon-line.css">
+<script type="module" src="tryon-line.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="/"><img src="/assets/brand/atvents-logo-web.svg" alt="Atvents" height="22"></a>
+  <span class="tag mono">Fit check</span>
+  <nav class="nav mono">
+    <a class="is-on" href="#" data-mode="line">The line</a>
+    <a href="#" data-mode="lineup">Line-up</a>
+    <a href="#">Stages</a>
+    <a href="#">How it works</a>
+  </nav>
+  <button class="tix mono" type="button" data-open-ticket>Ticket <b id="tix-n">0</b></button>
+</header>
+
+<main class="page" data-mode="line">
+  <section class="stage">
+    <div class="haze"></div>
+
+    <div class="info">
+      <p class="meta mono">Drop 01 · GBK Senayan · Jakarta</p>
+      <h1 class="title"><span>Fit</span> <span class="ol">check</span></h1>
+      <p class="lede mono">Nine looks, one line. Doors at seven. Step up, drag a piece onto yourself and see it on you before the show.</p>
+    </div>
+
+    <div class="seg mono" role="tablist">
+      <button type="button" data-mode="line" class="is-on">Line</button>
+      <button type="button" data-mode="lineup">Line-up</button>
+    </div>
+
+    <!-- The line: you, in front of the camera, wearing the look that is up now -->
+    <div class="cam">
+      <div class="cam-frame">
+        <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+        <span class="live mono"><i></i>Live camera</span>
+        <span class="you mono">You · No. <b id="you-no">03</b> in line</span>
+        <svg class="fig" viewBox="0 0 300 520" aria-hidden="true">
+          <defs>
+            <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfc9c3"/><stop offset="1" stop-color="#b8b1aa"/></linearGradient>
+          </defs>
+          <ellipse cx="150" cy="70" rx="38" ry="46" fill="url(#sk)"/>
+          <rect x="132" y="108" width="36" height="30" rx="10" fill="url(#sk)"/>
+          <path d="M70 160 Q150 120 230 160 L246 330 Q240 344 226 340 L214 230 L208 380 L92 380 L86 230 L74 340 Q60 344 54 330 Z" fill="url(#sk)"/>
+          <path d="M96 378 L204 378 L198 510 L160 510 L150 410 L140 510 L102 510 Z" fill="#a8a09a"/>
+        </svg>
+        <div class="worn" id="worn"></div>
+        <span class="drop mono">Drag a piece onto you</span>
+      </div>
+    </div>
+
+    <!-- Line-up: every look standing in the line -->
+    <ol class="lineup" id="lineup"></ol>
+
+    <div class="serving">
+      <span class="now mono">Now serving</span>
+      <b class="no" id="no">03</b>
+      <span class="look" id="look">Golden Circle</span>
+      <div class="acts">
+        <span class="chip mono" id="chip">No. 03</span>
+        <button class="go" type="button" data-try-look>Try the look <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+
+    <div class="line" id="line" role="tablist" aria-label="The looks in line"></div>
+  </section>
+
+  <aside class="rail">
+    <div class="rail-h mono"><span>In this look</span><span id="rail-n">3 pieces</span></div>
+    <ul class="tix-list" id="rail"></ul>
+    <div class="rail-h mono"><span>Rest of the line</span><span>Blibli</span></div>
+    <ul class="tix-list" id="rest"></ul>
+  </aside>
+</main>
+
+<!-- Phone: the look up now, always at hand -->
+<div class="dock">
+  <div class="dock-t"><span class="mono">No. <b id="d-no">03</b> · <span id="d-n">3</span> pieces</span><b id="d-total">Rp0</b></div>
+  <button class="go" type="button" data-open-ticket>Add full look</button>
+</div>
+
+<!-- The ticket: the look, printed like an entrance ticket -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-bg" data-close></div>
+  <article class="ticket">
+    <header class="tk-h">
+      <img src="/assets/brand/atvents-logo-light.svg" alt="Atvents" height="16">
+      <span class="mono">Fit check · Drop 01 · GBK</span>
+    </header>
+    <div class="tk-no"><span class="mono">Ticket</span><b id="t-no">No. 03</b></div>
+    <p class="tk-look mono" id="t-look">Golden Circle</p>
+    <ol class="tk-items mono" id="t-items"></ol>
+    <div class="tk-sum mono"><span>Subtotal</span><span id="t-sub"></span></div>
+    <div class="tk-sum mono"><span>Free shipping on Blibli</span><span>Rp0</span></div>
+    <div class="tk-total"><span>Total</span><b id="t-total"></b></div>
+    <a class="go wide" id="t-go" href="#" target="_blank" rel="sponsored noopener">Shop the full look on Blibli <span aria-hidden="true">→</span></a>
+    <div class="barcode" aria-hidden="true"></div>
+    <button class="back mono" type="button" data-close>← Back to the line</button>
+  </article>
+</div>
+</body>
+</html>
