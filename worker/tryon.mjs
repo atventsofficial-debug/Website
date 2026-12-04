@@ -17,7 +17,9 @@ import { outfit, tryOnPrompt } from '../js/outfits.js';
 import { db } from './orders.mjs';
 
 export const MAX_PHOTO = 2_400_000;        // characters of the data URL (about 1.8 MB of JPEG)
-export const DEFAULT_MODEL = 'gemini-3.1-flash-image';
+// The cheapest of Google's image models (US$0.039 an image, Dec 2026); TRYON_MODEL = 'gemini-3.1-flash-image'
+// is sharper at US$0.067. None of them has a free tier in the API.
+export const DEFAULT_MODEL = 'gemini-2.5-flash-image';
 const DAILY = 300;
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const FASHN = 'https://api.fashn.ai/v1';
