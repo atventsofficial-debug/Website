@@ -7,7 +7,7 @@
 // The AI, by the secret that is set in the Cloudflare dashboard (TRYON_PROVIDER picks one when
 // both are):
 //   GEMINI_API_KEY  Google's Gemini image model (TRYON_MODEL, default below). Tops, layers, hats.
-//   FASHN_API_KEY   FASHN, made for try-on. Tops and layers only, so hats go to Gemini if it is
+//   FASHN_API_KEY   FASHN, made for try-on. Tops, layers and dresses, so hats go to Gemini if it is
 //                   set too, and are refused if not.
 // With neither, the answer is 503 with { demo: true }, and the page shows its own preview.
 //
@@ -110,7 +110,7 @@ async function withFashn(env, o, person, wait = ms => new Promise(r => setTimeou
     body: JSON.stringify({ model_name: 'tryon-v1.6', inputs: {
       model_image: `data:${person.mime};base64,${person.data}`,
       garment_image: `data:image/jpeg;base64,${person.garment}`,
-      category: 'tops', mode: 'balanced', garment_photo_type: 'flat-lay', return_base64: true, output_format: 'jpeg',
+      category: o.cat === 'dress' ? 'one-pieces' : 'tops', mode: 'balanced', garment_photo_type: 'flat-lay', return_base64: true, output_format: 'jpeg',
     } }),
   });
   const started = await run.json().catch(() => ({}));

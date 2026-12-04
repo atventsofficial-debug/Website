@@ -2,13 +2,17 @@
 // on in front of the camera, and a way to buy it: the shop's search for that garment, through
 // the shop's affiliate deeplink once the network approves it (CONFIG.shopLinks).
 //
+// The line is premium concert wear: leather, satin, sequins, varsity, corsets, dresses and
+// western hats, the pieces fans actually dress up in for a show. The Shop buttons search the
+// shops' premium ranges (Zalora first, it carries the premium labels).
+//
 // These are sample items with our own drawings (assets/outfit/<id>.jpg, from
 // scripts/outfit-art.py) until the fashion programs are approved; then each item gets the
 // product's own picture, price and page (`url`), and the drawing goes. `wear` tells the AI
 // what the garment is, in words, beside its picture.
 //
 //   g:    'm' men, 'f' women, 'u' both
-//   cat:  'top' | 'outer' | 'hat'
+//   cat:  'top' | 'outer' | 'dress' | 'hat'
 //   shop: a key of SHOPS
 //   q:    what to search for at the shop (when there is no `url` yet)
 //   url:  the product's own page, once there is one (wins over q)
@@ -18,8 +22,12 @@ export const CATS = [
   { id: 'all', label: 'All' },
   { id: 'top', label: 'Tops' },
   { id: 'outer', label: 'Outerwear' },
+  { id: 'dress', label: 'Dresses', g: 'f' },
   { id: 'hat', label: 'Hats' },
 ];
+
+// The categories that apply to Men or Women.
+export const catsFor = g => CATS.filter(c => !c.g || c.g === g);
 
 export const SHOPS = {
   zalora: { name: 'Zalora', search: q => `https://www.zalora.co.id/search?q=${encodeURIComponent(q)}` },
@@ -30,38 +38,38 @@ export const SHOPS = {
 
 export const OUTFITS = [
   // Both
-  { id: 'tee-black-stage', g: 'u', cat: 'top', name: 'Stage Night tee', color: 'Black', shop: 'tokopedia', q: 'kaos hitam konser graphic', wear: 'a black short-sleeve cotton crew-neck t-shirt with an orange circle-and-triangle graphic and the words STAGE NIGHT printed on the chest' },
-  { id: 'tee-white', g: 'u', cat: 'top', name: 'Everyday tee', color: 'White', shop: 'zalora', q: 'kaos polos putih', wear: 'a plain white short-sleeve cotton crew-neck t-shirt' },
-  { id: 'hoodie-black-zip', g: 'u', cat: 'outer', name: 'Zip hoodie', color: 'Black', shop: 'zalora', q: 'hoodie zipper hitam', wear: 'a black zip-up cotton hoodie with the hood down, worn open over what they have on' },
-  { id: 'denim-jacket', g: 'u', cat: 'outer', name: 'Denim jacket', color: 'Mid blue', shop: 'zalora', q: 'jaket denim', wear: 'a mid-blue denim trucker jacket with metal buttons and chest pockets, worn open' },
-  { id: 'windbreaker-yellow', g: 'u', cat: 'outer', name: 'Festival windbreaker', color: 'Yellow', shop: 'lazada', q: 'jaket windbreaker kuning', wear: 'a bright yellow lightweight windbreaker jacket with a darker band across the chest, zipped up' },
-  { id: 'cap-black', g: 'u', cat: 'hat', name: 'Baseball cap', color: 'Black', shop: 'tokopedia', q: 'topi baseball hitam', wear: 'a plain black baseball cap, worn facing forward' },
-  { id: 'bucket-black', g: 'u', cat: 'hat', name: 'Bucket hat', color: 'Black', shop: 'shopee', q: 'bucket hat hitam', wear: 'a black cotton bucket hat' },
+  { id: 'biker-black', g: 'u', cat: 'outer', name: 'Leather biker jacket', color: 'Black', shop: 'zalora', q: 'jaket kulit biker hitam premium', wear: 'a black genuine leather biker jacket with wide snap lapels, an off-centre silver zip, silver zip pockets and a buckled belt at the hem, worn open' },
+  { id: 'varsity-black', g: 'u', cat: 'outer', name: 'Varsity jacket', color: 'Black / cream', shop: 'zalora', q: 'jaket varsity wol kulit premium', wear: 'a black wool varsity jacket with cream leather sleeves, striped ribbed collar, cuffs and hem, cream snap buttons and a large cream letter A patch on the chest' },
+  { id: 'denim-washed-black', g: 'u', cat: 'outer', name: 'Washed denim jacket', color: 'Washed black', shop: 'zalora', q: 'jaket denim washed black premium', wear: 'a washed black denim trucker jacket with copper buttons, chest pockets and contrast stitching, worn open' },
+  { id: 'tour-tee-black', g: 'u', cat: 'top', name: 'Heavyweight tour tee', color: 'Black', shop: 'zalora', q: 'kaos heavyweight oversized premium hitam', wear: 'a black heavyweight boxy cotton t-shirt with a cream print on the chest: the word Encore in italic serif, a five-point star and WORLD TOUR in capitals' },
+  { id: 'cowboy-black', g: 'u', cat: 'hat', name: 'Felt cowboy hat', color: 'Black', shop: 'zalora', q: 'topi koboi felt hitam', wear: 'a black wool felt cowboy hat with a pinched crown, a curved brim and a black band with a silver concho' },
+  { id: 'cap-wool-black', g: 'u', cat: 'hat', name: 'Wool baseball cap', color: 'Black', shop: 'zalora', q: 'topi baseball wol premium hitam', wear: 'a plain black wool baseball cap, worn facing forward' },
   // Men
-  { id: 'tee-cobalt', g: 'm', cat: 'top', name: 'Boxy tee', color: 'Cobalt', shop: 'zalora', q: 'kaos oversize biru pria', wear: 'a cobalt blue boxy short-sleeve t-shirt' },
-  { id: 'jersey-red', g: 'm', cat: 'top', name: 'Number 10 jersey', color: 'Red', shop: 'tokopedia', q: 'jersey merah nomor 10', wear: 'a red football jersey with white sleeves edges, a white V collar and a big white number 10 on the chest' },
-  { id: 'longsleeve-sand', g: 'm', cat: 'top', name: 'Long-sleeve tee', color: 'Sand', shop: 'zalora', q: 'kaos lengan panjang pria krem', wear: 'a sand-beige long-sleeve cotton t-shirt' },
-  { id: 'hoodie-grey', g: 'm', cat: 'outer', name: 'Pullover hoodie', color: 'Grey', shop: 'lazada', q: 'hoodie abu pria', wear: 'a heather grey pullover hoodie with a front pocket, hood down' },
-  { id: 'bomber-olive', g: 'm', cat: 'outer', name: 'Bomber jacket', color: 'Olive', shop: 'zalora', q: 'jaket bomber olive pria', wear: 'an olive green bomber jacket with dark ribbed collar, cuffs and hem, zipped half way' },
-  { id: 'cap-navy', g: 'm', cat: 'hat', name: 'Dad cap', color: 'Navy', shop: 'shopee', q: 'topi dad cap navy', wear: 'a navy blue baseball cap, worn facing forward' },
-  { id: 'beanie-orange', g: 'm', cat: 'hat', name: 'Rib beanie', color: 'Orange', shop: 'lazada', q: 'kupluk beanie oranye', wear: 'an orange ribbed knit beanie with a folded cuff' },
+  { id: 'bomber-satin-black', g: 'm', cat: 'outer', name: 'Satin bomber', color: 'Black', shop: 'zalora', q: 'jaket bomber satin pria hitam', wear: 'a glossy black satin bomber jacket with black ribbed collar, cuffs and hem and a silver zip, zipped half way' },
+  { id: 'shirt-satin-black', g: 'm', cat: 'top', name: 'Satin camp shirt', color: 'Black', shop: 'zalora', q: 'kemeja satin pria hitam lengan pendek', wear: 'a glossy black satin short-sleeve camp-collar shirt, buttoned' },
+  { id: 'tee-heavy-white', g: 'm', cat: 'top', name: 'Heavyweight boxy tee', color: 'Off-white', shop: 'zalora', q: 'kaos heavyweight boxy putih pria', wear: 'an off-white heavyweight boxy cotton t-shirt with a thick ribbed collar' },
+  { id: 'tour-tee-red', g: 'm', cat: 'top', name: 'Stadium tour tee', color: 'Red', shop: 'tokopedia', q: 'kaos oversized premium merah pria', wear: 'a deep red heavyweight boxy t-shirt with a cream print on the chest: Live Forever in italic serif, a five-point star and STADIUM in capitals' },
+  { id: 'biker-brown', g: 'm', cat: 'outer', name: 'Leather biker jacket', color: 'Brown', shop: 'zalora', q: 'jaket kulit biker coklat pria', wear: 'a dark brown genuine leather biker jacket with wide snap lapels, an off-centre silver zip and a buckled belt at the hem, worn open' },
+  { id: 'beanie-black', g: 'm', cat: 'hat', name: 'Merino beanie', color: 'Black', shop: 'zalora', q: 'beanie wol merino hitam', wear: 'a black fine-rib merino wool beanie with a folded cuff' },
   // Women
-  { id: 'crop-pink', g: 'f', cat: 'top', name: 'Baby tee', color: 'Pink', shop: 'zalora', q: 'baby tee crop pink', wear: 'a light pink cropped fitted baby tee' },
-  { id: 'crop-black', g: 'f', cat: 'top', name: 'Crop tee', color: 'Black', shop: 'shopee', q: 'crop tee hitam wanita', wear: 'a black cropped fitted t-shirt' },
-  { id: 'tank-white', g: 'f', cat: 'top', name: 'Rib tank', color: 'Ivory', shop: 'zalora', q: 'tank top rib putih wanita', wear: 'an ivory ribbed knit tank top' },
-  { id: 'blouse-lilac', g: 'f', cat: 'top', name: 'Puff-sleeve blouse', color: 'Lilac', shop: 'zalora', q: 'blouse puff sleeve lilac', wear: 'a lilac puff-sleeve blouse with a round neck and soft gathers' },
-  { id: 'blouse-white', g: 'f', cat: 'top', name: 'Cotton blouse', color: 'White', shop: 'lazada', q: 'blouse putih wanita katun', wear: 'a white cotton puff-sleeve blouse' },
-  { id: 'cardigan-butter', g: 'f', cat: 'outer', name: 'Knit cardigan', color: 'Butter', shop: 'zalora', q: 'cardigan rajut kuning', wear: 'a butter yellow knit V-neck cardigan with white buttons, buttoned' },
-  { id: 'cardigan-sage', g: 'f', cat: 'outer', name: 'Knit cardigan', color: 'Sage', shop: 'tokopedia', q: 'cardigan rajut hijau sage', wear: 'a sage green knit V-neck cardigan with white buttons, buttoned' },
-  { id: 'hoodie-lilac', g: 'f', cat: 'outer', name: 'Oversized hoodie', color: 'Lilac', shop: 'shopee', q: 'hoodie oversize lilac wanita', wear: 'a lilac oversized pullover hoodie, hood down' },
-  { id: 'bucket-cream', g: 'f', cat: 'hat', name: 'Bucket hat', color: 'Cream', shop: 'zalora', q: 'bucket hat cream wanita', wear: 'a cream canvas bucket hat' },
-  { id: 'beret-red', g: 'f', cat: 'hat', name: 'Wool beret', color: 'Red', shop: 'lazada', q: 'baret merah wanita', wear: 'a deep red wool beret worn tilted' },
+  { id: 'sequin-top-silver', g: 'f', cat: 'top', name: 'Sequin halter top', color: 'Silver', shop: 'zalora', q: 'sequin halter top silver wanita', wear: 'a sparkling silver sequin halter top' },
+  { id: 'corset-black', g: 'f', cat: 'top', name: 'Lace-up corset top', color: 'Black', shop: 'zalora', q: 'corset top hitam wanita', wear: 'a black satin corset top with a sweetheart neckline, boning, a silver lace-up front and thin straps' },
+  { id: 'mesh-top-black', g: 'f', cat: 'top', name: 'Sheer mesh top', color: 'Black', shop: 'zalora', q: 'mesh top lengan panjang hitam wanita', wear: 'a sheer black mesh long-sleeve fitted top' },
+  { id: 'cami-satin-champagne', g: 'f', cat: 'top', name: 'Satin cami', color: 'Champagne', shop: 'zalora', q: 'satin cami top champagne', wear: 'a champagne silk satin camisole with thin straps' },
+  { id: 'biker-crop-burgundy', g: 'f', cat: 'outer', name: 'Cropped leather jacket', color: 'Burgundy', shop: 'zalora', q: 'jaket kulit crop wanita burgundy', wear: 'a burgundy genuine leather cropped biker jacket with snap lapels, an off-centre silver zip and a buckled belt at the waist, worn open' },
+  { id: 'blazer-black', g: 'f', cat: 'outer', name: 'Oversized blazer', color: 'Black', shop: 'zalora', q: 'blazer oversized hitam wanita premium', wear: 'a black oversized tailored blazer with notch lapels and two buttons, worn open' },
+  { id: 'dress-sequin-black', g: 'f', cat: 'dress', name: 'Sequin mini dress', color: 'Black', shop: 'zalora', q: 'dress sequin hitam mini', wear: 'a black sparkling sequin mini dress with short sleeves' },
+  { id: 'dress-slip-red', g: 'f', cat: 'dress', name: 'Satin slip dress', color: 'Red', shop: 'zalora', q: 'slip dress satin merah', wear: 'a red silk satin slip dress with a V neckline and thin straps, midi length' },
+  { id: 'cowboy-pink', g: 'f', cat: 'hat', name: 'Cowboy hat', color: 'Pink', shop: 'shopee', q: 'topi koboi pink wanita', wear: 'a pink felt cowboy hat with a curved brim and a band with a silver concho' },
+  { id: 'cowboy-cream', g: 'f', cat: 'hat', name: 'Cowboy hat', color: 'Cream', shop: 'zalora', q: 'topi koboi cream wanita', wear: 'a cream felt cowboy hat with a curved brim and a dark band with a silver concho' },
 ];
 
 export const outfit = id => OUTFITS.find(o => o.id === id) || null;
 
 // Which items show for the fan's choice of Men / Women: theirs and the ones for both.
-export const outfitsFor = (g, cat = 'all') => OUTFITS.filter(o => (o.g === 'u' || o.g === g) && (cat === 'all' || o.cat === cat));
+// Their own pieces first, then the ones for both.
+export const outfitsFor = (g, cat = 'all') => OUTFITS.filter(o => (o.g === 'u' || o.g === g) && (cat === 'all' || o.cat === cat))
+  .sort((a, b) => (a.g === 'u') - (b.g === 'u'));
 
 // The shop page for an item: its own page once there is one, else the shop's search for it.
 export function shopPage(o) {
@@ -88,7 +96,9 @@ export function tryOnPrompt(o) {
     ? 'Put the hat from the second image on the person’s head, sitting naturally for their head size and angle.'
     : o.cat === 'outer'
       ? 'Dress the person in the jacket or layer from the second image, over what they are wearing now.'
-      : 'Replace the top the person is wearing with the garment from the second image.';
+      : o.cat === 'dress'
+        ? 'Dress the person in the dress from the second image, in place of what they are wearing now.'
+        : 'Replace the top the person is wearing with the garment from the second image.';
   return [
     'Virtual try-on. The first image is a live camera photo of a person. The second image is a product picture of a garment.',
     where,

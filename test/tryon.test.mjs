@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { writeWorkerCatalog } from '../scripts/worker-catalog.mjs';
-import { OUTFITS, CATS, SHOPS, outfitsFor, buyLink, shopPage, tryOnPrompt } from '../js/outfits.js';
+import { OUTFITS, CATS, SHOPS, catsFor, outfitsFor, buyLink, shopPage, tryOnPrompt } from '../js/outfits.js';
 import { securityHeaders } from '../scripts/security-headers.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
@@ -83,7 +83,8 @@ test('Men and Women each see their own pieces and the ones for both, in every ca
   for (const g of ['m', 'f']) {
     const all = outfitsFor(g);
     assert.ok(all.every(o => o.g === g || o.g === 'u'));
-    for (const c of CATS.filter(c => c.id !== 'all')) assert.ok(outfitsFor(g, c.id).length >= 2, `${g} ${c.id}`);
+    for (const c of catsFor(g).filter(c => c.id !== 'all')) assert.ok(outfitsFor(g, c.id).length >= 2, `${g} ${c.id}`);
+    assert.ok(all.every(o => catsFor(g).some(c => c.id === o.cat)), `${g}: every piece has a category`);
   }
   assert.ok(!outfitsFor('m').some(o => o.g === 'f'));
 });
@@ -121,11 +122,11 @@ test('the page may use the camera, on this site only', () => {
 
 test('what the page sends is checked before anything costs money', () => {
   assert.equal(checkTryOn({ item: 'nope', photo: PHOTO }).field, 'item');
-  assert.equal(checkTryOn({ item: 'tee-white', photo: 'data:text/html;base64,AAAA' }).field, 'photo');
-  assert.equal(checkTryOn({ item: 'tee-white', photo: 'data:image/jpeg;base64,AAAA' }).field, 'photo');
-  assert.equal(checkTryOn({ item: 'tee-white', photo: `data:image/jpeg;base64,${'A'.repeat(MAX_PHOTO)}` }).field, 'photo');
-  const ok = checkTryOn({ item: 'tee-white', photo: PHOTO });
-  assert.equal(ok.item.id, 'tee-white');
+  assert.equal(checkTryOn({ item: 'tour-tee-black', photo: 'data:text/html;base64,AAAA' }).field, 'photo');
+  assert.equal(checkTryOn({ item: 'tour-tee-black', photo: 'data:image/jpeg;base64,AAAA' }).field, 'photo');
+  assert.equal(checkTryOn({ item: 'tour-tee-black', photo: `data:image/jpeg;base64,${'A'.repeat(MAX_PHOTO)}` }).field, 'photo');
+  const ok = checkTryOn({ item: 'tour-tee-black', photo: PHOTO });
+  assert.equal(ok.item.id, 'tour-tee-black');
   assert.equal(ok.mime, 'image/jpeg');
 });
 
@@ -139,14 +140,14 @@ test('which AI: Gemini when its key is set, FASHN for tops when picked, hats onl
 });
 
 test('with no AI key the page is told to show its own preview, and nothing is called', async () => {
-  const r = await post({ item: 'tee-white', photo: PHOTO });
+  const r = await post({ item: 'tour-tee-black', photo: PHOTO });
   assert.equal(r.status, 503);
   assert.equal((await r.json()).demo, true);
   assert.equal(calls.length, 0);
 });
 
 test('Gemini gets the prompt, the photo and the garment, and its picture comes back', async () => {
-  const r = await post({ item: 'cap-black', photo: PHOTO }, env({ GEMINI_API_KEY: ' gk ' }));
+  const r = await post({ item: 'cap-wool-black', photo: PHOTO }, env({ GEMINI_API_KEY: ' gk ' }));
   assert.equal(r.status, 200);
   const out = await r.json();
   assert.equal(out.image, 'data:image/png;base64,UkVTVUxU');
@@ -163,7 +164,7 @@ test('Gemini gets the prompt, the photo and the garment, and its picture comes b
 });
 
 test('FASHN runs and is asked until the picture is ready', async () => {
-  const r = await post({ item: 'bomber-olive', photo: PHOTO }, env({ FASHN_API_KEY: 'fk' }));
+  const r = await post({ item: 'biker-black', photo: PHOTO }, env({ FASHN_API_KEY: 'fk' }));
   assert.equal(r.status, 200);
   assert.equal((await r.json()).image, 'data:image/jpeg;base64,RkFTSE4=');
   assert.equal(calls[0].init.headers.authorization, 'Bearer fk');
@@ -174,17 +175,17 @@ test('FASHN runs and is asked until the picture is ready', async () => {
 });
 
 test('a hat with only FASHN set is refused, not sent', async () => {
-  const r = await post({ item: 'cap-black', photo: PHOTO }, env({ FASHN_API_KEY: 'fk' }));
+  const r = await post({ item: 'cap-wool-black', photo: PHOTO }, env({ FASHN_API_KEY: 'fk' }));
   assert.equal(r.status, 422);
   assert.equal(calls.length, 0);
 });
 
 test('an AI that fails or sends no picture gives a plain 502', async () => {
   answer = () => Response.json({ error: { message: 'quota' } }, { status: 429 });
-  let r = await post({ item: 'tee-white', photo: PHOTO }, env({ GEMINI_API_KEY: 'g' }));
+  let r = await post({ item: 'tour-tee-black', photo: PHOTO }, env({ GEMINI_API_KEY: 'g' }));
   assert.equal(r.status, 502);
   answer = () => Response.json({ candidates: [{ finishReason: 'SAFETY', content: { parts: [] } }] });
-  r = await post({ item: 'tee-white', photo: PHOTO }, env({ GEMINI_API_KEY: 'g' }));
+  r = await post({ item: 'tour-tee-black', photo: PHOTO }, env({ GEMINI_API_KEY: 'g' }));
   assert.equal(r.status, 502);
   assert.doesNotMatch(JSON.stringify(await r.json()), /SAFETY|quota/);
 });
@@ -192,9 +193,9 @@ test('an AI that fails or sends no picture gives a plain 502', async () => {
 test('the daily cap stops the AI calls for the day', async () => {
   const DB = fakeD1();
   const e = env({ GEMINI_API_KEY: 'g', DB, TRYON_DAILY: '2' });
-  assert.equal((await post({ item: 'tee-white', photo: PHOTO }, e)).status, 200);
-  assert.equal((await post({ item: 'tee-white', photo: PHOTO }, e)).status, 200);
-  const r = await post({ item: 'tee-white', photo: PHOTO }, e);
+  assert.equal((await post({ item: 'tour-tee-black', photo: PHOTO }, e)).status, 200);
+  assert.equal((await post({ item: 'tour-tee-black', photo: PHOTO }, e)).status, 200);
+  const r = await post({ item: 'tour-tee-black', photo: PHOTO }, e);
   assert.equal(r.status, 429);
   assert.equal((await r.json()).field, 'daily');
   assert.equal(calls.length, 2);
@@ -202,10 +203,10 @@ test('the daily cap stops the AI calls for the day', async () => {
 
 test('the limiter, the method and the body are checked', async () => {
   const limited = env({ GEMINI_API_KEY: 'g', TRYON_LIMIT: { limit: async () => ({ success: false }) } });
-  assert.equal((await post({ item: 'tee-white', photo: PHOTO }, limited)).status, 429);
+  assert.equal((await post({ item: 'tour-tee-black', photo: PHOTO }, limited)).status, 429);
   const get = await worker.fetch(new Request(`${ORIGIN}/api/tryon`), env(), {});
   assert.equal(get.status, 405);
-  const big = await post({ item: 'tee-white', photo: `data:image/jpeg;base64,${'A'.repeat(MAX_PHOTO + 2000)}` }, env({ GEMINI_API_KEY: 'g' }));
+  const big = await post({ item: 'tour-tee-black', photo: `data:image/jpeg;base64,${'A'.repeat(MAX_PHOTO + 2000)}` }, env({ GEMINI_API_KEY: 'g' }));
   assert.equal(big.status, 413);
   const bad = await post({ item: 'nope', photo: PHOTO }, env({ GEMINI_API_KEY: 'g' }));
   assert.equal(bad.status, 400);

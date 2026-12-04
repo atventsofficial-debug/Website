@@ -45,3 +45,8 @@ test('a full queue is "busy", a network failure is "failed"', async () => {
   await assert.rejects(freeTryOn({ photo: 'p', garment: 'g', fetchFn: async () => res(503, { detail: 'Queue is full' }) }), e => e.kind === 'busy');
   await assert.rejects(freeTryOn({ photo: 'p', garment: 'g', fetchFn: async () => { throw new TypeError('x'); } }), e => e.kind === 'failed');
 });
+
+test('dresses go to the model as one-pieces', () => {
+  assert.equal(freeBody('p', 'g', 1, 'dress').data[2], 'one-pieces');
+  assert.equal(freeBody('p', 'g', 1, 'outer').data[2], 'tops');
+});

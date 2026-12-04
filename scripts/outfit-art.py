@@ -18,6 +18,9 @@ def svg(body, c, extra_defs=''):
 <linearGradient id="side" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".18" stop-color="#000" stop-opacity="0"/><stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
 <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".18"/></filter>
 <pattern id="rib" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="2" height="4" fill="#000" opacity=".12"/></pattern>
+<linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".34" stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".68" stop-color="#fff" stop-opacity="0"/><stop offset=".74" stop-color="#fff" stop-opacity=".18"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<pattern id="seq" width="9" height="8" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="2.4" fill="#fff" opacity=".35"/><circle cx="7" cy="6.5" r="2.4" fill="#000" opacity=".18"/><circle cx="2" cy="2" r=".8" fill="#fff" opacity=".9"/></pattern>
+<pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0 L7 7 M7 0 L0 7" stroke="#000" stroke-width="1.1" opacity=".85"/></pattern>
 {extra_defs}
 </defs>
 <rect width="400" height="400" fill="#f3f1ee"/>
@@ -132,6 +135,120 @@ def band(txt, c='#151515', ink='#f4b173'):
           f'<path d="M168 214 L200 150 L232 214 Z" fill="{ink}"/>'
           f'<text x="200" y="282" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="26" letter-spacing="3" fill="{ink}">{txt}</text>')
     return tee(c, pr)
+
+
+G = '<path d="{p}" fill="url(#gloss)"/>'
+def layers(p, *fills):
+    return ''.join(f'<path d="{p}" fill="url(#{f})"/>' for f in ('g', 'side') + fills)
+
+JK = 'M140 70 L200 92 L260 70 L326 100 L376 300 L336 312 L294 180 L296 344 Q200 356 104 344 L106 180 L64 312 L24 300 L74 100 Z'
+JKC = 'M140 70 L200 92 L260 70 L326 100 L376 300 L336 312 L294 180 L296 262 Q200 272 104 262 L106 180 L64 312 L24 300 L74 100 Z'
+def biker(c, crop=False):
+    p = JKC if crop else JK
+    hem = 262 if crop else 344
+    b = layers(p, 'gloss')
+    # wide lapels with snaps, the zip running from the right collar to the left of the hem
+    b += f'<path d="M140 70 L200 92 L150 170 L112 120 Z" fill="{shade(c,.08)}" stroke="#000" stroke-opacity=".35"/>'
+    b += f'<path d="M260 70 L200 92 L236 104 L262 176 L292 128 Z" fill="{shade(c,.08)}" stroke="#000" stroke-opacity=".35"/>'
+    b += f'<path d="M236 104 L262 176 L170 {hem}" stroke="#b9bcc2" stroke-width="3.2" fill="none"/>'
+    b += f'<path d="M236 104 L262 176 L170 {hem}" stroke="#555" stroke-width="1" stroke-dasharray="2 2" fill="none"/>'
+    b += f'<circle cx="124" cy="128" r="4" fill="#c9ccd2"/><circle cx="280" cy="134" r="4" fill="#c9ccd2"/>'
+    b += f'<path d="M126 {hem-80} L166 {hem-92}" stroke="#b9bcc2" stroke-width="2.6"/><path d="M234 {hem-60} L272 {hem-50}" stroke="#b9bcc2" stroke-width="2.6"/>'
+    b += f'<rect x="104" y="{hem-22}" width="192" height="18" fill="{shade(c,-.25)}"/><rect x="250" y="{hem-24}" width="24" height="22" rx="3" fill="none" stroke="#c9ccd2" stroke-width="3"/>'
+    b += f'<path d="M30 296 L48 290 M370 296 L352 290" stroke="#b9bcc2" stroke-width="3"/>'
+    return b
+
+def varsity(c, sleeve, letter):
+    sl = 'M74 100 L140 70 L106 180 L64 312 L24 300 Z M326 100 L260 70 L294 180 L336 312 L376 300 Z'
+    b = layers(JK)
+    b += f'<path d="{sl}" fill="{sleeve}"/><path d="{sl}" fill="url(#side)"/>'
+    b += f'<path d="M140 70 Q200 104 260 70 L252 60 Q200 88 148 60 Z" fill="{c}"/><path d="M146 66 Q200 98 254 66" stroke="{sleeve}" stroke-width="3" fill="none"/>'
+    b += f'<rect x="104" y="324" width="192" height="24" fill="{c}"/><rect x="104" y="324" width="192" height="24" fill="url(#rib)"/><path d="M104 332 L296 332 M104 340 L296 340" stroke="{sleeve}" stroke-width="3"/>'
+    b += f'<path d="M24 300 L64 312 L60 328 L20 316 Z M376 300 L336 312 L340 328 L380 316 Z" fill="{c}"/>'
+    b += f'<path d="M200 92 L200 348" stroke="#000" stroke-opacity=".3" stroke-width="2"/>'
+    for y in (128,168,208,248,288): b += f'<circle cx="200" cy="{y}" r="5" fill="{sleeve}" stroke="#000" stroke-opacity=".3"/>'
+    b += f'<text x="146" y="196" text-anchor="middle" font-family="Georgia,serif" font-weight="900" font-size="62" fill="{sleeve}" stroke="{shade(c,-.3)}" stroke-width="2">{letter}</text>'
+    return b
+
+def bomber_satin(c):
+    return jacket(c, 'bomber') + f'<path d="{JK}" fill="url(#gloss)"/>'
+
+def shirt(c, satin=False):
+    p = 'M146 72 L200 96 L254 72 L320 98 L356 170 L310 188 L292 158 L294 340 Q200 352 106 340 L108 158 L90 188 L44 170 L80 98 Z'
+    b = layers(p, 'gloss') if satin else layers(p)
+    b += f'<path d="M146 72 L200 96 L176 136 L134 96 Z M254 72 L200 96 L224 136 L266 96 Z" fill="{shade(c,.1)}" stroke="#000" stroke-opacity=".35"/>'
+    b += f'<path d="M200 96 L200 344" stroke="#000" stroke-opacity=".3" stroke-width="1.6"/>'
+    for y in (150,194,238,282): b += f'<circle cx="206" cy="{y}" r="3.6" fill="{shade(c,.35)}"/>'
+    b += f'<path d="M124 150 L162 150 L162 186 L124 186 Z" {S}/>'
+    return b
+
+def blazer(c):
+    p = 'M136 66 L200 84 L264 66 L330 98 L376 304 L336 316 L296 180 L298 350 Q200 362 102 350 L104 180 L64 316 L24 304 L70 98 Z'
+    b = layers(p)
+    b += f'<path d="M136 66 L200 84 L200 250 L150 150 L118 140 L134 108 Z" fill="{shade(c,.06)}" stroke="#000" stroke-opacity=".4"/>'
+    b += f'<path d="M264 66 L200 84 L200 250 L250 150 L282 140 L266 108 Z" fill="{shade(c,-.04)}" stroke="#000" stroke-opacity=".4"/>'
+    b += f'<circle cx="208" cy="268" r="5" fill="{shade(c,.3)}"/><circle cx="208" cy="304" r="5" fill="{shade(c,.3)}"/>'
+    b += f'<path d="M120 290 L170 286 M230 286 L280 290 M240 160 L276 156" stroke="#000" stroke-opacity=".35" stroke-width="2"/>'
+    return b
+
+def sequin_top(c):
+    p = 'M176 70 L224 70 L238 120 Q300 150 296 210 L294 300 Q200 314 106 300 L104 210 Q100 150 162 120 Z'
+    b = layers(p, 'seq', 'gloss')
+    b += f'<path d="M176 70 L162 30 M224 70 L238 30" stroke="{shade(c,-.3)}" stroke-width="5" stroke-linecap="round"/>'
+    b += ''.join(f'<path d="M{x} {y-7} L{x} {y+7} M{x-7} {y} L{x+7} {y}" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' for x, y in ((150,170),(246,214),(190,262)))
+    return b
+
+def cami(c, seq=False):
+    p = 'M120 110 Q200 150 280 110 L290 300 Q200 314 110 300 Z'
+    b = layers(p, 'seq', 'gloss') if seq else layers(p, 'gloss')
+    b += f'<path d="M120 110 L136 40 M280 110 L264 40" stroke="{shade(c,-.3)}" stroke-width="3"/>'
+    b += f'<path d="M120 110 Q200 150 280 110" stroke="{shade(c,-.2)}" stroke-width="4" fill="none"/>'
+    return b
+
+def corset(c):
+    p = 'M108 120 Q150 96 200 128 Q250 96 292 120 L284 300 L200 318 L116 300 Z'
+    b = layers(p, 'gloss')
+    for x in (140, 170, 230, 260): b += f'<path d="M{x} {118 if x in (140,260) else 116} L{x} 306" stroke="#000" stroke-opacity=".35" stroke-width="2"/>'
+    for y in range(150, 300, 24): b += f'<path d="M190 {y} L210 {y+12} M210 {y} L190 {y+12}" stroke="#e7e2da" stroke-width="2"/>'
+    for y in range(150, 310, 24): b += f'<circle cx="188" cy="{y}" r="2.4" fill="#c9ccd2"/><circle cx="212" cy="{y}" r="2.4" fill="#c9ccd2"/>'
+    b += f'<path d="M126 112 L140 40 M274 112 L260 40" stroke="{shade(c,-.2)}" stroke-width="3"/>'
+    return b
+
+def mesh_top(c):
+    p = 'M156 70 Q200 90 244 70 L318 98 L372 300 L334 312 L290 170 L292 330 Q200 342 108 330 L110 170 L66 312 L28 300 L82 98 Z'
+    return (f'<path d="{p}" fill="{c}" opacity=".22"/><path d="{p}" fill="url(#mesh)"/>'
+            f'<path d="{p}" stroke="{c}" stroke-width="3" fill="none"/><path d="M156 70 Q200 98 244 70" stroke="{c}" stroke-width="6" fill="none"/>'
+            f'<path d="M112 326 Q200 338 290 326" stroke="{c}" stroke-width="6" fill="none"/>')
+
+def dress(c, kind='slip'):
+    if kind == 'slip':
+        p = 'M146 92 L200 150 L254 92 L268 200 Q290 300 304 372 Q200 388 96 372 Q110 300 132 200 Z'
+        b = layers(p, 'gloss')
+        b += f'<path d="M146 92 L156 22 M254 92 L244 22" stroke="{shade(c,-.3)}" stroke-width="3"/>'
+        b += f'<path d="M146 92 L200 150 L254 92" stroke="{shade(c,-.25)}" stroke-width="4" fill="none"/>'
+        b += f'<path d="M170 240 Q160 320 150 372 M230 240 Q240 320 250 372" stroke="#000" stroke-opacity=".12" stroke-width="3" fill="none"/>'
+    else:
+        p = 'M150 50 Q200 76 250 50 L294 66 L300 110 L272 120 L276 200 Q300 280 312 350 Q200 366 88 350 Q100 280 124 200 L128 120 L100 110 L106 66 Z'
+        b = layers(p, 'seq', 'gloss')
+        b += f'<path d="M150 50 Q200 84 250 50" stroke="{shade(c,-.3)}" stroke-width="5" fill="none"/>'
+        b += f'<path d="M126 196 Q200 210 274 196" stroke="#000" stroke-opacity=".25" stroke-width="3" fill="none"/>'
+        b += ''.join(f'<path d="M{x} {y-8} L{x} {y+8} M{x-8} {y} L{x+8} {y}" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' for x, y in ((170,130),(240,250),(150,300)))
+    return b
+
+def cowboy(c):
+    return (f'<path d="M40 236 Q60 300 200 300 Q340 300 360 236 Q330 262 200 262 Q70 262 40 236 Z" fill="{shade(c,-.12)}"/>'
+            f'<path d="M40 236 Q70 262 200 262 Q330 262 360 236 Q352 222 340 230 Q300 248 200 248 Q100 248 60 230 Q48 222 40 236 Z" fill="{shade(c,.06)}"/>'
+            f'<path d="M120 246 Q112 150 150 112 Q176 128 200 108 Q224 128 250 112 Q288 150 280 246 Q200 262 120 246 Z" fill="url(#g)"/>'
+            f'<path d="M120 246 Q112 150 150 112 Q176 128 200 108 Q224 128 250 112 Q288 150 280 246 Q200 262 120 246 Z" fill="url(#side)"/>'
+            f'<path d="M200 108 Q196 150 200 190" stroke="#000" stroke-opacity=".25" stroke-width="3" fill="none"/>'
+            f'<path d="M122 222 Q200 238 278 222 L280 242 Q200 258 120 242 Z" fill="{shade(c,-.5)}"/>'
+            f'<circle cx="252" cy="234" r="6" fill="#c9ccd2"/>')
+
+def tour(c, ink, top, bottom):
+    pr = (f'<text x="200" y="150" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-weight="700" font-size="30" fill="{ink}">{top}</text>'
+          f'<path d="M200 168 L212 200 L246 200 L218 220 L229 252 L200 232 L171 252 L182 220 L154 200 L188 200 Z" fill="{ink}"/>'
+          f'<text x="200" y="292" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="20" letter-spacing="4" fill="{ink}">{bottom}</text>')
+    return tee(c, pr) + f'<path d="{TEE}" fill="url(#rib)" opacity=".35"/>'
 
 ITEMS = json.load(open(sys.argv[2]))
 for it in ITEMS:

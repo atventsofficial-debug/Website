@@ -9,7 +9,7 @@
 // open-source model on Hugging Face straight from the browser (js/tryon-free.js). When that is
 // out of free time, busy, or the piece is a hat, the page lays the drawing over the photo
 // itself, marked as a preview, so the flow still works end to end.
-import { CATS, SHOPS, outfit, outfitsFor, buyLink } from './outfits.js';
+import { CATS, SHOPS, catsFor, outfit, outfitsFor, buyLink } from './outfits.js';
 import { $, esc, icon, state, toast, campaign } from './ui.js';
 import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
 
@@ -47,7 +47,7 @@ function shell() {
         <div class="to-cats" role="group" aria-label="Category">${CATS.map(c => `<button type="button" class="to-cat" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}</div>
       </div>
       <ul class="to-grid" id="to-grid"></ul>
-      <p class="fine to-sample">Sample pieces while the shops’ catalogues are being connected.</p>
+      <p class="fine to-sample">Premium concert pieces. Sample pictures while the shops’ catalogues are being connected.</p>
     </div>
     <div class="to-side">
       <div class="to-stage" id="to-stage" data-mode="off">
@@ -84,7 +84,9 @@ function shell() {
 
 function paintShop() {
   document.querySelectorAll('.to-seg [data-g]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === ui.g)));
-  document.querySelectorAll('.to-cat').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)));
+  const cats = catsFor(ui.g).map(c => c.id);
+  if (!cats.includes(ui.cat)) ui.cat = 'all';
+  document.querySelectorAll('.to-cat').forEach(b => { b.hidden = !cats.includes(b.dataset.cat); b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)); });
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
       <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="Try on: ${esc(o.name)}, ${esc(o.color)}">
         <img src="assets/outfit/${o.id}.jpg" alt="" loading="lazy" width="320" height="320" draggable="false">
@@ -325,7 +327,7 @@ async function tryItem(id) {
     }
     if (!image && cam.via === 'free' && freeFits(o)) {
       try {
-        image = await freeTryOn({ photo: base, garment: new URL(`assets/outfit/${o.id}.jpg`, location.href).href, space: freeSpace() });
+        image = await freeTryOn({ photo: base, cat: o.cat, garment: new URL(`assets/outfit/${o.id}.jpg`, location.href).href, space: freeSpace() });
         cam.freeFails = 0;
       } catch (e) {
         if (!(e instanceof FreeError)) throw e;

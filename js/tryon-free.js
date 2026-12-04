@@ -6,7 +6,7 @@
 //
 // Used by js/tryon.js when the Worker has no paid AI key (it answers { demo: true }).
 // CONFIG.tryonSpace picks the demo; a copy in your own Hugging Face account has its own queue.
-// It does tops and jackets, not hats.
+// It does tops, jackets and dresses, not hats.
 
 export const FREE_SPACE = 'https://fashn-ai-fashn-vton-1-5.hf.space';
 const TIMEOUT = 100_000;
@@ -19,9 +19,9 @@ export const freeFits = o => !!o && o.cat !== 'hat';
 
 // The request body for the demo's /try_on endpoint. photo: the fan's picture as a data URL;
 // garment: a public address of the piece's picture, which the demo downloads itself.
-export function freeBody(photo, garment, seed = 42) {
+export function freeBody(photo, garment, seed = 42, cat = 'top') {
   const img = url => ({ url, meta: { _type: 'gradio.FileData' } });
-  return { data: [img(photo), img(garment), 'tops', 'flat-lay', 30, 1.5, seed, true] };
+  return { data: [img(photo), img(garment), cat === 'dress' ? 'one-pieces' : 'tops', 'flat-lay', 30, 1.5, seed, true] };
 }
 
 // Gradio's answer stream: "event: complete" with the outputs, or "event: error".
@@ -47,7 +47,7 @@ export function readStream(text) {
 }
 
 // Puts the garment on the photo. Resolves to the new picture as a data URL.
-export async function freeTryOn({ photo, garment, space = FREE_SPACE, fetchFn = fetch, seed }) {
+export async function freeTryOn({ photo, garment, cat = 'top', space = FREE_SPACE, fetchFn = fetch, seed }) {
   const base = space.replace(/\/+$/, '') + '/gradio_api';
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
@@ -56,7 +56,7 @@ export async function freeTryOn({ photo, garment, space = FREE_SPACE, fetchFn = 
     try {
       r = await fetchFn(base + '/call/try_on', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(freeBody(photo, garment, seed)), signal: ctl.signal,
+        body: JSON.stringify(freeBody(photo, garment, seed, cat)), signal: ctl.signal,
       });
     } catch { throw new FreeError('failed', 'The free AI could not be reached.'); }
     if (r.status === 503 || r.status === 429) throw new FreeError('busy', 'The free AI is busy.');

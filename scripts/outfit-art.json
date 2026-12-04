@@ -1,26 +1,112 @@
 [
- {"id":"tee-black-stage","color":"#151515","draw":"band('STAGE NIGHT', c)"},
- {"id":"tee-white","color":"#f2f0ec","draw":"tee(c)"},
- {"id":"tee-cobalt","color":"#1f4fd1","draw":"tee(c)"},
- {"id":"longsleeve-sand","color":"#cdb79a","draw":"tee(c, long=True)"},
- {"id":"jersey-red","color":"#c8191e","draw":"jersey(c, '#f6f6f6')"},
- {"id":"hoodie-grey","color":"#8d8f94","draw":"hoodie(c)"},
- {"id":"hoodie-black-zip","color":"#1c1c1e","draw":"hoodie(c, zip_=True)"},
- {"id":"bomber-olive","color":"#4f5a35","draw":"jacket(c,'bomber')"},
- {"id":"denim-jacket","color":"#4b6f9e","draw":"jacket(c,'denim')"},
- {"id":"windbreaker-yellow","color":"#f2b51b","draw":"jacket(c,'wind')"},
- {"id":"cap-black","color":"#191919","draw":"cap(c)"},
- {"id":"cap-navy","color":"#1d2b57","draw":"cap(c)"},
- {"id":"bucket-cream","color":"#e9dfcc","draw":"bucket(c)"},
- {"id":"beanie-orange","color":"#e8480f","draw":"beanie(c)"},
- {"id":"crop-pink","color":"#f2a7c3","draw":"tee(c, crop=True)"},
- {"id":"crop-black","color":"#161616","draw":"tee(c, crop=True)"},
- {"id":"tank-white","color":"#f4f1ea","draw":"tank(c)"},
- {"id":"blouse-lilac","color":"#b9a4e0","draw":"blouse(c)"},
- {"id":"blouse-white","color":"#f7f4ee","draw":"blouse(c)"},
- {"id":"cardigan-butter","color":"#f0d98a","draw":"jacket(c,'cardigan')"},
- {"id":"cardigan-sage","color":"#9fb59a","draw":"jacket(c,'cardigan')"},
- {"id":"hoodie-lilac","color":"#c7b3e8","draw":"hoodie(c)"},
- {"id":"beret-red","color":"#a8151b","draw":"beret(c)"},
- {"id":"bucket-black","color":"#1a1a1a","draw":"bucket(c)"}
+{
+"id": "biker-black",
+"color": "#1a1a1c",
+"draw": "biker(c)"
+},
+{
+"id": "varsity-black",
+"color": "#18181a",
+"draw": "varsity(c,'#efe6d2','A')"
+},
+{
+"id": "denim-washed-black",
+"color": "#3a3c40",
+"draw": "jacket(c,'denim')"
+},
+{
+"id": "tour-tee-black",
+"color": "#1b1b1d",
+"draw": "tour(c,'#e9dcc4','Encore','WORLD TOUR')"
+},
+{
+"id": "cowboy-black",
+"color": "#1c1b1a",
+"draw": "cowboy(c)"
+},
+{
+"id": "cap-wool-black",
+"color": "#202022",
+"draw": "cap(c)"
+},
+{
+"id": "bomber-satin-black",
+"color": "#141416",
+"draw": "bomber_satin(c)"
+},
+{
+"id": "shirt-satin-black",
+"color": "#17171a",
+"draw": "shirt(c, satin=True)"
+},
+{
+"id": "tee-heavy-white",
+"color": "#f4f2ed",
+"draw": "tee(c)"
+},
+{
+"id": "tour-tee-red",
+"color": "#9c1c1f",
+"draw": "tour(c,'#f3eadb','Live Forever','STADIUM')"
+},
+{
+"id": "biker-brown",
+"color": "#5a3523",
+"draw": "biker(c)"
+},
+{
+"id": "beanie-black",
+"color": "#1d1d1f",
+"draw": "beanie(c)"
+},
+{
+"id": "sequin-top-silver",
+"color": "#b9bcc4",
+"draw": "sequin_top(c)"
+},
+{
+"id": "corset-black",
+"color": "#151517",
+"draw": "corset(c)"
+},
+{
+"id": "mesh-top-black",
+"color": "#121214",
+"draw": "mesh_top(c)"
+},
+{
+"id": "cami-satin-champagne",
+"color": "#e4cfa8",
+"draw": "cami(c)"
+},
+{
+"id": "biker-crop-burgundy",
+"color": "#5e1621",
+"draw": "biker(c, crop=True)"
+},
+{
+"id": "blazer-black",
+"color": "#19191b",
+"draw": "blazer(c)"
+},
+{
+"id": "dress-sequin-black",
+"color": "#1b1b20",
+"draw": "dress(c,'sequin')"
+},
+{
+"id": "dress-slip-red",
+"color": "#a3121c",
+"draw": "dress(c,'slip')"
+},
+{
+"id": "cowboy-pink",
+"color": "#e9a9bf",
+"draw": "cowboy(c)"
+},
+{
+"id": "cowboy-cream",
+"color": "#e6dcc6",
+"draw": "cowboy(c)"
+}
 ]
