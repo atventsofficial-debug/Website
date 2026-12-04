@@ -56,7 +56,7 @@ function shell() {
         <div class="to-ghosts" id="to-ghosts" aria-hidden="true"></div>
         <div class="to-scan" aria-hidden="true"></div>
         <div class="to-off" id="to-off">
-          <svg class="to-off-fig" viewBox="0 0 200 260" aria-hidden="true"><path fill="currentColor" d="M100 18a34 38 0 1 1 0 76a34 38 0 1 1 0-76zM38 260c0-70 18-120 62-120s62 50 62 120z"/></svg>
+          <span class="to-off-ic">${icon('i-camera')}</span>
           <b>See it on you</b>
           <p>Turn on your camera, then drag a piece off the rack onto yourself.</p>
           <button class="btn btn-coral" type="button" id="to-start">Turn on camera</button>

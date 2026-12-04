@@ -3654,15 +3654,9 @@ html.lang-swap body { opacity: .35; }
 .to-shot[hidden] { display: none; }
 .to-off { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 10px; padding: var(--s5); text-align: center; }
 .to-stage:not([data-mode="off"]) .to-off { display: none; }
-.to-off b { font: 500 clamp(26px, 2.6vw, 36px)/1.05 var(--display); font-stretch: 112%; letter-spacing: -0.02em; }
-/* Off, the stage is a dressing-room mirror: warm bulbs down both sides and a faint outline of
-   where you will stand. */
-.to-stage[data-mode="off"] { background: radial-gradient(70% 60% at 50% 45%, #2b2522 0%, #181514 75%); }
-.to-stage[data-mode="off"]::before, .to-stage[data-mode="off"]::after { content: ""; position: absolute; top: 20px; bottom: 20px; width: 10px; z-index: 3; pointer-events: none;
-  background: radial-gradient(circle 4px at 50% 50%, #ffe2b8 0 3px, rgba(255, 200, 140, .28) 4px, transparent 9px) 0 0 / 10px 56px repeat-y; }
-.to-stage[data-mode="off"]::before { left: 16px; }
-.to-stage[data-mode="off"]::after { right: 16px; }
-.to-stage .to-off-fig { position: absolute; left: 50%; bottom: 0; width: min(46%, 300px); height: auto; max-height: 78%; translate: -50% 0; color: rgba(255, 255, 255, .1); pointer-events: none; z-index: -1; }
+.to-off-ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--coral); margin-bottom: 4px; }
+.to-off-ic svg { width: 28px; height: 28px; }
+.to-off b { font: 700 clamp(20px, 2vw, 26px)/1.1 var(--font); letter-spacing: -0.02em; }
 .to-off p { max-width: 34ch; margin: 0 0 6px; color: var(--muted); font-size: 14px; }
 .to-upload { font-size: 13px; color: var(--muted); cursor: pointer; }
 .to-upload span { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
