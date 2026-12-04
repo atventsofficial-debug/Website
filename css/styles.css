@@ -3753,3 +3753,5 @@ html:not([data-aw-open]) .aw-close { display: none; }
 /* #tryon while locked: garment pictures sit on white, so they keep their shape */
 .tos-media { aspect-ratio: 1 / 1; background: #f4f1ec; }
 .tos-media img { object-fit: contain; padding: 18px; filter: grayscale(0.35) brightness(0.85); }
+.tos-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+@media (max-width: 600px) { .tos-grid { grid-template-columns: 1fr 1fr; gap: var(--s3); } .tos-grid .fg-body { padding: 12px 14px 14px; } .tos-grid .fg-body b { font-size: 15px; } .tos-media .soon-tag { top: 8px; left: 8px; } }
