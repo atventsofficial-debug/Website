@@ -121,7 +121,9 @@ body[data-view="seats"] .frame { display: none; }
 /* ---------- nav ---------- */
 /* Logo on the left; on the right the side toggle, the side's main button and the one menu.
    Each side shows only its own links: see [data-for]. */
-body[data-mode="fans"] [data-for="partners"], body[data-mode="partners"] [data-for="fans"] { display: none !important; }
+body[data-mode="fans"] [data-for="partners"], body[data-mode="partners"] [data-for="fans"],
+body[data-mode="fans"] [data-for="style"], body[data-mode="partners"] [data-for="style"],
+body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="partners"] { display: none !important; }
 .nav { position: relative; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: var(--s5); height: 96px; padding: 0 var(--gut); }
 .logo { display: inline-flex; align-items: center; gap: 10px; flex: none; color: #fff; }
 .logo-mark { width: 34px; height: 34px; color: #fff; }

@@ -187,7 +187,7 @@ function setMenu(open) {
 function setSide(side) {
   document.body.dataset.mode = side;
   $$('a[data-mode]').forEach(a => { if (a.dataset.mode === side) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
-  $('#logo').href = side === 'partners' ? '#partners' : '#home';
+  $('#logo').href = side === 'partners' ? '#partners' : side === 'style' ? '#tryon' : '#home';
   try { localStorage.setItem(SIDE, side); } catch { /* ignore */ }
 }
 
@@ -209,7 +209,8 @@ async function route() {
   state.view = r.view;
   $$('[data-view-id]').forEach(v => { v.hidden = v.dataset.viewId !== r.view; });
   document.body.dataset.view = r.view;
-  setSide(r.view === 'partners' ? 'partners' : 'fans');
+  // The outfit try-on is its own service, apart from the 3D passes
+  setSide(r.view === 'partners' ? 'partners' : r.view === 'tryon' ? 'style' : 'fans');
   setMenu(false);
   const inApp = r.view === 'seats';
   $('#nav').hidden = inApp;
