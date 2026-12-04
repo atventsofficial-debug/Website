@@ -1153,7 +1153,7 @@ export const EXACT = {
 "Back to camera": "Kembali ke kamera",
 "Hold: before": "Tahan: sebelum",
 "Save": "Simpan",
-"Preview · AI try-on is being switched on": "Pratinjau · AI coba outfit sedang diaktifkan",
+"Preview · the AI picture is not ready, try again in a moment": "Pratinjau · gambar AI belum siap, coba lagi sebentar lagi",
 "You’re wearing": "Yang kamu pakai",
 "Your photo is used only to make this picture: it goes to the AI that puts the clothes on (the free one runs on Hugging Face) and is not kept by Atvents. Colours and fit can differ from the real piece.": "Fotomu hanya dipakai untuk membuat gambar ini: dikirim ke AI yang memakaikan bajunya (yang gratis berjalan di Hugging Face) dan tidak disimpan oleh Atvents. Warna dan ukuran bisa berbeda dari barang aslinya.",
 "The free AI is used up for today. Showing a preview instead.": "Jatah AI gratis hari ini sudah habis. Ditampilkan pratinjau dulu.",

@@ -74,7 +74,7 @@ function shell() {
           <button type="button" class="to-tool" id="to-hold" aria-label="Hold to see the photo before">${icon('i-compare')}<span>Hold: before</span></button>
           <button type="button" class="to-tool" id="to-save">${icon('i-download')}<span>Save</span></button>
         </div>
-        <span class="to-badge" id="to-badge" hidden>Preview · AI try-on is being switched on</span>
+        <span class="to-badge" id="to-badge" hidden>Preview · the AI picture is not ready, try again in a moment</span>
       </div>
       <div class="to-wear" id="to-wear" hidden></div>
     </div>`;
