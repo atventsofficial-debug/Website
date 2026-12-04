@@ -161,9 +161,9 @@ export function drawPiece(g, body, o, cut) {
     // the arms can carry: a flat-lay picture is often as wide as it is long.
     const top = body.sw * 0.22;
     const reach = o.cat === 'dress' && body.knees ? dist(body.s, body.knees) * 1.02 : body.torso * (o.cat === 'outer' ? 1.08 : 1.0);
-    let h = (reach + top), w = h / ar;
     const most = body.sw * (WIDTH[o.cat] || 2.0);
-    if (w > most) { w = most; h = w * ar; }
+    const w = Math.min(most, Math.max(body.sw * 1.75, (reach + top) / ar));
+    const h = w * ar;
     g.translate(body.s.x, body.s.y);
     g.rotate(body.angle);
     g.drawImage(cut, -w / 2, -top, w, h);
@@ -171,9 +171,9 @@ export function drawPiece(g, body, o, cut) {
   g.restore();
 }
 
-// Where a frame point lands on a box shown with object-fit: cover.
-export function coverMap(fw, fh, bw, bh, mirror) {
-  const k = Math.max(bw / fw, bh / fh);
+// Where a frame point lands on a box shown with object-fit: cover (or contain, for a photo).
+export function coverMap(fw, fh, bw, bh, mirror, contain = false) {
+  const k = (contain ? Math.min : Math.max)(bw / fw, bh / fh);
   const ox = (bw - fw * k) / 2, oy = (bh - fh * k) / 2;
   return (x, y) => { const sx = ox + x * fw * k; return { x: mirror ? bw - sx : sx, y: oy + y * fh * k }; };
 }

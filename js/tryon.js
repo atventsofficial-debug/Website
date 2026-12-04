@@ -482,7 +482,7 @@ function paintAr() {
   const g = c.getContext('2d');
   g.setTransform(d, 0, 0, d, 0, 0);
   g.clearRect(0, 0, w, h);
-  const now = live.lm && live.fw ? bodyFrom(live.lm, coverMap(live.fw, live.fh, w, h, live.mirror)) : null;
+  const now = live.lm && live.fw ? bodyFrom(live.lm, coverMap(live.fw, live.fh, w, h, live.mirror, !live.mirror)) : null;
   live.body = now ? (live.mirror ? smooth(live.body, now) : now) : null;
   const lost = !live.body;
   if (lost !== live.lost) { live.lost = lost; stage.classList.toggle('is-lost', lost); }
@@ -500,7 +500,8 @@ function snapshot() {
   const src = cam.stream ? el('to-video') : el('to-shot');
   const fw = src.videoWidth || src.naturalWidth, fh = src.videoHeight || src.naturalHeight;
   if (fw && fh) {
-    const s = Math.max(W / fw, H / fh);
+    const s = (cam.stream ? Math.max : Math.min)(W / fw, H / fh);
+    if (!cam.stream) { g.fillStyle = '#141111'; g.fillRect(0, 0, W, H); }
     g.save();
     if (cam.stream) { g.translate(W, 0); g.scale(-1, 1); }
     g.drawImage(src, (W - fw * s) / 2, (H - fh * s) / 2, fw * s, fh * s);

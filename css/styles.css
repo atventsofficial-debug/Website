@@ -3667,6 +3667,7 @@ html.lang-swap body { opacity: .35; }
 .to-stage[data-mode="ar"].is-lost:not(.is-busy) .to-lost { opacity: 1; }
 .to-stage.is-photo video { opacity: 0; }
 .to-shot { z-index: 1; }
+.to-stage.is-photo .to-shot { object-fit: contain; }
 .to-shot[hidden] { display: none; }
 .to-off { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 10px; padding: var(--s5); text-align: center; }
 .to-stage:not([data-mode="off"]) .to-off { display: none; }
