@@ -10,8 +10,12 @@
 // out of free time, busy, or the piece is a hat, the page lays the drawing over the photo
 // itself, marked as a preview, so the flow still works end to end.
 import { CATS, SHOPS, catsFor, outfit, outfitsFor, buyLink, imgOf } from './outfits.js';
-import { $, esc, icon, state, toast, campaign } from './ui.js';
+import { $, esc, icon, state, toast, campaign, bindSubscribe } from './ui.js';
 import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
+
+// The live try-on is locked (coming soon) until Anywear's queue or a paid key works. The rack
+// and the shop links stay open: tapping a piece shows it under the box with its Shop button.
+const LOCKED = true;
 
 const G_KEY = 'atv-outfit-g';
 const CLICKS = 'atv-outfit-clicks';
@@ -55,7 +59,7 @@ function bindCats() {
 export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
-  anywear();
+  if (!LOCKED) anywear();
   queueMicrotask(() => { bindCats(); catsEdge(); });
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
@@ -88,11 +92,21 @@ function shell() {
         <div class="to-scan" aria-hidden="true"></div>
         <div class="to-off" id="to-off">
           <span class="to-off-ic">${icon('i-camera')}</span>
-          <b>See it on you</b>
+${LOCKED ? `<div class="to-soon">
+          <span class="soon-tag">Coming soon</span>
+          <b>See it on you, live</b>
+          <p>Trying pieces on with your camera opens soon. Leave your email and we write once, when it does.</p>
+          <form class="news-field" id="tryon-form" novalidate>
+            <input name="email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email">
+            <button class="btn btn-coral" type="submit">Notify me</button>
+            <p class="form-msg" id="tryon-msg" role="status" hidden></p>
+          </form>
+          </div>
+          <p class="to-err" id="to-err" role="alert" hidden></p>` : `<b>See it on you</b>
           <p>Pick a piece from the rack, then turn on your camera.</p>
           <button class="btn btn-coral" type="button" id="to-start">Turn on camera</button>
           <label class="to-upload">or <span>use a photo</span><input type="file" id="to-file" accept="image/*" hidden></label>
-          <p class="to-err" id="to-err" role="alert" hidden></p>
+          <p class="to-err" id="to-err" role="alert" hidden></p>`}
         </div>
         <div class="to-drop" aria-hidden="true"><span>Drop it on you</span></div>
         <p class="to-hint" id="to-hint">Drag a piece onto yourself, or tap it</p>
@@ -119,7 +133,7 @@ function paintShop() {
   document.querySelectorAll('.to-cat').forEach(b => { b.hidden = !cats.includes(b.dataset.cat); b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)); });
   catsEdge();
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
-      <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="Try on: ${esc([o.brand, o.name].filter(Boolean).join(' '))}, ${esc(o.color)}">
+      <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="${LOCKED ? 'Pick' : 'Try on'}: ${esc([o.brand, o.name].filter(Boolean).join(' '))}, ${esc(o.color)}">
         <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer"></span>
         <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small>${o.price ? `<span class="to-price">Rp${Number(o.price).toLocaleString('id-ID')}</span>` : ''}</span>
       </button>
@@ -151,7 +165,7 @@ function paintWear() {
   const on = cam.worn.map(outfit).filter(Boolean);
   box.hidden = !on.length;
   if (!on.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<p class="eyebrow">You’re wearing</p><ul>${on.map(o => `<li>
+  box.innerHTML = `<p class="eyebrow">${LOCKED ? 'Your pick' : 'You’re wearing'}</p><ul>${on.map(o => `<li>
       <img src="${esc(imgOf(o))}" alt="" width="64" height="64" referrerpolicy="no-referrer">
       <span class="to-wear-tx"><b>${esc([o.brand, o.name].filter(Boolean).join(' '))}</b><small>${esc(o.color)}${o.price ? ` · Rp${Number(o.price).toLocaleString('id-ID')}` : ''}</small></span>
       <a class="btn btn-coral btn-sm" href="${esc(shopHref(o))}" target="_blank" rel="sponsored noopener" data-shop="${o.id}">Shop on ${esc(SHOPS[o.shop]?.name || 'the shop')}</a>
@@ -186,15 +200,16 @@ function bind(root) {
     const item = e.target.closest('.to-item');
     if (item && !drag.moved) tryItem(item.dataset.item);
   });
-  el('to-start').addEventListener('click', () => { if (awReady()) { const first = document.querySelector('.to-item[data-item]'); if (first) return awOpen(first.dataset.item); } startCamera(); });
-  el('to-file').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) usePhoto(f); e.target.value = ''; });
+  if (LOCKED) bindSubscribe(el('tryon-form'), { kind: 'tryon', done: 'You’re on the list. We write once, when try-on opens.' }, el('tryon-msg'));
+  el('to-start')?.addEventListener('click', () => { if (awReady()) { const first = document.querySelector('.to-item[data-item]'); if (first) return awOpen(first.dataset.item); } startCamera(); });
+  el('to-file')?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) usePhoto(f); e.target.value = ''; });
   el('to-reset').addEventListener('click', backToCamera);
   el('to-save').addEventListener('click', save);
   const hold = el('to-hold');
   const before = on => { if (cam.mode !== 'result') return; el('to-shot').src = on ? cam.first : cam.result; el('to-stage').classList.toggle('is-before', on); el('to-ghosts').hidden = on || !cam.ghosts.length; };
   hold.addEventListener('pointerdown', () => before(true));
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => hold.addEventListener(t, () => before(false)));
-  bindDrag(root);
+  if (!LOCKED) bindDrag(root);
 }
 
 // Drag with the mouse or a pen: the piece follows the pointer and goes on when it is let go
@@ -315,6 +330,7 @@ function save() {
 // ---------------------------------------------------------------- try on
 
 async function tryItem(id) {
+  if (LOCKED) { cam.worn = [id]; paintStage(); el('to-wear')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const o = outfit(id);
   if (!o || cam.busy) return;
   if (awReady() && awOpen(id)) return;
