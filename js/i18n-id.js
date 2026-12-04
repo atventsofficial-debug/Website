@@ -1127,6 +1127,7 @@ export const EXACT = {
 "Directions comes with 3D Pass Plus.": "Rute tersedia dengan 3D Pass Plus.",
 "Try on outfits": "Coba outfit",
 "Concerts and 3D passes": "Konser dan 3D pass",
+"Try concert outfits on yourself with the camera, then get them from the shop.": "Coba outfit konser langsung di badanmu lewat kamera, lalu beli dari tokonya.",
 "New": "Baru",
 "Drag it": "Seret ke",
 "onto you": "badanmu",
