@@ -13,7 +13,7 @@
 //
 // Costs money per photo, so: TRYON_LIMIT (wrangler.jsonc) per visitor per minute, and a cap per
 // day for the whole site (TRYON_DAILY, default 300), counted in the order book.
-import { outfit, tryOnPrompt } from '../js/outfits.js';
+import { outfit, tryOnPrompt, imgOf } from '../js/outfits.js';
 import { db } from './orders.mjs';
 
 export const MAX_PHOTO = 2_400_000;        // characters of the data URL (about 1.8 MB of JPEG)
@@ -56,12 +56,14 @@ function b64(buf) {
   return btoa(s);
 }
 
-// The garment's picture, from the site's own files.
+// The garment's picture: the shop's (the larger one), or the site's own file.
 async function garment(env, origin, o) {
-  const url = new URL(`/assets/outfit/${o.id}.jpg`, origin);
-  const res = env.ASSETS ? await env.ASSETS.fetch(new Request(url)) : await fetch(url);
+  const res = o.img
+    ? await fetch(imgOf(o, true))
+    : await (env.ASSETS ? env.ASSETS.fetch(new Request(new URL(`/assets/outfit/${o.id}.jpg`, origin))) : fetch(new URL(`/assets/outfit/${o.id}.jpg`, origin)));
   if (!res.ok) throw new Error(`garment ${o.id}: ${res.status}`);
-  return b64(await res.arrayBuffer());
+  const type = (res.headers.get('content-type') || '').split(';')[0].trim();
+  return { mime: type.startsWith('image/') ? type : 'image/jpeg', data: b64(await res.arrayBuffer()) };
 }
 
 // One more photo for today, unless today's are all used. Without the order book (a local run)
@@ -88,7 +90,7 @@ async function withGemini(env, o, person) {
       contents: [{ role: 'user', parts: [
         { text: tryOnPrompt(o) },
         { inline_data: { mime_type: person.mime, data: person.data } },
-        { inline_data: { mime_type: 'image/jpeg', data: person.garment } },
+        { inline_data: { mime_type: person.garment.mime, data: person.garment.data } },
       ] }],
       generationConfig: { responseModalities: ['IMAGE'] },
     }),
@@ -109,8 +111,8 @@ async function withFashn(env, o, person, wait = ms => new Promise(r => setTimeou
     headers: auth,
     body: JSON.stringify({ model_name: 'tryon-v1.6', inputs: {
       model_image: `data:${person.mime};base64,${person.data}`,
-      garment_image: `data:image/jpeg;base64,${person.garment}`,
-      category: o.cat === 'dress' ? 'one-pieces' : 'tops', mode: 'balanced', garment_photo_type: 'flat-lay', return_base64: true, output_format: 'jpeg',
+      garment_image: `data:${person.garment.mime};base64,${person.garment.data}`,
+      category: o.cat === 'dress' ? 'one-pieces' : 'tops', mode: 'balanced', garment_photo_type: !o.img || o.flat ? 'flat-lay' : 'model', return_base64: true, output_format: 'jpeg',
     } }),
   });
   const started = await run.json().catch(() => ({}));

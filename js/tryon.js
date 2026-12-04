@@ -9,7 +9,7 @@
 // open-source model on Hugging Face straight from the browser (js/tryon-free.js). When that is
 // out of free time, busy, or the piece is a hat, the page lays the drawing over the photo
 // itself, marked as a preview, so the flow still works end to end.
-import { CATS, SHOPS, catsFor, outfit, outfitsFor, buyLink } from './outfits.js';
+import { CATS, SHOPS, catsFor, outfit, outfitsFor, buyLink, imgOf } from './outfits.js';
 import { $, esc, icon, state, toast, campaign } from './ui.js';
 import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
 
@@ -47,7 +47,7 @@ function shell() {
         <div class="to-cats" role="group" aria-label="Category">${CATS.map(c => `<button type="button" class="to-cat" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}</div>
       </div>
       <ul class="to-grid" id="to-grid"></ul>
-      <p class="fine to-sample">Premium concert pieces. Sample pictures while the shops’ catalogues are being connected.</p>
+      <p class="fine to-sample">Premium concert pieces from the brands’ official stores on Blibli. Prices as last checked: the shop shows today’s.</p>
     </div>
     <div class="to-side">
       <div class="to-stage" id="to-stage" data-mode="off">
@@ -88,9 +88,9 @@ function paintShop() {
   if (!cats.includes(ui.cat)) ui.cat = 'all';
   document.querySelectorAll('.to-cat').forEach(b => { b.hidden = !cats.includes(b.dataset.cat); b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)); });
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
-      <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="Try on: ${esc(o.name)}, ${esc(o.color)}">
-        <img src="assets/outfit/${o.id}.jpg" alt="" loading="lazy" width="320" height="320" draggable="false">
-        <span class="to-item-tx"><b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small></span>
+      <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="Try on: ${esc([o.brand, o.name].filter(Boolean).join(' '))}, ${esc(o.color)}">
+        <img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer">
+        <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small></span>
         ${o.price ? `<span class="to-price">Rp${Number(o.price).toLocaleString('id-ID')}</span>` : ''}
       </button>
     </li>`).join('');
@@ -122,8 +122,8 @@ function paintWear() {
   box.hidden = !on.length;
   if (!on.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<p class="eyebrow">You’re wearing</p><ul>${on.map(o => `<li>
-      <img src="assets/outfit/${o.id}.jpg" alt="" width="64" height="64">
-      <span class="to-wear-tx"><b>${esc(o.name)}</b><small>${esc(o.color)}${o.price ? ` · Rp${Number(o.price).toLocaleString('id-ID')}` : ''}</small></span>
+      <img src="${esc(imgOf(o))}" alt="" width="64" height="64" referrerpolicy="no-referrer">
+      <span class="to-wear-tx"><b>${esc([o.brand, o.name].filter(Boolean).join(' '))}</b><small>${esc(o.color)}${o.price ? ` · Rp${Number(o.price).toLocaleString('id-ID')}` : ''}</small></span>
       <a class="btn btn-coral btn-sm" href="${esc(shopHref(o))}" target="_blank" rel="sponsored noopener" data-shop="${o.id}">Shop on ${esc(SHOPS[o.shop]?.name || 'the shop')}</a>
     </li>`).join('')}</ul>`;
 }
@@ -183,7 +183,7 @@ function bindDrag(root) {
       drag.moved = true;
       drag.ghost = document.createElement('img');
       drag.ghost.className = 'to-flying';
-      drag.ghost.src = `assets/outfit/${drag.id}.jpg`;
+      drag.ghost.src = imgOf(outfit(drag.id) || { id: drag.id });
       drag.ghost.alt = '';
       document.body.append(drag.ghost);
       document.body.classList.add('to-dragging');
@@ -310,7 +310,7 @@ async function tryItem(id) {
   // On a phone the catalog is under the camera: bring the camera back into sight.
   const stage = el('to-stage');
   if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  el('to-busy-img').src = `assets/outfit/${o.id}.jpg`;
+  el('to-busy-img').src = imgOf(o);
   paintStage();
   const t0 = Date.now();
   const slow = () => cam.via === 'free' ? 'free AI · can take up to a minute' : 'usually under 15s';
@@ -327,7 +327,7 @@ async function tryItem(id) {
     }
     if (!image && cam.via === 'free' && freeFits(o)) {
       try {
-        image = await freeTryOn({ photo: base, cat: o.cat, garment: new URL(`assets/outfit/${o.id}.jpg`, location.href).href, space: freeSpace() });
+        image = await freeTryOn({ photo: base, cat: o.cat, garment: new URL(imgOf(o, true), location.href).href, flat: !o.img || !!o.flat, space: freeSpace() });
         cam.freeFails = 0;
       } catch (e) {
         if (!(e instanceof FreeError)) throw e;
