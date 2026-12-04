@@ -13,6 +13,17 @@ Atvents does not sell tickets or take payments. Every **Buy on tiket.com** butto
 - **Footage** (`#footage`) is a coming-soon page with a waiting list (`kind: 'footage'` sign-ups). Nothing can be bought there yet.
 - **Brand**: the Arena emblem lockup, Inter everywhere, and the Backstage / Ember / Flame / Amber / Spotlight / Paper palette (last block of `css/styles.css`).
 
+
+## Outfit try-on (December 2026)
+
+`#tryon` (*Try on outfits* in the menu, and a band on the home page): the fan turns on the camera, drags a piece from the catalog onto themselves (or taps it on a phone), and sees it on them a few seconds later. Another piece goes on top of the last picture, so a cap and a jacket can be worn together; *Back to camera* starts again, *Hold: before* shows the photo without it, *Save* downloads the picture. Under the camera, each piece worn has a **Shop on …** button.
+
+- **Catalog**: `js/outfits.js`, Men / Women (and pieces for both), Tops, Outerwear, Hats. The 24 pieces now are samples with our own drawings (`assets/outfit/`, from `scripts/outfit-art.py`); each goes to the shop's search for that piece. Once a fashion program is approved, a piece gets the product's own picture, price and page (`url`).
+- **Affiliate links**: `shopLinks` in `js/config.js`, one deeplink template per shop (Zalora, Lazada, Tokopedia, Shopee), with the same placeholders as the ticket links. Empty: the button goes straight to the shop and earns nothing. Each click keeps its sub id on the device (`atv-outfit-clicks`).
+- **The AI**: `POST /api/tryon` in the Worker (`worker/tryon.mjs`) sends the camera photo and the garment picture to an image AI and returns the result. Set **`GEMINI_API_KEY`** (Google AI Studio; model `TRYON_MODEL`, default `gemini-3.1-flash-image`) or **`FASHN_API_KEY`** (tops and layers only) as a Secret in the Cloudflare dashboard. Without a key the page shows its own preview (the drawing laid over the photo, marked *Preview*), so the flow works end to end.
+- **Costs**: every try is one AI call. `TRYON_LIMIT` allows 6 a minute per visitor, and `TRYON_DAILY` (default 300) caps the whole site per day (table `tryon_days`).
+- **Privacy**: the photo passes through the Worker to the AI and is not stored. The camera is allowed for this site only (`permissions-policy: camera=(self)`).
+
 ## How the site earns
 
 - **Affiliate commission.** tiket.com's affiliate program through Involve Asia (approved November 2026, `affiliateLink` in `js/config.js`) pays on sales made through our links. The fan pays the same price. The event page's Getting there box also links to hotels and flights on tiket.com through the same link (`TRAVEL` / `travelUrl` in `js/passes.js`); those carry `hotel-<event>` or `flight-<event>` as the sub id instead of a click id.
