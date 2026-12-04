@@ -21,7 +21,7 @@ import { $, $$, state, on, toast, tickCountdowns, captureCampaign, fitGiants, bi
 const SIDE = 'atvents:side';
 const HOME_ANCHORS = new Set(['how', 'tour', 'venues', 'news', 'news-form']);
 const PARTNER_ANCHORS = new Set(['partner-why', 'partner-uses', 'partner-how', 'partner-demo', 'partner-pricing', 'partner-faq-sec', 'partner-contact']);
-const PAGES = new Set(['concerts', 'unlock', 'footage', 'passes', 'partners', 'faq', 'contact', 'privacy', 'terms', 'disclosure', 'admin']);
+const PAGES = new Set(['concerts', 'unlock', 'tryon', 'footage', 'passes', 'partners', 'faq', 'contact', 'privacy', 'terms', 'disclosure', 'admin']);
 // Links from the earlier site, which sold the tickets itself, land on their nearest page.
 const LEGACY = {
   about: 'home',   // the About page was taken down (Nov 2026); old links land on the home page
@@ -187,7 +187,7 @@ function setMenu(open) {
 function setSide(side) {
   document.body.dataset.mode = side;
   $$('a[data-mode]').forEach(a => { if (a.dataset.mode === side) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
-  $('#logo').href = side === 'partners' ? '#partners' : '#home';
+  $('#logo').href = side === 'partners' ? '#partners' : side === 'style' ? '#tryon' : '#home';
   try { localStorage.setItem(SIDE, side); } catch { /* ignore */ }
 }
 
@@ -209,7 +209,8 @@ async function route() {
   state.view = r.view;
   $$('[data-view-id]').forEach(v => { v.hidden = v.dataset.viewId !== r.view; });
   document.body.dataset.view = r.view;
-  setSide(r.view === 'partners' ? 'partners' : 'fans');
+  // The outfit try-on is its own service, apart from the 3D passes
+  setSide(r.view === 'partners' ? 'partners' : r.view === 'tryon' ? 'style' : 'fans');
   setMenu(false);
   const inApp = r.view === 'seats';
   $('#nav').hidden = inApp;
@@ -221,6 +222,8 @@ async function route() {
   if (r.view !== 'home') stopHero();
   if (r.view !== 'event') stopEventHero();
   if (!inApp) closeViewer();
+  // The try-on page's camera goes off as soon as the fan leaves it.
+  if (r.view !== 'tryon' && prev === 'tryon') import('./tryon.js').then(m => m.stopTryOn()).catch(() => {});
 
   switch (r.view) {
     case 'home': renderHome(); startHero(); break;
@@ -228,6 +231,7 @@ async function route() {
     case 'event': renderEvent(r.id); loadScene3d().catch(() => {}); break;   // likely next: the 3D venue
     case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: state.page, tour: r.tour }); break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
+    case 'tryon': import('./tryon.js').then(m => m.renderTryOn()).catch(() => toast('The try-on did not load. Refresh the page.')); break;
     case 'footage': renderFootage(); break;
     case 'passes': renderPasses({ check: true }); break;
     case 'partners': renderPartners(); break;

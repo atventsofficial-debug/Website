@@ -172,6 +172,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     <nav class="mode mode-lg" aria-label="Choose your side">
       <a href="#home" data-mode="fans">For fans</a>
       <a href="#partners" data-mode="partners">For partners</a>
+      <a href="#tryon" data-mode="style">Try on outfits</a>
     </nav>
     <nav class="menu-links" aria-label="Main" data-for="fans">
       <a href="#concerts" data-nav="concerts">Events</a><a href="#unlock" data-nav="unlock">Unlock a 3D view</a><a href="#footage" data-nav="footage">Footage <span class="soon-tag soon-sm">Soon</span></a><a href="#passes" data-nav="passes">My 3D passes<span class="badge" data-count="passes" hidden></span></a>
@@ -181,6 +182,9 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     </nav>
     <nav class="menu-links" aria-label="Main" data-for="partners">
       <a href="#partners" data-nav="partners">Overview</a><a href="#partner-uses" data-nav="partner-uses">Who it’s for</a><a href="#partner-demo" data-nav="partner-demo">Try a venue</a><a href="#partner-pricing" data-nav="partner-pricing">Pricing</a>
+    </nav>
+    <nav class="menu-links" aria-label="Main" data-for="style">
+      <a href="#tryon" data-nav="tryon">Try on outfits</a><a href="#home">Concerts and 3D passes</a>
     </nav>
     <div class="menu-sub" data-for="partners"><a class="btn btn-coral" href="#partner-contact">Book a demo <svg><use href="#i-arrow"/></svg></a></div>
   </div>
@@ -450,6 +454,17 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
         </div>
       </aside>
     </div>
+  </section>
+</main>
+
+<!-- ======================================================= TRY ON (outfits, with the camera) -->
+<main id="view-tryon" class="view" data-view-id="tryon" hidden>
+  <section class="sec page-top">
+    <header class="sec-head">
+      <h1 class="big big-xl"><span class="fade">Drag it</span> <span class="ol">onto you</span></h1>
+      <div class="sec-side"><p><span class="soon-tag new-tag">New</span></p><p>Pick your concert outfit in front of the camera. Drag a piece onto yourself and see it on you in seconds, then get it from the shop.</p></div>
+    </header>
+    <div class="to" id="to-root"></div>
   </section>
 </main>
 
@@ -766,7 +781,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
 <!-- ======================================================= FOOTER -->
 <footer class="footer" id="footer">
   <div class="footer-grid">
-    <div class="footer-brand"><a class="logo" href="#home"><img class="logo-img" src="assets/brand/atvents-logo-web.svg" alt="" width="150" height="30"><span class="sr-only" data-brand>Atvents</span></a><p data-for="fans">Big concerts in Jakarta, and the view from your own seat in 3D before the night.</p><p data-for="partners">The 3D seat view for ticketing platforms, promoters, venues and travel companies.</p><div class="foot-social"><a href="https://www.instagram.com/atvents/" target="_blank" rel="noopener" aria-label="Atvents on Instagram"><svg><use href="#i-ig"/></svg><span>Instagram</span></a><a href="https://www.tiktok.com/@atvents.official" target="_blank" rel="noopener" aria-label="Atvents on TikTok"><svg><use href="#i-tiktok"/></svg><span>TikTok</span></a></div></div>
+    <div class="footer-brand"><a class="logo" href="#home"><img class="logo-img" src="assets/brand/atvents-logo-web.svg" alt="" width="150" height="30"><span class="sr-only" data-brand>Atvents</span></a><p data-for="fans">Big concerts in Jakarta, and the view from your own seat in 3D before the night.</p><p data-for="partners">The 3D seat view for ticketing platforms, promoters, venues and travel companies.</p><p data-for="style">Try concert outfits on yourself with the camera, then get them from the shop.</p><div class="foot-social"><a href="https://www.instagram.com/atvents/" target="_blank" rel="noopener" aria-label="Atvents on Instagram"><svg><use href="#i-ig"/></svg><span>Instagram</span></a><a href="https://www.tiktok.com/@atvents.official" target="_blank" rel="noopener" aria-label="Atvents on TikTok"><svg><use href="#i-tiktok"/></svg><span>TikTok</span></a></div></div>
     <div><h4>Concerts</h4><a href="#concerts">All events</a><a href="#how">How it works</a><a href="#unlock">Unlock a 3D view</a><a href="#passes">My 3D passes</a><a href="#faq">Questions</a></div>
     <div><h4>Company</h4><a href="#partners">For partners</a><a href="#contact">Contact</a><span data-contact="email"></span></div>
     <div><h4>Legal</h4><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="#disclosure">Affiliate disclosure</a></div>

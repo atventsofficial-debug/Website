@@ -19,4 +19,20 @@ export const CONFIG = {
     Traveloka: 'https://invl.me/clo9vit?aff_sub={sub}&aff_sub2={src}&aff_sub3={event}&url={url}',
     Klook: 'https://invl.me/clo9viy?aff_sub={sub}&aff_sub2={src}&aff_sub3={event}&url={url}',
   },
+  // The outfit try-on's Shop buttons (js/tryon.js, js/outfits.js): the deeplink of each fashion
+  // shop's affiliate program, by shop key (zalora, lazada, tokopedia, shopee, blibli), once it is
+  // approved. {url} is the shop page, {sub} the click id, {src} the campaign, {item} the piece.
+  // Empty: the button goes straight to the shop and earns nothing.
+  // The free outfit try-on (js/tryon-free.js): the Hugging Face demo of the open-source FASHN
+  // VTON v1.5 model the browser uses while the Worker has no paid AI key. A copy of the demo in
+  // your own Hugging Face account (Duplicate this Space) has its own queue: put its address
+  // here, like 'https://your-name-fashn-vton-1-5.hf.space'. '' turns the free AI off.
+  tryonSpace: 'https://fashn-ai-fashn-vton-1-5.hf.space',
+  shopLinks: {
+    zalora: '',
+    lazada: '',
+    tokopedia: '',
+    shopee: '',
+    blibli: 'https://invl.me/clobvxe?aff_sub={sub}&aff_sub2={src}&aff_sub3={event}&aff_sub4={item}&url={url}',
+  },
 };
