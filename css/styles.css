@@ -3662,7 +3662,7 @@ html.lang-swap body { opacity: .35; }
   background: radial-gradient(circle 4px at 50% 50%, #ffe2b8 0 3px, rgba(255, 200, 140, .28) 4px, transparent 9px) 0 0 / 10px 56px repeat-y; }
 .to-stage[data-mode="off"]::before { left: 16px; }
 .to-stage[data-mode="off"]::after { right: 16px; }
-.to-off-fig { position: absolute; left: 50%; bottom: 0; width: min(46%, 300px); translate: -50% 0; color: rgba(255, 255, 255, .07); pointer-events: none; z-index: -1; }
+.to-off-fig { position: absolute; left: 50%; bottom: 0; width: min(46%, 300px); translate: -50% 0; color: rgba(255, 255, 255, .1); pointer-events: none; z-index: -1; }
 .to-off p { max-width: 34ch; margin: 0 0 6px; color: var(--muted); font-size: 14px; }
 .to-upload { font-size: 13px; color: var(--muted); cursor: pointer; }
 .to-upload span { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
