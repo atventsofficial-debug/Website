@@ -18,7 +18,7 @@ const CLICKS = 'atv-outfit-clicks';
 const MAX_SIDE = 1024;
 
 const ui = { g: 'm', cat: 'all', bound: false };
-const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', freeFails: 0, busy: false, t: 0 };
+const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', freeFails: 0, busy: false, t: 0, strip: [] };
 // via: '' ask the Worker first · 'free' the Hugging Face model · 'preview' drawings only
 
 const el = id => document.getElementById(id);
@@ -30,6 +30,9 @@ export function renderTryOn() {
   if (!root) return;
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
+    // Design previews: ?skin=booth|merch|poster (the rack is the default)
+    const skin = new URLSearchParams(location.search).get('skin');
+    root.dataset.skin = ['booth', 'merch', 'poster'].includes(skin) ? skin : 'rack';
     root.innerHTML = shell();
     bind(root);
     ui.bound = true;
@@ -50,13 +53,15 @@ function shell() {
       <p class="fine to-sample">Premium concert pieces from the brands’ official stores on Blibli. Prices as last checked: the shop shows today’s.</p>
     </div>
     <div class="to-side">
+      <div class="to-booth">
       <div class="to-stage" id="to-stage" data-mode="off">
+        <span class="to-count" id="to-count" aria-hidden="true"></span>
         <video id="to-video" playsinline muted autoplay></video>
         <img class="to-shot" id="to-shot" alt="">
         <div class="to-ghosts" id="to-ghosts" aria-hidden="true"></div>
         <div class="to-scan" aria-hidden="true"></div>
         <div class="to-off" id="to-off">
-          <svg class="to-off-fig" viewBox="0 0 200 260" aria-hidden="true"><path fill="currentColor" d="M100 18a34 38 0 1 1 0 76a34 38 0 1 1 0-76zM38 260c0-70 18-120 62-120s62 50 62 120z"/></svg>
+          <span class="to-off-k">Photo booth</span>
           <b>See it on you</b>
           <p>Turn on your camera, then drag a piece off the rack onto yourself.</p>
           <button class="btn btn-coral" type="button" id="to-start">Turn on camera</button>
@@ -76,6 +81,8 @@ function shell() {
           <button type="button" class="to-tool" id="to-save">${icon('i-download')}<span>Save</span></button>
         </div>
         <span class="to-badge" id="to-badge" hidden>Preview · AI try-on is being switched on</span>
+      </div>
+      <ol class="to-strip" id="to-strip" aria-label="Your strip"></ol>
       </div>
       <div class="to-wear" id="to-wear" hidden></div>
       <p class="fine to-privacy">Your photo is used only to make this picture: it goes to the AI that puts the clothes on (the free one runs on Hugging Face) and is not kept by Atvents. Colours and fit can differ from the real piece.</p>
@@ -111,7 +118,22 @@ function paintStage() {
   }
   el('to-ghosts').hidden = !(cam.ghosts.length && cam.mode === 'result');
   paintWear();
+  paintStrip();
   document.querySelectorAll('.to-item').forEach(b => b.classList.toggle('is-on', cam.worn.includes(b.dataset.item)));
+}
+
+// Beside the camera: the photo-booth strip, four frames, newest last. A preview frame (no AI
+// picture) shows the camera still with the piece pinned in the corner.
+function paintStrip() {
+  const box = el('to-strip');
+  const n = cam.strip.length;
+  el('to-count').textContent = cam.mode === 'off' ? '' : `Frame ${Math.min(n + (cam.mode === 'live' ? 1 : 0), 4) || 1} of 4`;
+  box.innerHTML = [0, 1, 2, 3].map(i => {
+    const f = cam.strip[i];
+    if (!f) return `<li class="is-empty"><span>${i + 1}</span></li>`;
+    const o = outfit(f.item);
+    return `<li><img src="${esc(f.src)}" alt="">${o ? `<img class="to-strip-pc" src="${esc(imgOf(o))}" alt="" referrerpolicy="no-referrer">` : ''}</li>`;
+  }).join('') + `<li class="to-strip-foot">atvents · ${new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</li>`;
 }
 
 // Under the camera: what is on, each with its shop button.
@@ -351,6 +373,8 @@ async function tryItem(id) {
     cam.worn.push(o.id);
     paintGhosts();
     cam.mode = 'result';
+    cam.strip.push({ src: cam.result, item: o.id });
+    if (cam.strip.length > 4) cam.strip.shift();
   } catch (e) {
     toast(e.message || 'The outfit could not be changed. Try again.');
   } finally {
