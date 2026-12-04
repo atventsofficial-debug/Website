@@ -3612,11 +3612,18 @@ html.lang-swap body { opacity: .35; }
 .to-shop { display: flex; flex-direction: column; min-height: 0; }
 .to-shop .to-grid { flex: 1; min-height: 0; max-height: none; }
 .to-shop { min-width: 0; }
-.to-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: var(--s4); }
+.to-filters { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; margin-bottom: var(--s4); min-width: 0; }
+.to-seg { flex: none; }
+.to-catwrap { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.to-catwrap.is-more .to-cats { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent calc(100% - 20px)); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent calc(100% - 20px)); }
+.to-more { display: none; position: absolute; right: 0; top: 50%; translate: 0 -50%; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--bg, #0b0b0b); color: var(--paper); cursor: pointer; place-items: center; }
+.to-more svg { width: 12px; height: 12px; }
+.to-catwrap.is-more .to-more { display: grid; }
 .to-seg { display: inline-flex; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); }
 .to-seg button { height: 36px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 14px/1 var(--font); cursor: pointer; transition: background .2s, color .2s; }
 .to-seg button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
-.to-cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.to-cats { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+.to-cat { flex: none; }
 .to-cats::-webkit-scrollbar { display: none; }
 .to-cat { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font: 500 13px/1 var(--font); cursor: pointer; white-space: nowrap; transition: background .2s, border-color .2s, color .2s; }
 .to-cat[aria-pressed="true"] { background: var(--text); color: var(--ink); border-color: var(--text); }
@@ -3728,3 +3735,6 @@ html.lang-swap body { opacity: .35; }
   .to-tool span { display: none; }
   .to-tool { width: 44px; padding: 0; justify-content: center; }
 }
+
+/* Anywear's widget (js/tryon.js) only on the try-on page */
+body:not([data-view="tryon"]) #__decart-tryon-widget { display: none !important; }

@@ -25,9 +25,38 @@ const el = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- render
 
+// Anywear (anywear.decart.ai): a live camera try-on that puts a Try-On button on each piece in
+// the rack. Loaded only from this page; the stylesheet hides it on every other page.
+const ANYWEAR = 'https://anywear.decart.ai/widget/latest/anywear.js?domain=atvents.com';
+function anywear() {
+  if (!document.querySelector('script[data-anywear]')) {
+    const s = document.createElement('script');
+    s.src = ANYWEAR; s.async = true; s.dataset.anywear = '';
+    document.body.appendChild(s);
+  }
+}
+
+// The category chips sit on one line; when they don't fit, they scroll sideways and a small
+// arrow on the right shows there is more (a tap on it scrolls on).
+function catsEdge() {
+  const c = el('to-cats'), w = el('to-catwrap');
+  if (!c || !w) return;
+  w.classList.toggle('is-more', c.scrollLeft + c.clientWidth < c.scrollWidth - 2);
+}
+function bindCats() {
+  const c = el('to-cats');
+  if (!c || c.dataset.bound) return;
+  c.dataset.bound = '1';
+  c.addEventListener('scroll', catsEdge, { passive: true });
+  window.addEventListener('resize', catsEdge, { passive: true });
+  el('to-more').addEventListener('click', () => c.scrollBy({ left: c.clientWidth * 0.7, behavior: 'smooth' }));
+}
+
 export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
+  anywear();
+  queueMicrotask(() => { bindCats(); catsEdge(); });
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
     root.innerHTML = shell();
@@ -44,7 +73,10 @@ function shell() {
         <div class="to-seg" role="group" aria-label="Who it’s for">
           <button type="button" data-g="m">Men</button><button type="button" data-g="f">Women</button>
         </div>
-        <div class="to-cats" role="group" aria-label="Category">${CATS.map(c => `<button type="button" class="to-cat" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}</div>
+        <div class="to-catwrap" id="to-catwrap">
+          <div class="to-cats" id="to-cats" role="group" aria-label="Category">${CATS.map(c => `<button type="button" class="to-cat" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}</div>
+          <button type="button" class="to-more" id="to-more" aria-label="More categories" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
       </div>
       <ul class="to-grid" id="to-grid"></ul>
     </div>
@@ -85,6 +117,7 @@ function paintShop() {
   const cats = catsFor(ui.g).map(c => c.id);
   if (!cats.includes(ui.cat)) ui.cat = 'all';
   document.querySelectorAll('.to-cat').forEach(b => { b.hidden = !cats.includes(b.dataset.cat); b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)); });
+  catsEdge();
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
       <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="Try on: ${esc([o.brand, o.name].filter(Boolean).join(' '))}, ${esc(o.color)}">
         <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer"></span>
