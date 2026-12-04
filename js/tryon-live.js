@@ -106,9 +106,9 @@ export function clearBackground(p, w, h) {
 
 // ---------------------------------------------------------------- where each piece goes
 
-// How wide each kind of piece is drawn, against the shoulders' width. A flat-lay picture has
-// the sleeves spread out, so a jacket is about twice the shoulders.
-const WIDTH = { top: 2.05, outer: 2.25, dress: 2.0 };
+// The widest each kind of piece is drawn, against the shoulders' width (a flat-lay picture has
+// the sleeves out to the sides).
+const WIDTH = { top: 1.9, outer: 2.05, dress: 1.9 };
 const ORDER = { top: 0, dress: 0, outer: 1, hat: 2 };
 export const drawOrder = (a, b) => (ORDER[a.cat] ?? 0) - (ORDER[b.cat] ?? 0);
 
@@ -157,12 +157,13 @@ export function drawPiece(g, body, o, cut) {
     // The brim sits on the forehead, above the ears.
     g.drawImage(cut, -w / 2, -h - body.head.w * 0.4, w, h);
   } else {
-    const w = body.sw * (WIDTH[o.cat] || 2.1);
-    let h = w * ar;
-    // Long enough to reach the hips (a dress, the knees), however the picture was framed.
-    const reach = o.cat === 'dress' && body.knees ? dist(body.s, body.knees) * 1.05 : body.torso * 1.12;
-    const top = body.sw * 0.2;
-    if (h < (reach + top) * 0.8) h = (reach + top) * 0.8;
+    // Sized by length first (collar to hips, a dress to the knees), then kept no wider than
+    // the arms can carry: a flat-lay picture is often as wide as it is long.
+    const top = body.sw * 0.22;
+    const reach = o.cat === 'dress' && body.knees ? dist(body.s, body.knees) * 1.02 : body.torso * (o.cat === 'outer' ? 1.08 : 1.0);
+    let h = (reach + top), w = h / ar;
+    const most = body.sw * (WIDTH[o.cat] || 2.0);
+    if (w > most) { w = most; h = w * ar; }
     g.translate(body.s.x, body.s.y);
     g.rotate(body.angle);
     g.drawImage(cut, -w / 2, -top, w, h);
