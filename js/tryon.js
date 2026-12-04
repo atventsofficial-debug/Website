@@ -421,17 +421,51 @@ const order = o => ({ top: 0, outer: 1, hat: 2 }[o.cat] ?? 0);
 const aw = { open: false, raf: 0 };
 const awRoot = () => document.getElementById('__decart-tryon-widget');
 const awButton = id => document.querySelector(`.to-item[data-item="${CSS.escape(id)}"] .vton-btn`);
-function awReady() { return !!awRoot() && !!document.querySelector('.to-item .vton-btn'); }
+const awFrame = () => awRoot()?.querySelector('iframe');
+// On phones Anywear puts a Try-On button on each card. On desktop it has no card buttons: its
+// panel (or its pill, when minimised) takes the garment picture by message instead.
+function awReady() { return !!awRoot() && (!!document.querySelector('.to-item .vton-btn') || !!awFrame() || !!document.getElementById('__decart-pill-btn')); }
+
+function awFrameReady() {
+  return new Promise(done => {
+    let f = awFrame();
+    if (f) return done(f);
+    document.getElementById('__decart-pill-btn')?.click();
+    const t0 = Date.now();
+    const look = () => {
+      f = awFrame();
+      if (f) {
+        const go = () => done(f);
+        f.addEventListener('load', () => setTimeout(go, 300), { once: true });
+        return setTimeout(go, 2500); // in case it loaded before we listened
+      }
+      if (Date.now() - t0 > 4000) return done(null);
+      setTimeout(look, 100);
+    };
+    look();
+  });
+}
+
+function awSend(id) {
+  const img = document.querySelector(`.to-item[data-item="${CSS.escape(id)}"] img`);
+  const url = img && (img.currentSrc || img.src);
+  if (!url || !/^https?:/.test(url)) return false;
+  awFrameReady().then(f => f?.contentWindow?.postMessage({
+    type: 'DECART_IMAGE_BTN_CLICK', url, imgNaturalW: img.naturalWidth, imgNaturalH: img.naturalHeight,
+  }, 'https://anywear.decart.ai'));
+  return true;
+}
 
 function awOpen(id) {
   const btn = awButton(id);
-  if (!btn) return false;
+  if (!btn && !awFrame() && !document.getElementById('__decart-pill-btn')) return false;
   // Our own camera off: Anywear's frame opens the camera itself.
   cam.stream?.getTracks().forEach(t => t.stop());
   cam.stream = null;
+  if (btn) btn.click();
+  else if (!awSend(id)) return false;
   document.documentElement.setAttribute('data-aw-open', '');
   aw.open = true;
-  btn.click();
   cam.worn = [id];
   cam.mode = 'aw';
   const stage = el('to-stage');
