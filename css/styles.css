@@ -3738,3 +3738,15 @@ html.lang-swap body { opacity: .35; }
 
 /* Anywear's widget (js/tryon.js) only on the try-on page */
 body:not([data-view="tryon"]) #__decart-tryon-widget { display: none !important; }
+
+/* Anywear inside the camera box (js/tryon.js, awOpen): its Try-On buttons on the cards are
+   pressed for the fan, so they're hidden; its panel sits on .to-stage without its title bar, and
+   is hidden whenever it isn't open there (its floating "AI fitting room" pill too). */
+.to-item .vton-btn { display: none !important; }
+html:not([data-aw-open]) #__decart-tryon-widget { display: none !important; }
+html[data-aw-open] #__decart-tryon-widget { border-radius: var(--r) !important; box-shadow: none !important; background: #000 !important; }
+html[data-aw-open] #__decart-tryon-widget > div:first-child,
+html[data-aw-open] #__decart-tryon-widget > button { display: none !important; }
+html[data-aw-open] #__decart-tryon-widget > div:nth-child(2) { top: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; }
+.aw-close { position: absolute; top: 12px; right: 12px; z-index: 9; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(12, 10, 10, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; font: 600 13px/1 var(--font); cursor: pointer; }
+html:not([data-aw-open]) .aw-close { display: none; }

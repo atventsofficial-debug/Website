@@ -186,7 +186,7 @@ function bind(root) {
     const item = e.target.closest('.to-item');
     if (item && !drag.moved) tryItem(item.dataset.item);
   });
-  el('to-start').addEventListener('click', startCamera);
+  el('to-start').addEventListener('click', () => { if (awReady()) { const first = document.querySelector('.to-item[data-item]'); if (first) return awOpen(first.dataset.item); } startCamera(); });
   el('to-file').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) usePhoto(f); e.target.value = ''; });
   el('to-reset').addEventListener('click', backToCamera);
   el('to-save').addEventListener('click', save);
@@ -259,6 +259,7 @@ async function startCamera() {
 function showErr(msg) { const err = el('to-err'); err.textContent = msg; err.hidden = false; }
 
 export function stopTryOn() {
+  awClose();
   cam.stream?.getTracks().forEach(t => t.stop());
   cam.stream = null;
   const v = el('to-video');
@@ -293,6 +294,7 @@ function toJpeg(source, mirror) {
 }
 
 function backToCamera() {
+  if (aw.open) { awClose(); cam.worn = []; cam.mode = cam.stream || cam.photo ? 'live' : 'off'; paintStage(); return; }
   cam.worn = [];
   cam.ghosts = [];
   cam.result = cam.first = cam.base = null;
@@ -315,6 +317,7 @@ function save() {
 async function tryItem(id) {
   const o = outfit(id);
   if (!o || cam.busy) return;
+  if (awReady() && awOpen(id)) return;
   if (cam.mode === 'off') {
     toast('Turn on your camera first, or use a photo.');
     el('to-start')?.focus();
@@ -407,3 +410,65 @@ function paintGhosts() {
   el('to-ghosts').querySelectorAll('img').forEach(i => i.addEventListener('error', () => i.remove(), { once: true }));
 }
 const order = o => ({ top: 0, outer: 1, hat: 2 }[o.cat] ?? 0);
+
+// ---------------------------------------------------------------- Anywear in the camera box
+//
+// Anywear's widget (loaded above) puts its own Try-On button on each card and opens its live
+// camera in a floating panel. Here its buttons are hidden and pressed for the fan when a piece is
+// tapped or dragged on, and its panel is laid exactly over our camera box, without its title bar
+// (css/styles.css, html[data-aw-open]). Its camera runs inside its own frame, so ours stays off.
+
+const aw = { open: false, raf: 0 };
+const awRoot = () => document.getElementById('__decart-tryon-widget');
+const awButton = id => document.querySelector(`.to-item[data-item="${CSS.escape(id)}"] .vton-btn`);
+function awReady() { return !!awRoot() && !!document.querySelector('.to-item .vton-btn'); }
+
+function awOpen(id) {
+  const btn = awButton(id);
+  if (!btn) return false;
+  // Our own camera off: Anywear's frame opens the camera itself.
+  cam.stream?.getTracks().forEach(t => t.stop());
+  cam.stream = null;
+  document.documentElement.setAttribute('data-aw-open', '');
+  aw.open = true;
+  btn.click();
+  cam.worn = [id];
+  cam.mode = 'aw';
+  const stage = el('to-stage');
+  if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  awPlace();
+  paintStage();
+  return true;
+}
+
+function awClose() {
+  if (!aw.open) return;
+  aw.open = false;
+  cancelAnimationFrame(aw.raf);
+  aw.raf = 0;
+  document.documentElement.removeAttribute('data-aw-open');
+  // Anywear's own close (the "–" in its title bar), so its camera stops too.
+  const root = awRoot();
+  [...(root?.querySelectorAll(':scope > button') || [])].find(b => getComputedStyle(b).display !== 'none')?.click();
+}
+
+// Keeps the panel on the camera box while the page scrolls or the window changes size.
+function awPlace() {
+  aw.raf = 0;
+  if (!aw.open) return;
+  const root = awRoot(), stage = el('to-stage');
+  if (root && stage) {
+    if (!root.querySelector('.aw-close')) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'aw-close'; b.textContent = 'Close';
+      b.addEventListener('click', backToCamera);
+      root.append(b);
+    }
+    const r = stage.getBoundingClientRect();
+    const set = (k, v) => root.style.setProperty(k, v, 'important');
+    set('top', `${r.top}px`); set('left', `${r.left}px`);
+    set('width', `${r.width}px`); set('height', `${r.height}px`);
+    set('right', 'auto'); set('bottom', 'auto');
+  }
+  aw.raf = requestAnimationFrame(awPlace);
+}
