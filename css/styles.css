@@ -3730,4 +3730,4 @@ html.lang-swap body { opacity: .35; }
 }
 
 /* Anywear's widget (js/tryon.js) only on the try-on page */
-[data-anywear-off] #__decart-tryon-widget { display: none !important; }
+body:not([data-view="tryon"]) #__decart-tryon-widget { display: none !important; }

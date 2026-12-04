@@ -26,21 +26,20 @@ const el = id => document.getElementById(id);
 // ---------------------------------------------------------------- render
 
 // Anywear (anywear.decart.ai): a live camera try-on that puts a Try-On button on each piece in
-// the rack. Loaded only on this page, and hidden again when the fan leaves it.
+// the rack. Loaded only from this page; the stylesheet hides it on every other page.
 const ANYWEAR = 'https://anywear.decart.ai/widget/latest/anywear.js?domain=atvents.com';
-function anywear(on) {
-  if (on && !document.querySelector('script[data-anywear]')) {
+function anywear() {
+  if (!document.querySelector('script[data-anywear]')) {
     const s = document.createElement('script');
     s.src = ANYWEAR; s.async = true; s.dataset.anywear = '';
     document.body.appendChild(s);
   }
-  document.documentElement.toggleAttribute('data-anywear-off', !on);
 }
 
 export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
-  anywear(true);
+  anywear();
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
     root.innerHTML = shell();
@@ -239,7 +238,6 @@ async function startCamera() {
 function showErr(msg) { const err = el('to-err'); err.textContent = msg; err.hidden = false; }
 
 export function stopTryOn() {
-  anywear(false);
   cam.stream?.getTracks().forEach(t => t.stop());
   cam.stream = null;
   const v = el('to-video');
