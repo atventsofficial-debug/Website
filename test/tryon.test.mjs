@@ -173,7 +173,7 @@ test('Gemini gets the prompt, the photo and the garment, and its picture comes b
 });
 
 test('FASHN runs and is asked until the picture is ready', async () => {
-  const r = await post({ item: 'hamlin-glenice-brown', photo: PHOTO }, env({ FASHN_API_KEY: 'fk' }));
+  const r = await post({ item: 'cardinal-classic-leather', photo: PHOTO }, env({ FASHN_API_KEY: 'fk' }));
   assert.equal(r.status, 200);
   assert.equal((await r.json()).image, 'data:image/jpeg;base64,RkFTSE4=');
   assert.equal(calls[0].init.headers.authorization, 'Bearer fk');
