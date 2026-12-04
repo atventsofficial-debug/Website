@@ -63,6 +63,7 @@ function paint() {
 const order = o => ({ dress: 0, top: 1, outer: 2, hat: 3 }[o.cat]);
 
 function paintWorn() {
+  $('#worn').classList.toggle('has-outer', worn.some(id => byId[id].cat === 'outer'));
   $('#worn').innerHTML = worn.map(id => byId[id]).sort((a, b) => order(a) - order(b))
     .map(o => `<img class="w w-${o.cat}" src="${esc(o.img)}" alt="" referrerpolicy="no-referrer">`).join('');
 }

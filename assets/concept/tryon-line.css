@@ -53,8 +53,10 @@ img { display: block; }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 3px rgba(236,84,70,.3); }
 .you { position: absolute; z-index: 5; right: 40px; top: 18px; padding: 4px 8px; background: var(--coral); color: #fff; font-weight: 700; }
 .fig { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: 78%; opacity: .9; }
+.worn.has-outer ~ .fig, .cam-frame:has(.has-outer) .fig { opacity: .55; }
+.worn.has-outer .w-top { display: none; }   /* the top sits under the jacket */
 .worn { position: absolute; inset: 0; }   /* no z-index: the pieces must blend with the backdrop */
-.w { position: absolute; left: 50%; translate: -50% 0; object-fit: contain; mix-blend-mode: multiply; -webkit-mask: radial-gradient(closest-side, #000 72%, transparent); mask: radial-gradient(closest-side, #000 72%, transparent); animation: drop .5s cubic-bezier(.2,.9,.3,1.2) both; }
+.w { position: absolute; left: 50%; translate: -50% 0; object-fit: contain; mix-blend-mode: multiply; filter: brightness(1.07) contrast(1.1); -webkit-mask: radial-gradient(closest-side, #000 72%, transparent); mask: radial-gradient(closest-side, #000 72%, transparent); animation: drop .5s cubic-bezier(.2,.9,.3,1.2) both; }
 .w-top { top: 29%; width: 62%; } .w-outer { top: 27%; width: 72%; } .w-dress { top: 28%; width: 58%; } .w-hat { top: 3.5%; width: 30%; }
 @keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
 .drop { position: absolute; z-index: 5; left: 50%; bottom: 18px; translate: -50% 0; padding: 6px 10px; border: 1px dashed rgba(20,18,18,.45); color: var(--ink); font-weight: 700; white-space: nowrap; background: rgba(255,255,255,.55); }
