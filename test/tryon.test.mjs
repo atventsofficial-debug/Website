@@ -129,7 +129,7 @@ test('the prompt names the garment and keeps the person as they are', () => {
 
 test('the page may use the camera, on this site only', () => {
   const h = securityHeaders(root, true);
-  assert.match(h['permissions-policy'], /camera=\(self( "https:\/\/anywear\.decart\.ai")?\)/);
+  assert.match(h['permissions-policy'], /camera=\(self\)/);
   assert.match(h['permissions-policy'], /microphone=\(\)/);
 });
 

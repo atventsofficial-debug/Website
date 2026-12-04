@@ -148,3 +148,21 @@ export async function tryOn(env, url, body, { json, fail }) {
     return fail(502, 'The AI could not change the outfit on this photo. Try again, facing the camera in good light.');
   }
 }
+
+// GET /api/outfit-img?id=<piece>: a catalog piece's shop picture, from this site's own address,
+// so the live try-on (js/tryon-live.js) can take its white background out (the shops' servers
+// don't let another site's page read the pixels). Only pieces in the catalog; cached a day.
+export async function outfitImg(url, ctx) {
+  const o = outfit(String(url.searchParams.get('id') || ''));
+  if (!o?.img) return new Response('Not found', { status: 404 });
+  const cache = globalThis.caches?.default;
+  const key = new Request(`${url.origin}/api/outfit-img?id=${encodeURIComponent(o.id)}`);
+  const hit = cache && await cache.match(key).catch(() => null);
+  if (hit) return hit;
+  const r = await fetch(imgOf(o, true));
+  const type = (r.headers.get('content-type') || '').split(';')[0].trim();
+  if (!r.ok || !type.startsWith('image/')) return new Response('Not found', { status: 404 });
+  const res = new Response(await r.arrayBuffer(), { headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' } });
+  if (cache) ctx?.waitUntil?.(cache.put(key, res.clone()).catch(() => {}));
+  return res;
+}

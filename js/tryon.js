@@ -1,40 +1,28 @@
 // #tryon: try an outfit on in front of the camera. The catalog is on the left (Men / Women,
-// then Tops, Outerwear, Hats), the camera on the right. Drag a piece onto yourself (or tap it):
-// the camera's picture is taken at that moment and goes to the Worker (worker/tryon.mjs), which
-// has an image AI put the garment on and sends the picture back. Another piece goes on top of
-// the last picture, so a cap and a jacket can be worn together; "Back to camera" starts again.
+// then the categories), the camera on the right. Drag a piece onto yourself (or tap it) and it
+// goes on at once and stays on as you move: the pose model finds the shoulders, hips and head on
+// the device and the piece's picture is drawn there (js/tryon-live.js). Tap it again to take it
+// off; a top, a jacket and a hat can be worn together. Save keeps the picture with the outfit on.
 // Each piece has a Shop button: the shop's page through its affiliate link (js/outfits.js).
 //
-// Until the Worker has a paid AI key it answers { demo: true }. The page then uses the free
-// open-source model on Hugging Face straight from the browser (js/tryon-free.js). When that is
-// out of free time, busy, or the piece is a hat, the page lays the drawing over the photo
-// itself, marked as a preview, so the flow still works end to end.
+// When the device can't run the pose model, the page pins the pieces' pictures to the photo
+// instead, marked as a preview, so the flow still works end to end.
 import { CATS, SHOPS, catsFor, outfit, outfitsFor, buyLink, imgOf } from './outfits.js';
 import { $, esc, icon, state, toast, campaign } from './ui.js';
-import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
+import { loadPose, cutOut, bodyFrom, smooth, drawPiece, coverMap, drawOrder } from './tryon-live.js';
 
 const G_KEY = 'atv-outfit-g';
 const CLICKS = 'atv-outfit-clicks';
 const MAX_SIDE = 1024;
 
 const ui = { g: 'm', cat: 'all', bound: false };
-const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', freeFails: 0, busy: false, t: 0 };
-// via: '' ask the Worker first · 'free' the Hugging Face model · 'preview' drawings only
+const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', busy: false, t: 0 };
+// mode: off · live (camera or photo, nothing on) · ar (pieces on, live) · result (a preview picture)
+// via: '' the live try-on · 'preview' pictures pinned to a photo, when the device can't run it
 
 const el = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- render
-
-// Anywear (anywear.decart.ai): a live camera try-on that puts a Try-On button on each piece in
-// the rack. Loaded only from this page; the stylesheet hides it on every other page.
-const ANYWEAR = 'https://anywear.decart.ai/widget/latest/anywear.js?domain=atvents.com';
-function anywear() {
-  if (!document.querySelector('script[data-anywear]')) {
-    const s = document.createElement('script');
-    s.src = ANYWEAR; s.async = true; s.dataset.anywear = '';
-    document.body.appendChild(s);
-  }
-}
 
 // The category chips sit on one line; when they don't fit, they scroll sideways and a small
 // arrow on the right shows there is more (a tap on it scrolls on).
@@ -55,7 +43,6 @@ function bindCats() {
 export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
-  anywear();
   queueMicrotask(() => { bindCats(); catsEdge(); });
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
@@ -84,6 +71,7 @@ function shell() {
       <div class="to-stage" id="to-stage" data-mode="off">
         <video id="to-video" playsinline muted autoplay></video>
         <img class="to-shot" id="to-shot" alt="">
+        <canvas class="to-ar" id="to-ar" aria-hidden="true"></canvas>
         <div class="to-ghosts" id="to-ghosts" aria-hidden="true"></div>
         <div class="to-scan" aria-hidden="true"></div>
         <div class="to-off" id="to-off">
@@ -96,13 +84,14 @@ function shell() {
         </div>
         <div class="to-drop" aria-hidden="true"><span>Drop it on you</span></div>
         <p class="to-hint" id="to-hint">Drag a piece onto yourself, or tap it</p>
+        <p class="to-lost" id="to-lost">Step back so your shoulders are in the picture</p>
         <div class="to-busy" id="to-busy" role="status" aria-live="polite">
           <img id="to-busy-img" alt="">
           <b>Changing your outfit…</b>
           <small id="to-busy-t">Hold still</small>
         </div>
         <div class="to-tools" id="to-tools">
-          <button type="button" class="to-tool" id="to-reset">${icon('i-back')}<span>Back to camera</span></button>
+          <button type="button" class="to-tool" id="to-reset">${icon('i-back')}<span>Take it all off</span></button>
           <button type="button" class="to-tool" id="to-hold" aria-label="Hold to see the photo before">${icon('i-compare')}<span>Hold: before</span></button>
           <button type="button" class="to-tool" id="to-save">${icon('i-download')}<span>Save</span></button>
         </div>
@@ -134,10 +123,10 @@ function paintStage() {
   s.classList.toggle('is-photo', !cam.stream && !!cam.photo);
   el('to-badge').hidden = !(cam.ghosts.length && cam.mode === 'result');
   const shot = el('to-shot');
-  const showShot = cam.mode === 'result' || cam.busy || (!cam.stream && cam.photo);
+  const showShot = cam.mode === 'result' || (cam.busy && cam.mode !== 'ar' && cam.base) || (!cam.stream && cam.photo);
   shot.hidden = !showShot;
   if (showShot) {
-    const src = cam.busy ? cam.base : cam.mode === 'result' ? cam.result : cam.photo;
+    const src = cam.busy && cam.mode !== 'ar' ? cam.base : cam.mode === 'result' ? cam.result : cam.photo;
     if (src && shot.getAttribute('src') !== src) shot.src = src;
   }
   el('to-ghosts').hidden = !(cam.ghosts.length && cam.mode === 'result');
@@ -191,7 +180,7 @@ function bind(root) {
   el('to-reset').addEventListener('click', backToCamera);
   el('to-save').addEventListener('click', save);
   const hold = el('to-hold');
-  const before = on => { if (cam.mode !== 'result') return; el('to-shot').src = on ? cam.first : cam.result; el('to-stage').classList.toggle('is-before', on); el('to-ghosts').hidden = on || !cam.ghosts.length; };
+  const before = on => { if (cam.mode === 'ar') { el('to-stage').classList.toggle('is-before', on); return; } if (cam.mode !== 'result') return; el('to-shot').src = on ? cam.first : cam.result; el('to-stage').classList.toggle('is-before', on); el('to-ghosts').hidden = on || !cam.ghosts.length; };
   hold.addEventListener('pointerdown', () => before(true));
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => hold.addEventListener(t, () => before(false)));
   bindDrag(root);
@@ -259,11 +248,12 @@ async function startCamera() {
 function showErr(msg) { const err = el('to-err'); err.textContent = msg; err.hidden = false; }
 
 export function stopTryOn() {
+  stopAr();
   cam.stream?.getTracks().forEach(t => t.stop());
   cam.stream = null;
   const v = el('to-video');
   if (v) v.srcObject = null;
-  if (cam.mode === 'live' && !cam.photo) cam.mode = 'off';
+  if ((cam.mode === 'live' || cam.mode === 'ar') && !cam.photo) { cam.mode = 'off'; cam.worn = []; }
 }
 
 // A photo from the device instead of the camera: shown as the "live" picture.
@@ -271,6 +261,8 @@ async function usePhoto(file) {
   if (!/^image\//.test(file.type)) return showErr('That file is not a photo.');
   const img = await loadImage(URL.createObjectURL(file)).catch(() => null);
   if (!img) return showErr('That photo could not be opened.');
+  stopAr();
+  live.lm = null;
   cam.photo = toJpeg(img, false);
   cam.mode = 'live';
   cam.worn = [];
@@ -293,6 +285,7 @@ function toJpeg(source, mirror) {
 }
 
 function backToCamera() {
+  stopAr();
   cam.worn = [];
   cam.ghosts = [];
   cam.result = cam.first = cam.base = null;
@@ -303,6 +296,7 @@ function backToCamera() {
 }
 
 function save() {
+  if (cam.mode === 'ar') cam.result = snapshot();
   if (!cam.result) return;
   const a = document.createElement('a');
   a.href = cam.result;
@@ -320,6 +314,7 @@ async function tryItem(id) {
     el('to-start')?.focus();
     return;
   }
+  if (cam.via !== 'preview') return wearLive(o);
   // On top of the picture already made, or a new one from the camera.
   let base;
   if (cam.mode === 'result' && cam.result) {
@@ -343,7 +338,7 @@ async function tryItem(id) {
   el('to-busy-img').src = imgOf(o);
   paintStage();
   const t0 = Date.now();
-  const slow = () => cam.via === 'free' ? 'free AI · can take up to a minute' : 'usually under 15s';
+  const slow = () => 'usually under 15s';
   const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); el('to-busy-t').textContent = s < 3 ? 'Hold still' : `${s}s · ${slow()}`; }, 500);
   try {
     let image = null;
@@ -352,24 +347,8 @@ async function tryItem(id) {
       const data = await r.json().catch(() => ({}));
       const noAi = (r.status === 503 && data.demo) || r.status === 404 || r.status === 405 || !(r.headers.get('content-type') || '').includes('json');   // 404/405: static hosting, no Worker
       if (r.ok && data.image) image = data.image;
-      else if (noAi) cam.via = freeSpace() ? 'free' : 'preview';
+      else if (noAi) cam.via = 'preview';
       else throw new Error(data.error || 'The outfit could not be changed. Try again.');
-    }
-    if (!image && cam.via === 'free' && freeFits(o)) {
-      try {
-        image = await freeTryOn({ photo: base, cat: o.cat, garment: new URL(imgOf(o, true), location.href).href, flat: !o.img || !!o.flat, space: freeSpace() });
-        cam.freeFails = 0;
-      } catch (e) {
-        if (!(e instanceof FreeError)) throw e;
-        if (e.kind === 'quota') { cam.via = 'preview'; toast('The free AI is used up for today. Showing a preview instead.'); }
-        else if (e.kind === 'busy') toast('The free AI is busy right now. Showing a preview instead.');
-        else {
-          // Hugging Face often reports an empty free allowance as a bare error: after two in a
-          // row, stop asking for this visit.
-          if (++cam.freeFails >= 2) cam.via = 'preview';
-          toast('The free AI could not do this one. Showing a preview instead.');
-        }
-      }
     }
     if (image) {
       cam.result = image;
@@ -391,12 +370,6 @@ async function tryItem(id) {
   }
 }
 
-// The Hugging Face demo to use for free try-ons; '' turns the free route off.
-function freeSpace() {
-  const v = state.cfg?.tryonSpace;
-  return v === undefined ? FREE_SPACE : v;
-}
-
 // The preview without AI: the drawings laid over the photo where the piece would sit.
 function paintGhosts() {
   el('to-ghosts').innerHTML = cam.ghosts.map(outfit).filter(Boolean).sort((a, b) => order(a) - order(b))
@@ -407,3 +380,132 @@ function paintGhosts() {
   el('to-ghosts').querySelectorAll('img').forEach(i => i.addEventListener('error', () => i.remove(), { once: true }));
 }
 const order = o => ({ top: 0, outer: 1, hat: 2 }[o.cat] ?? 0);
+
+// ---------------------------------------------------------------- live try-on
+
+const live = { raf: 0, lm: null, fw: 0, fh: 0, mirror: true, body: null, last: -1, cuts: new Map(), lost: false };
+// The shops' pictures come through the Worker: their own servers don't let a page read the pixels.
+const pieceSrc = o => o.img ? `api/outfit-img?id=${encodeURIComponent(o.id)}` : imgOf(o, true);
+
+async function wearLive(o) {
+  // Tap a piece that is on to take it off; a new one takes the place of the one of its kind.
+  if (cam.worn.includes(o.id)) {
+    cam.worn = cam.worn.filter(w => w !== o.id);
+    if (!cam.worn.length) { stopAr(); cam.mode = 'live'; }
+    paintStage();
+    return;
+  }
+  const stage = el('to-stage');
+  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const first = !live.cuts.has(o.id) || !liveReady();
+  if (first) {
+    cam.busy = true;
+    el('to-busy-img').src = imgOf(o);
+    el('to-busy-t').textContent = liveReady() ? 'Putting it on' : 'Getting the try-on ready · only the first time';
+    if (cam.mode !== 'ar') cam.mode = 'ar';
+    paintStage();
+  }
+  try {
+    await loadPose();
+  } catch {
+    cam.busy = false;
+    cam.via = 'preview';
+    cam.mode = cam.stream || cam.photo ? 'live' : 'off';
+    paintStage();
+    toast('This device cannot run the live try-on. Showing a preview instead.');
+    return tryItem(o.id);
+  }
+  try {
+    if (!live.cuts.has(o.id)) live.cuts.set(o.id, await cutOut(pieceSrc(o)));
+  } catch {
+    cam.busy = false;
+    paintStage();
+    toast('That piece did not load. Try another one.');
+    return;
+  }
+  cam.worn = cam.worn.filter(w => outfit(w)?.cat !== o.cat);
+  cam.worn.push(o.id);
+  cam.busy = false;
+  cam.mode = 'ar';
+  paintStage();
+  startAr();
+}
+
+let posed = null;
+const liveReady = () => !!posed;
+
+function startAr() {
+  if (live.raf) return;
+  loadPose().then(p => {
+    posed = p;
+    if (!cam.stream && cam.photo) {
+      // A photo: found once.
+      const img = el('to-shot');
+      const run = () => {
+        const r = p.detectForVideo(img, performance.now());
+        live.lm = r.landmarks?.[0] || null; live.fw = img.naturalWidth; live.fh = img.naturalHeight; live.mirror = false; live.body = null;
+      };
+      if (img.complete && img.naturalWidth) run(); else img.addEventListener('load', run, { once: true });
+    }
+    live.raf = requestAnimationFrame(arLoop);
+  }).catch(() => {});
+}
+
+export function stopAr() {
+  if (live.raf) cancelAnimationFrame(live.raf);
+  live.raf = 0;
+  live.body = null;
+  const c = el('to-ar');
+  c?.getContext('2d').clearRect(0, 0, c.width, c.height);
+}
+
+function arLoop() {
+  live.raf = 0;
+  if (cam.mode !== 'ar' || !posed) return;
+  const v = el('to-video');
+  if (cam.stream && v.readyState >= 2 && v.currentTime !== live.last) {
+    live.last = v.currentTime;
+    try {
+      const r = posed.detectForVideo(v, performance.now());
+      live.lm = r.landmarks?.[0] || null; live.fw = v.videoWidth; live.fh = v.videoHeight; live.mirror = true;
+    } catch { /* a frame the model skipped */ }
+  }
+  paintAr();
+  live.raf = requestAnimationFrame(arLoop);
+}
+
+function paintAr() {
+  const c = el('to-ar'), stage = el('to-stage');
+  if (!c || !stage) return;
+  const w = stage.clientWidth, h = stage.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  const g = c.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const now = live.lm && live.fw ? bodyFrom(live.lm, coverMap(live.fw, live.fh, w, h, live.mirror)) : null;
+  live.body = now ? (live.mirror ? smooth(live.body, now) : now) : null;
+  const lost = !live.body;
+  if (lost !== live.lost) { live.lost = lost; stage.classList.toggle('is-lost', lost); }
+  if (lost) return;
+  cam.worn.map(outfit).filter(Boolean).sort(drawOrder).forEach(o => drawPiece(g, live.body, o, live.cuts.get(o.id)));
+}
+
+// The picture with the outfit on, as the fan sees it, for Save.
+function snapshot() {
+  const stage = el('to-stage');
+  const k = 2, W = stage.clientWidth * k, H = stage.clientHeight * k;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const src = cam.stream ? el('to-video') : el('to-shot');
+  const fw = src.videoWidth || src.naturalWidth, fh = src.videoHeight || src.naturalHeight;
+  if (fw && fh) {
+    const s = Math.max(W / fw, H / fh);
+    g.save();
+    if (cam.stream) { g.translate(W, 0); g.scale(-1, 1); }
+    g.drawImage(src, (W - fw * s) / 2, (H - fh * s) / 2, fw * s, fh * s);
+    g.restore();
+  }
+  g.drawImage(el('to-ar'), 0, 0, W, H);
+  return c.toDataURL('image/jpeg', 0.9);
+}

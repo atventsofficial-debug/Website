@@ -32,18 +32,21 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
   // beacon to the page it serves, and the beacon reports to cloudflareinsights.com. Cookieless.
   const cf = analytics ? ' https://static.cloudflareinsights.com' : '';
   const cfReport = analytics ? ' https://cloudflareinsights.com' : '';
+  // The live outfit try-on (js/tryon-live.js): MediaPipe's runtime from jsDelivr, which needs
+  // WebAssembly ('wasm-unsafe-eval' lets WebAssembly compile, not JavaScript eval).
+  const MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/';
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf} https://*.decart.ai`,
+    `script-src 'self' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf} ${MEDIAPIPE} 'wasm-unsafe-eval'`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    `img-src 'self' data: blob: https://*.decart.ai https://www.static-src.com https://static-id.zacdn.com${qr}${gaImg}`,
+    `img-src 'self' data: blob: https://www.static-src.com https://static-id.zacdn.com${qr}${gaImg}`,
     // The story video plays in its sheet straight from the recording in memory (js/story.js);
     // the setlist's song previews play straight from Apple or Deezer (worker/preview.mjs).
-    "media-src 'self' blob: https://*.decart.ai https://*.apple.com https://*.dzcdn.net",
-    // The free outfit try-on calls the model's Hugging Face demo from the page (js/tryon-free.js).
-    `connect-src 'self' https://*.hf.space https://*.decart.ai wss://*.decart.ai${ga}${cfReport}`,
-    `frame-src ${pay ? pay + ' ' : ''}https://*.decart.ai`,
+    "media-src 'self' blob: https://*.apple.com https://*.dzcdn.net",
+    // The live outfit try-on's pose model and its runtime (js/tryon-live.js).
+    `connect-src 'self' ${MEDIAPIPE} https://storage.googleapis.com/mediapipe-models/${ga}${cfReport}`,
+    `frame-src ${pay || "'none'"}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -55,7 +58,7 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
     'referrer-policy': 'strict-origin-when-cross-origin',
     'x-frame-options': 'DENY',
     // The camera for the outfit try-on (#tryon, js/tryon.js), on this site only.
-    'permissions-policy': 'camera=(self "https://anywear.decart.ai"), microphone=(), geolocation=(), payment=()',
+    'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
     'cross-origin-opener-policy': 'same-origin',
     'cross-origin-resource-policy': 'same-origin',
     ...(isHttps ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),

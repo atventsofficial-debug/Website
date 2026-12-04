@@ -3660,7 +3660,11 @@ html.lang-swap body { opacity: .35; }
 .to-stage { position: relative; flex: 1; min-height: 0; border-radius: var(--r); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #2a2321 0%, #141111 70%); border: 1px solid var(--line); isolation: isolate; }
 .to-stage video, .to-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .to-stage video { transform: scaleX(-1); opacity: 0; transition: opacity .3s; }
-.to-stage[data-mode="live"] video, .to-stage[data-mode="result"] video { opacity: 1; }
+.to-stage[data-mode="live"] video, .to-stage[data-mode="result"] video, .to-stage[data-mode="ar"] video { opacity: 1; }
+.to-ar { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+.to-stage:not([data-mode="ar"]) .to-ar, .to-stage.is-before .to-ar { visibility: hidden; }
+.to-lost { position: absolute; left: 50%; top: 16px; z-index: 3; transform: translateX(-50%); margin: 0; padding: 9px 16px; border-radius: 999px; background: rgba(12, 10, 10, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; font: 500 13px/1 var(--font); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.to-stage[data-mode="ar"].is-lost:not(.is-busy) .to-lost { opacity: 1; }
 .to-stage.is-photo video { opacity: 0; }
 .to-shot { z-index: 1; }
 .to-shot[hidden] { display: none; }
@@ -3692,7 +3696,7 @@ html.lang-swap body { opacity: .35; }
 .to-busy small { grid-area: t; font-size: 12px; color: var(--ink-muted); }
 @keyframes to-pulse { 50% { transform: scale(.9); } }
 .to-tools { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; opacity: 0; pointer-events: none; transition: opacity .25s; }
-.to-stage[data-mode="result"]:not(.is-busy) .to-tools { opacity: 1; pointer-events: auto; }
+.to-stage[data-mode="result"]:not(.is-busy) .to-tools, .to-stage[data-mode="ar"]:not(.is-busy) .to-tools { opacity: 1; pointer-events: auto; }
 .to-tool { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(12, 10, 10, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; font: 600 13px/1 var(--font); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .to-tool svg { width: 16px; height: 16px; }
 .to-tool:hover { background: rgba(12, 10, 10, 0.9); }
@@ -3736,5 +3740,3 @@ html.lang-swap body { opacity: .35; }
   .to-tool { width: 44px; padding: 0; justify-content: center; }
 }
 
-/* Anywear's widget (js/tryon.js) only on the try-on page */
-body:not([data-view="tryon"]) #__decart-tryon-widget { display: none !important; }
