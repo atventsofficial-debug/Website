@@ -1152,7 +1152,10 @@ export const EXACT = {
 "Save": "Simpan",
 "Preview · AI try-on is being switched on": "Pratinjau · AI coba outfit sedang diaktifkan",
 "You’re wearing": "Yang kamu pakai",
-"Your photo is used only to make this picture: it goes to the AI that puts the clothes on and is not kept by Atvents. Colours and fit can differ from the real piece.": "Fotomu hanya dipakai untuk membuat gambar ini: dikirim ke AI yang memakaikan bajunya dan tidak disimpan oleh Atvents. Warna dan ukuran bisa berbeda dari barang aslinya.",
+"Your photo is used only to make this picture: it goes to the AI that puts the clothes on (the free one runs on Hugging Face) and is not kept by Atvents. Colours and fit can differ from the real piece.": "Fotomu hanya dipakai untuk membuat gambar ini: dikirim ke AI yang memakaikan bajunya (yang gratis berjalan di Hugging Face) dan tidak disimpan oleh Atvents. Warna dan ukuran bisa berbeda dari barang aslinya.",
+"The free AI is used up for today. Showing a preview instead.": "Jatah AI gratis hari ini sudah habis. Ditampilkan pratinjau dulu.",
+"The free AI is busy right now. Showing a preview instead.": "AI gratis sedang ramai. Ditampilkan pratinjau dulu.",
+"The free AI could not do this one. Showing a preview instead.": "AI gratis belum bisa untuk yang ini. Ditampilkan pratinjau dulu.",
 "Turn on your camera first, or use a photo.": "Nyalakan kamera dulu, atau pakai foto.",
 "The camera is blocked. Allow it in the address bar, or use a photo instead.": "Kamera diblokir. Izinkan di address bar, atau pakai foto saja.",
 "No camera was found. Use a photo instead.": "Kamera tidak ditemukan. Pakai foto saja.",
@@ -1178,6 +1181,7 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
   [/^(\d+)s · usually under 15s$/, '$1 dtk · biasanya kurang dari 15 dtk'],
+  [/^(\d+)s · free AI · can take up to a minute$/, '$1 dtk · AI gratis · bisa sampai semenit'],
   [/^Shop on (.+)$/, 'Beli di $1'],
   [/^Try on: (.+)$/, 'Coba: $1'],
   [/^\+(\d+) more messages$/, '+$1 pesan lainnya'],

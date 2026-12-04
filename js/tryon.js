@@ -5,17 +5,21 @@
 // the last picture, so a cap and a jacket can be worn together; "Back to camera" starts again.
 // Each piece has a Shop button: the shop's page through its affiliate link (js/outfits.js).
 //
-// Until the Worker has an AI key it answers { demo: true }, and the page lays the drawing over
-// the photo itself, marked as a preview, so the flow can be tried end to end.
+// Until the Worker has a paid AI key it answers { demo: true }. The page then uses the free
+// open-source model on Hugging Face straight from the browser (js/tryon-free.js). When that is
+// out of free time, busy, or the piece is a hat, the page lays the drawing over the photo
+// itself, marked as a preview, so the flow still works end to end.
 import { CATS, SHOPS, outfit, outfitsFor, buyLink } from './outfits.js';
 import { $, esc, icon, state, toast, campaign } from './ui.js';
+import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
 
 const G_KEY = 'atv-outfit-g';
 const CLICKS = 'atv-outfit-clicks';
 const MAX_SIDE = 1024;
 
 const ui = { g: 'm', cat: 'all', bound: false };
-const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], demo: false, busy: false, t: 0 };
+const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', freeFails: 0, busy: false, t: 0 };
+// via: '' ask the Worker first · 'free' the Hugging Face model · 'preview' drawings only
 
 const el = id => document.getElementById(id);
 
@@ -74,7 +78,7 @@ function shell() {
         <span class="to-badge" id="to-badge" hidden>Preview · AI try-on is being switched on</span>
       </div>
       <div class="to-wear" id="to-wear" hidden></div>
-      <p class="fine to-privacy">Your photo is used only to make this picture: it goes to the AI that puts the clothes on and is not kept by Atvents. Colours and fit can differ from the real piece.</p>
+      <p class="fine to-privacy">Your photo is used only to make this picture: it goes to the AI that puts the clothes on (the free one runs on Hugging Face) and is not kept by Atvents. Colours and fit can differ from the real piece.</p>
     </div>`;
 }
 
@@ -96,7 +100,7 @@ function paintStage() {
   s.dataset.mode = cam.mode;
   s.classList.toggle('is-busy', cam.busy);
   s.classList.toggle('is-photo', !cam.stream && !!cam.photo);
-  el('to-badge').hidden = !(cam.demo && cam.mode === 'result');
+  el('to-badge').hidden = !(cam.ghosts.length && cam.mode === 'result');
   const shot = el('to-shot');
   const showShot = cam.mode === 'result' || cam.busy || (!cam.stream && cam.photo);
   shot.hidden = !showShot;
@@ -104,7 +108,7 @@ function paintStage() {
     const src = cam.busy ? cam.base : cam.mode === 'result' ? cam.result : cam.photo;
     if (src && shot.getAttribute('src') !== src) shot.src = src;
   }
-  el('to-ghosts').hidden = !(cam.demo && cam.mode === 'result');
+  el('to-ghosts').hidden = !(cam.ghosts.length && cam.mode === 'result');
   paintWear();
   document.querySelectorAll('.to-item').forEach(b => b.classList.toggle('is-on', cam.worn.includes(b.dataset.item)));
 }
@@ -155,7 +159,7 @@ function bind(root) {
   el('to-reset').addEventListener('click', backToCamera);
   el('to-save').addEventListener('click', save);
   const hold = el('to-hold');
-  const before = on => { if (cam.mode !== 'result') return; el('to-shot').src = on ? cam.first : cam.result; el('to-stage').classList.toggle('is-before', on); el('to-ghosts').hidden = on || !cam.demo; };
+  const before = on => { if (cam.mode !== 'result') return; el('to-shot').src = on ? cam.first : cam.result; el('to-stage').classList.toggle('is-before', on); el('to-ghosts').hidden = on || !cam.ghosts.length; };
   hold.addEventListener('pointerdown', () => before(true));
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => hold.addEventListener(t, () => before(false)));
   bindDrag(root);
@@ -238,6 +242,7 @@ async function usePhoto(file) {
   cam.photo = toJpeg(img, false);
   cam.mode = 'live';
   cam.worn = [];
+  cam.ghosts = [];
   paintStage();
 }
 
@@ -257,6 +262,7 @@ function toJpeg(source, mirror) {
 
 function backToCamera() {
   cam.worn = [];
+  cam.ghosts = [];
   cam.result = cam.first = cam.base = null;
   cam.mode = cam.stream || cam.photo ? 'live' : 'off';
   el('to-ghosts').innerHTML = '';
@@ -285,7 +291,7 @@ async function tryItem(id) {
   // On top of the picture already made, or a new one from the camera.
   let base;
   if (cam.mode === 'result' && cam.result) {
-    base = cam.demo ? cam.result : toJpeg(await loadImage(cam.result), false);
+    base = toJpeg(await loadImage(cam.result), false);
   } else if (cam.stream) {
     const v = el('to-video');
     if (!v.videoWidth) return;
@@ -293,9 +299,10 @@ async function tryItem(id) {
   } else {
     base = cam.photo;
   }
-  if (cam.mode !== 'result') { cam.first = base; cam.worn = []; el('to-ghosts').innerHTML = ''; }
+  if (cam.mode !== 'result') { cam.first = base; cam.worn = []; cam.ghosts = []; el('to-ghosts').innerHTML = ''; }
   // Same category again: the new piece takes the old one's place.
   cam.worn = cam.worn.filter(w => outfit(w)?.cat !== o.cat);
+  cam.ghosts = cam.ghosts.filter(w => outfit(w)?.cat !== o.cat);
   cam.base = base;
   cam.busy = true;
   // On a phone the catalog is under the camera: bring the camera back into sight.
@@ -304,26 +311,44 @@ async function tryItem(id) {
   el('to-busy-img').src = `assets/outfit/${o.id}.jpg`;
   paintStage();
   const t0 = Date.now();
-  const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); el('to-busy-t').textContent = s < 3 ? 'Hold still' : `${s}s · usually under 15s`; }, 500);
+  const slow = () => cam.via === 'free' ? 'free AI · can take up to a minute' : 'usually under 15s';
+  const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); el('to-busy-t').textContent = s < 3 ? 'Hold still' : `${s}s · ${slow()}`; }, 500);
   try {
     let image = null;
-    if (!cam.demo) {
-      const r = await fetch('api/tryon', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ item: o.id, photo: cam.demo ? cam.first : base }) });
+    if (!cam.via) {
+      const r = await fetch('api/tryon', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ item: o.id, photo: base }) });
       const data = await r.json().catch(() => ({}));
+      const noAi = (r.status === 503 && data.demo) || r.status === 404 || r.status === 405 || !(r.headers.get('content-type') || '').includes('json');   // 404/405: static hosting, no Worker
       if (r.ok && data.image) image = data.image;
-      else if (r.status === 503 && data.demo) cam.demo = true;
-      else if (r.status === 404 || r.status === 405 || !(r.headers.get('content-type') || '').includes('json')) cam.demo = true;   // static hosting: no Worker
+      else if (noAi) cam.via = freeSpace() ? 'free' : 'preview';
       else throw new Error(data.error || 'The outfit could not be changed. Try again.');
     }
-    if (cam.demo) {
-      await new Promise(r => setTimeout(r, 900));
-      image = cam.first;
-      cam.worn.push(o.id);
-      paintGhosts();
-    } else {
-      cam.worn.push(o.id);
+    if (!image && cam.via === 'free' && freeFits(o)) {
+      try {
+        image = await freeTryOn({ photo: base, garment: new URL(`assets/outfit/${o.id}.jpg`, location.href).href, space: freeSpace() });
+        cam.freeFails = 0;
+      } catch (e) {
+        if (!(e instanceof FreeError)) throw e;
+        if (e.kind === 'quota') { cam.via = 'preview'; toast('The free AI is used up for today. Showing a preview instead.'); }
+        else if (e.kind === 'busy') toast('The free AI is busy right now. Showing a preview instead.');
+        else {
+          // Hugging Face often reports an empty free allowance as a bare error: after two in a
+          // row, stop asking for this visit.
+          if (++cam.freeFails >= 2) cam.via = 'preview';
+          toast('The free AI could not do this one. Showing a preview instead.');
+        }
+      }
     }
-    cam.result = image;
+    if (image) {
+      cam.result = image;
+    } else {
+      // Preview: the drawing over the picture so far.
+      await new Promise(r => setTimeout(r, 600));
+      cam.result = cam.mode === 'result' && cam.result ? cam.result : cam.first;
+      cam.ghosts.push(o.id);
+    }
+    cam.worn.push(o.id);
+    paintGhosts();
     cam.mode = 'result';
   } catch (e) {
     toast(e.message || 'The outfit could not be changed. Try again.');
@@ -334,9 +359,15 @@ async function tryItem(id) {
   }
 }
 
+// The Hugging Face demo to use for free try-ons; '' turns the free route off.
+function freeSpace() {
+  const v = state.cfg?.tryonSpace;
+  return v === undefined ? FREE_SPACE : v;
+}
+
 // The preview without AI: the drawings laid over the photo where the piece would sit.
 function paintGhosts() {
-  el('to-ghosts').innerHTML = cam.worn.map(outfit).filter(Boolean).sort((a, b) => order(a) - order(b))
+  el('to-ghosts').innerHTML = cam.ghosts.map(outfit).filter(Boolean).sort((a, b) => order(a) - order(b))
     .map(o => `<img class="to-ghost to-ghost-${o.cat}" src="assets/outfit/cut/${o.id}.svg" alt="">`).join('');
 }
 const order = o => ({ top: 0, outer: 1, hat: 2 }[o.cat] ?? 0);

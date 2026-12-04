@@ -41,7 +41,8 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
     // The story video plays in its sheet straight from the recording in memory (js/story.js);
     // the setlist's song previews play straight from Apple or Deezer (worker/preview.mjs).
     "media-src 'self' blob: https://*.apple.com https://*.dzcdn.net",
-    `connect-src 'self'${ga}${cfReport}`,
+    // The free outfit try-on calls the model's Hugging Face demo from the page (js/tryon-free.js).
+    `connect-src 'self' https://*.hf.space${ga}${cfReport}`,
     `frame-src ${pay || "'none'"}`,
     "object-src 'none'",
     "base-uri 'self'",
