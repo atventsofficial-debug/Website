@@ -3750,3 +3750,6 @@ html[data-aw-open] #__decart-tryon-widget > button:not(.aw-close) { display: non
 html[data-aw-open] #__decart-tryon-widget > div:nth-child(2) { top: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; }
 .aw-close { position: absolute; top: 12px; right: 12px; z-index: 9; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(12, 10, 10, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; font: 600 13px/1 var(--font); cursor: pointer; }
 html:not([data-aw-open]) .aw-close { display: none; }
+/* #tryon while locked: garment pictures sit on white, so they keep their shape */
+.tos-media { aspect-ratio: 1 / 1; background: #f4f1ec; }
+.tos-media img { object-fit: contain; padding: 18px; filter: grayscale(0.35) brightness(0.85); }

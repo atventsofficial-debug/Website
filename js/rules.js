@@ -141,7 +141,7 @@ export function checkProof(f) {
 export function checkSubscription(d = {}) {
   const mail = email(d.email), kind = line(d.kind), eventId = kind === 'alerts' ? line(d.eventId) : '';
   if (!isEmail(mail)) return no('email', 'Please enter a valid email address.');
-  if (!['newsletter', 'alerts', 'footage'].includes(kind)) return no('kind', 'Unknown list.');
+  if (!['newsletter', 'alerts', 'footage', 'tryon'].includes(kind)) return no('kind', 'Unknown list.');
   if (kind === 'alerts' && !isConcert(eventId)) return no('eventId', 'Choose a concert.');
   return { subscription: { email: mail, kind, eventId } };
 }

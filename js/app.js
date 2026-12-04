@@ -7,7 +7,7 @@ import { bindSoldOut } from './soldpop.js';
 import { PAYMENT_ID } from './rules.js';
 import { takePromo, startPromo } from './promo.js';
 import { watchIdle } from './account.js';
-import { stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
+import { stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, renderFootage, renderTryOnSoon, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
 import { startHero, stopHero, warmHero } from './hero.js';
 import { renderPartners } from './partners.js';
 import { renderAdmin } from './admin.js';
@@ -231,7 +231,7 @@ async function route() {
     case 'event': renderEvent(r.id); loadScene3d().catch(() => {}); break;   // likely next: the 3D venue
     case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: state.page, tour: r.tour }); break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
-    case 'tryon': import('./tryon.js').then(m => m.renderTryOn()).catch(() => toast('The try-on did not load. Refresh the page.')); break;
+    case 'tryon': renderTryOnSoon(); break; // live try-on locked until it works (js/tryon.js kept for then)
     case 'footage': renderFootage(); break;
     case 'passes': renderPasses({ check: true }); break;
     case 'partners': renderPartners(); break;

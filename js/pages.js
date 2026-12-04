@@ -20,6 +20,7 @@ import { loadSnap, embedSnap, hideSnap } from './snap.js';
 import { FAQ_FANS, faqHtml } from './content.js';
 import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signOut, refreshMe } from './account.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
+import { outfitsFor, imgOf } from './outfits.js';
 
 const DAY = 864e5;
 const cityCode = e => CITY[placeOf(e).city]?.code || '';
@@ -380,6 +381,18 @@ export function renderFootage() {
     </li>`).join('');
   bindFootageForm();
 }
+
+// #tryon while the live try-on is locked: the rack as a preview, and a list to hear when it opens.
+export function renderTryOnSoon() {
+  $('#tryon-soon-grid').innerHTML = outfitsFor('m').slice(0, 6).map(o => `<li class="fg-card">
+      <div class="fg-media tos-media"><img src="${esc(imgOf(o))}" alt="" loading="lazy"><span class="soon-tag">Coming soon</span></div>
+      <div class="fg-body"><small>${esc(o.brand || '')}</small><b>${esc(o.name)}</b><span class="fg-price">Try it on live · soon</span></div>
+    </li>`).join('');
+  if (tryonBound || !$('#tryon-form')) return;
+  tryonBound = true;
+  bindSubscribe($('#tryon-form'), { kind: 'tryon', done: 'You’re on the list. We write once, when try-on opens.' }, $('#tryon-msg'));
+}
+let tryonBound = false;
 
 let footageBound = false;
 function bindFootageForm() {
