@@ -1141,7 +1141,7 @@ export const EXACT = {
 "Premium concert pieces from the brands’ official stores on Blibli. Prices as last checked: the shop shows today’s.": "Outfit konser premium dari toko resmi brand-nya di Blibli. Harga saat terakhir dicek: harga hari ini ada di toko.",
 "Dresses": "Dress",
 "See it on you": "Lihat langsung di badanmu",
-"Turn on your camera, then drag something from the catalog onto yourself.": "Nyalakan kamera, lalu seret baju dari katalog ke badanmu.",
+"Turn on your camera, then drag a piece off the rack onto yourself.": "Nyalakan kamera, lalu ambil baju dari rak dan seret ke badanmu.",
 "Turn on camera": "Nyalakan kamera",
 "use a photo": "pakai foto",
 "Drop it on you": "Lepas di badanmu",
