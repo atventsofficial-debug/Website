@@ -89,7 +89,7 @@ function shell() {
         <div class="to-off" id="to-off">
           <span class="to-off-ic">${icon('i-camera')}</span>
           <b>See it on you</b>
-          <p>Turn on your camera, then drag a piece off the rack onto yourself.</p>
+          <p>Pick a piece from the rack, then turn on your camera.</p>
           <button class="btn btn-coral" type="button" id="to-start">Turn on camera</button>
           <label class="to-upload">or <span>use a photo</span><input type="file" id="to-file" accept="image/*" hidden></label>
           <p class="to-err" id="to-err" role="alert" hidden></p>
