@@ -89,9 +89,8 @@ function paintShop() {
   document.querySelectorAll('.to-cat').forEach(b => { b.hidden = !cats.includes(b.dataset.cat); b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)); });
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
       <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="Try on: ${esc([o.brand, o.name].filter(Boolean).join(' '))}, ${esc(o.color)}">
-        <img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer">
-        <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small></span>
-        ${o.price ? `<span class="to-price">Rp${Number(o.price).toLocaleString('id-ID')}</span>` : ''}
+        <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer"></span>
+        <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small>${o.price ? `<span class="to-price">Rp${Number(o.price).toLocaleString('id-ID')}</span>` : ''}</span>
       </button>
     </li>`).join('');
 }
