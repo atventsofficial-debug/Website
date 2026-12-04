@@ -17,5 +17,8 @@
     "esbuild": "^0.28.2",
     "three": "0.160.0",
     "wrangler": "4.156.2"
+  },
+  "dependencies": {
+    "@decartai/sdk": "^0.2.14"
   }
 }

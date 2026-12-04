@@ -68,13 +68,13 @@ async function garment(env, origin, o) {
 
 // One more photo for today, unless today's are all used. Without the order book (a local run)
 // nothing is counted.
-async function takeToday(env, now = Date.now()) {
+async function takeToday(env, now = Date.now(), { table = 'tryon_days', cap: capVar = 'TRYON_DAILY', fallback = DAILY } = {}) {
   const d = await db(env).catch(() => null);
   if (!d) return true;
-  const cap = Math.max(0, Number(env.TRYON_DAILY ?? DAILY) || DAILY);
+  const cap = Math.max(0, Number(env[capVar] ?? fallback) || fallback);
   const day = new Date(now + 7 * 3600e3).toISOString().slice(0, 10);   // Jakarta's day
-  await d.prepare('CREATE TABLE IF NOT EXISTS tryon_days (day TEXT PRIMARY KEY, n INTEGER NOT NULL)').run();
-  const row = await d.prepare(`INSERT INTO tryon_days (day, n) VALUES (?1, 1)
+  await d.prepare(`CREATE TABLE IF NOT EXISTS ${table} (day TEXT PRIMARY KEY, n INTEGER NOT NULL)`).run();
+  const row = await d.prepare(`INSERT INTO ${table} (day, n) VALUES (?1, 1)
     ON CONFLICT(day) DO UPDATE SET n = n + 1 WHERE n < ?2 RETURNING n`).bind(day, cap).first();
   return !!row;
 }
@@ -165,4 +165,39 @@ export async function outfitImg(url, ctx) {
   const res = new Response(await r.arrayBuffer(), { headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' } });
   if (cache) ctx?.waitUntil?.(cache.put(key, res.clone()).catch(() => {}));
   return res;
+}
+
+// ---------------------------------------------------------------- live try-on (Decart)
+//
+// The same model Anywear runs: Decart's Lucy VTON redraws each camera frame with the piece on,
+// over WebRTC, from the fan's browser straight to Decart. The Worker only hands out a short-lived
+// client token (the DECART_API_KEY secret never reaches the page), for this site's address and
+// this model only. Decart bills per second of video (US$0.02 a second, Dec 2026), so: the page
+// ends a session after TRYON_LIVE_SECONDS (default 60), TRYON_LIMIT per visitor per minute, and
+// TRYON_LIVE_DAILY sessions a day for the whole site (default 100).
+//
+//   GET  /api/tryon/live   →  { on, seconds }
+//   POST /api/tryon/live   →  { apiKey, seconds, model }   (503 { demo: true } with no key)
+const DECART = 'https://api.decart.ai';
+export const LIVE_MODEL = 'lucy-vton-latest';
+const LIVE_DAILY = 100;
+export const liveOn = env => !!String(env?.DECART_API_KEY || '').trim();
+export const liveSeconds = env => Math.min(300, Math.max(15, Number(env?.TRYON_LIVE_SECONDS) || 60));
+
+export async function liveToken(env, url, { json, fail }) {
+  if (!liveOn(env)) return fail(503, 'The live try-on is not switched on yet.', { demo: true });
+  if (!(await takeToday(env, Date.now(), { table: 'tryon_live_days', cap: 'TRYON_LIVE_DAILY', fallback: LIVE_DAILY }))) {
+    return fail(429, 'So many people are trying outfits today that we hit our daily limit. Come back tomorrow.', { field: 'daily' });
+  }
+  const r = await fetch(`${DECART}/v1/client/tokens`, {
+    method: 'POST',
+    headers: { 'X-API-KEY': String(env.DECART_API_KEY).trim(), 'content-type': 'application/json' },
+    body: JSON.stringify({ expiresIn: 120, allowedModels: [LIVE_MODEL], allowedOrigins: [url.origin] }),
+  });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok || !out.apiKey) {
+    console.error(`tryon live token: ${r.status} ${JSON.stringify(out).slice(0, 200)}`);
+    return fail(502, 'The live try-on did not start. Try again in a moment.');
+  }
+  return json(200, { apiKey: out.apiKey, seconds: liveSeconds(env), model: LIVE_MODEL });
 }

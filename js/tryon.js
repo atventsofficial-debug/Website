@@ -5,6 +5,10 @@
 // off; a top, a jacket and a hat can be worn together. Save keeps the picture with the outfit on.
 // Each piece has a Shop button: the shop's page through its affiliate link (js/outfits.js).
 //
+// With the live AI switched on (DECART_API_KEY on the Worker), the camera goes to Decart's try-on
+// model instead and comes back with the piece really on, for a minute a session (js/tryon-ai.js).
+// Without it, or on a photo, the piece is drawn on the body on the device.
+//
 // When the device can't run the pose model, the page pins the pieces' pictures to the photo
 // instead, marked as a preview, so the flow still works end to end.
 import { CATS, SHOPS, catsFor, outfit, outfitsFor, buyLink, imgOf } from './outfits.js';
@@ -17,7 +21,8 @@ const MAX_SIDE = 1024;
 
 const ui = { g: 'm', cat: 'all', bound: false };
 const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', busy: false, t: 0 };
-// mode: off · live (camera or photo, nothing on) · ar (pieces on, live) · result (a preview picture)
+// mode: off · live (camera or photo, nothing on) · ai (Decart redraws the camera with the piece on)
+//   · ar (pieces drawn on the body, on the device) · result (a preview picture)
 // via: '' the live try-on · 'preview' pictures pinned to a photo, when the device can't run it
 
 const el = id => document.getElementById(id);
@@ -43,6 +48,7 @@ function bindCats() {
 export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
+  if (!cam.aiAsked) { cam.aiAsked = true; fetch('api/tryon/live').then(r => r.json()).then(d => { cam.ai = !!d.on; }).catch(() => {}); }
   queueMicrotask(() => { bindCats(); catsEdge(); });
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
@@ -71,6 +77,7 @@ function shell() {
       <div class="to-stage" id="to-stage" data-mode="off">
         <video id="to-video" playsinline muted autoplay></video>
         <img class="to-shot" id="to-shot" alt="">
+        <video class="to-ai" id="to-ai" playsinline muted autoplay></video>
         <canvas class="to-ar" id="to-ar" aria-hidden="true"></canvas>
         <div class="to-ghosts" id="to-ghosts" aria-hidden="true"></div>
         <div class="to-scan" aria-hidden="true"></div>
@@ -121,7 +128,9 @@ function paintStage() {
   s.dataset.mode = cam.mode;
   s.classList.toggle('is-busy', cam.busy);
   s.classList.toggle('is-photo', !cam.stream && !!cam.photo);
-  el('to-badge').hidden = !(cam.ghosts.length && cam.mode === 'result');
+  const badge = el('to-badge');
+  if (cam.mode === 'ai' && ai.left != null) { badge.hidden = false; badge.textContent = `Live · ${Math.floor(ai.left / 60)}:${String(ai.left % 60).padStart(2, '0')} left`; }
+  else { badge.hidden = !(cam.ghosts.length && cam.mode === 'result'); badge.textContent = 'Preview · the piece is pinned to your photo'; }
   const shot = el('to-shot');
   const showShot = cam.mode === 'result' || (cam.busy && cam.mode !== 'ar' && cam.base) || (!cam.stream && cam.photo);
   shot.hidden = !showShot;
@@ -249,6 +258,7 @@ function showErr(msg) { const err = el('to-err'); err.textContent = msg; err.hid
 
 export function stopTryOn() {
   stopAr();
+  ai.session?.end('leave');
   cam.stream?.getTracks().forEach(t => t.stop());
   cam.stream = null;
   const v = el('to-video');
@@ -286,6 +296,7 @@ function toJpeg(source, mirror) {
 
 function backToCamera() {
   stopAr();
+  ai.session?.end('user');
   cam.worn = [];
   cam.ghosts = [];
   cam.result = cam.first = cam.base = null;
@@ -296,7 +307,7 @@ function backToCamera() {
 }
 
 function save() {
-  if (cam.mode === 'ar') cam.result = snapshot();
+  if (cam.mode === 'ar' || cam.mode === 'ai') cam.result = snapshot();
   if (!cam.result) return;
   const a = document.createElement('a');
   a.href = cam.result;
@@ -314,6 +325,7 @@ async function tryItem(id) {
     el('to-start')?.focus();
     return;
   }
+  if (cam.ai && cam.stream) return wearAi(o);
   if (cam.via !== 'preview') return wearLive(o);
   // On top of the picture already made, or a new one from the camera.
   let base;
@@ -497,16 +509,76 @@ function snapshot() {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const src = cam.stream ? el('to-video') : el('to-shot');
+  const isAi = cam.mode === 'ai';
+  const src = isAi ? el('to-ai') : cam.stream ? el('to-video') : el('to-shot');
   const fw = src.videoWidth || src.naturalWidth, fh = src.videoHeight || src.naturalHeight;
   if (fw && fh) {
     const s = (cam.stream ? Math.max : Math.min)(W / fw, H / fh);
     if (!cam.stream) { g.fillStyle = '#141111'; g.fillRect(0, 0, W, H); }
     g.save();
-    if (cam.stream) { g.translate(W, 0); g.scale(-1, 1); }
+    if (cam.stream && !isAi) { g.translate(W, 0); g.scale(-1, 1); }
     g.drawImage(src, (W - fw * s) / 2, (H - fh * s) / 2, fw * s, fh * s);
     g.restore();
   }
-  g.drawImage(el('to-ar'), 0, 0, W, H);
+  if (!isAi) g.drawImage(el('to-ar'), 0, 0, W, H);
   return c.toDataURL('image/jpeg', 0.9);
+}
+
+// ---------------------------------------------------------------- live AI try-on
+
+const ai = { session: null, starting: false, left: null };
+
+async function wearAi(o) {
+  if (ai.starting) return;
+  const stage = el('to-stage');
+  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  let garment;
+  try {
+    garment = await fetch(pieceSrc(o)).then(r => { if (!r.ok) throw new Error(); return r.blob(); });
+  } catch { toast('That piece did not load. Try another one.'); return; }
+  if (ai.session) {
+    // A new piece in the same session: Decart swaps it in a moment.
+    cam.worn = [o.id];
+    paintStage();
+    ai.session.set(garment, o).catch(() => toast('That piece did not go on. Try again.'));
+    return;
+  }
+  ai.starting = true;
+  cam.busy = true;
+  el('to-busy-img').src = imgOf(o);
+  el('to-busy-t').textContent = 'Starting the live try-on';
+  paintStage();
+  stopAr();
+  const out = el('to-ai');
+  try {
+    const { startLive } = await import('./tryon-ai.js');
+    ai.session = await startLive({
+      stream: cam.stream, garment, o,
+      onStream: s => { out.srcObject = s; out.play().catch(() => {}); },
+      onTick: left => { ai.left = left; if (cam.mode === 'ai') paintStage(); },
+      onEnd: reason => {
+        ai.session = null; ai.left = null;
+        out.srcObject = null;
+        cam.worn = [];
+        if (cam.mode === 'ai') cam.mode = cam.stream ? 'live' : 'off';
+        paintStage();
+        if (reason === 'time') toast('Your live try-on minute is up. Tap a piece to start again.');
+        else if (reason === 'insufficient_credits') { cam.ai = false; toast('The live try-on is resting. Showing the quick try-on instead.'); }
+        else if (reason !== 'user' && reason !== 'leave') toast('The live try-on stopped. Tap a piece to start again.');
+      },
+    });
+    cam.worn = [o.id];
+    cam.mode = 'ai';
+  } catch (e) {
+    ai.session = null;
+    if (e?.demo) cam.ai = false;
+    toast(e?.daily ? e.message : 'The live try-on did not start. Showing the quick try-on instead.');
+    ai.starting = false;
+    cam.busy = false;
+    paintStage();
+    return wearLive(o);
+  }
+  ai.starting = false;
+  cam.busy = false;
+  paintStage();
 }

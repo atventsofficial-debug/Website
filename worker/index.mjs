@@ -50,7 +50,7 @@ import { mailerOf, passEmail, codeEmail, signInEmail } from './mail.mjs';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
 import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
-import { tryOn, MAX_PHOTO, outfitImg } from './tryon.mjs';
+import { tryOn, MAX_PHOTO, outfitImg, liveToken, liveOn, liveSeconds } from './tryon.mjs';
 import { ChatRoom, cleanName, signTicket, readTicket, shardOf, roomName } from './chat.mjs';
 
 // The live chat's rooms (wrangler.jsonc, durable_objects).
@@ -109,6 +109,12 @@ export default {
       if (path === '/api/me/session') return method === 'POST' ? await meSession(request, env, url) : notAllowed('POST');
       if (path === '/api/me/passes') return method === 'GET' ? await mePasses(request, env) : notAllowed('GET');
       if (path === '/api/outfit-img') return method === 'GET' ? await outfitImg(url, ctx) : notAllowed('GET');
+      if (path === '/api/tryon/live') {
+        if (method === 'GET') return json(200, { on: liveOn(env), seconds: liveSeconds(env) });
+        if (method !== 'POST') return notAllowed('GET, POST');
+        if (await tooMany(env, 'TRYON_LIMIT', request)) return slowDown();
+        return liveToken(env, url, { json, fail });
+      }
       if (path === '/api/tryon') return method === 'POST' ? await tryOnRoute(request, env, url) : notAllowed('POST');
       if (path === '/api/preview') return method === 'GET' ? await songPreview(url, ctx, json) : notAllowed('GET');
       if (path.startsWith('/api/')) return fail(404, 'Not found');

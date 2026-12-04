@@ -45,7 +45,9 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
     // the setlist's song previews play straight from Apple or Deezer (worker/preview.mjs).
     "media-src 'self' blob: https://*.apple.com https://*.dzcdn.net",
     // The live outfit try-on's pose model and its runtime (js/tryon-live.js).
-    `connect-src 'self' ${MEDIAPIPE} https://storage.googleapis.com/mediapipe-models/${ga}${cfReport}`,
+    // The live AI try-on: Decart's API and the LiveKit rooms its video goes through (js/tryon-ai.js).
+    `connect-src 'self' ${MEDIAPIPE} https://storage.googleapis.com/mediapipe-models/ https://*.decart.ai wss://*.decart.ai https://*.livekit.cloud wss://*.livekit.cloud${ga}${cfReport}`,
+    "worker-src 'self' blob:",
     `frame-src ${pay || "'none'"}`,
     "object-src 'none'",
     "base-uri 'self'",
