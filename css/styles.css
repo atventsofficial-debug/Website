@@ -3728,3 +3728,6 @@ html.lang-swap body { opacity: .35; }
   .to-tool span { display: none; }
   .to-tool { width: 44px; padding: 0; justify-content: center; }
 }
+
+/* Anywear's widget (js/tryon.js) only on the try-on page */
+[data-anywear-off] #__decart-tryon-widget { display: none !important; }
