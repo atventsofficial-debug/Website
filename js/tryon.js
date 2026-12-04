@@ -60,6 +60,7 @@ export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
   if (!LOCKED) anywear();
+  root.toggleAttribute('data-locked', LOCKED);
   queueMicrotask(() => { bindCats(); catsEdge(); });
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
