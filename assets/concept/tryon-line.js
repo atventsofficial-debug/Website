@@ -1,5 +1,5 @@
 // Design preview: the outfit try-on as a concert line. Real catalog pieces (js/outfits.js).
-import { ITEMS, LOOKS } from './data.js';
+import { ITEMS, LOOKS } from './data.js?v=4';
 
 const $ = s => document.querySelector(s);
 const byId = Object.fromEntries(ITEMS.map(o => [o.id, o]));
