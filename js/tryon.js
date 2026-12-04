@@ -367,8 +367,10 @@ function freeSpace() {
 // The preview without AI: the drawings laid over the photo where the piece would sit.
 function paintGhosts() {
   el('to-ghosts').innerHTML = cam.ghosts.map(outfit).filter(Boolean).sort((a, b) => order(a) - order(b))
-    .map(o => `<img class="to-ghost to-ghost-${o.cat}" src="assets/outfit/cut/${o.id}.svg" alt="">`).join('');
-  // A real shop product has no drawn cut-out: drop its ghost rather than show a broken image.
+    .map(o => o.img
+      // A shop product has no drawn cut-out: its picture is pinned to the photo as a small card.
+      ? `<img class="to-pin" src="${esc(imgOf(o))}" alt="" referrerpolicy="no-referrer">`
+      : `<img class="to-ghost to-ghost-${o.cat}" src="assets/outfit/cut/${o.id}.svg" alt="">`).join('');
   el('to-ghosts').querySelectorAll('img').forEach(i => i.addEventListener('error', () => i.remove(), { once: true }));
 }
 const order = o => ({ top: 0, outer: 1, hat: 2 }[o.cat] ?? 0);

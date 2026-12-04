@@ -3694,6 +3694,10 @@ html.lang-swap body { opacity: .35; }
 .to-ghosts { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .to-ghosts[hidden] { display: none; }
 .to-ghost { position: absolute; left: 50%; transform: translateX(-50%); }
+/* Preview pins: the pieces as small cards down the right edge of the photo */
+.to-ghosts:has(.to-pin) { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 56px 12px 64px; }
+.to-pin { width: clamp(64px, 18%, 120px); aspect-ratio: 1; object-fit: contain; padding: 6px; border-radius: 8px; background: #fff; box-shadow: 0 10px 20px -10px rgba(0, 0, 0, .7); rotate: 2deg; }
+.to-pin:nth-child(even) { rotate: -2deg; }
 .to-ghost-top { top: 46%; width: 58%; }
 .to-ghost-outer { top: 44%; width: 64%; }
 .to-ghost-hat { top: -2%; width: 30%; }
