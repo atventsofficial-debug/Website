@@ -48,7 +48,7 @@ beforeEach(() => {
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url?.url || url);
     // The shop's product picture, which the Worker fetches itself (not counted as a call).
-    if (u.startsWith('https://www.static-src.com/')) return new Response(new Uint8Array(3000).fill(7), { headers: { 'content-type': 'image/webp' } });
+    if (u.startsWith('https://www.static-src.com/') || u.startsWith('https://static-id.zacdn.com/')) return new Response(new Uint8Array(3000).fill(7), { headers: { 'content-type': 'image/webp' } });
     calls.push({ url: u, init, body: init.body ? JSON.parse(init.body) : null });
     if (answer) return answer(u, init);
     if (u.startsWith('https://generativelanguage.googleapis.com/')) {
@@ -78,9 +78,15 @@ test('every catalog piece has its picture, a shop and words for the AI', () => {
     assert.ok(o.wear && o.wear.length > 10, o.id);
     if (o.img) {
       // A real product: the shop's own picture and page, and its price.
-      assert.match(o.img, /^https:\/\/www\.static-src\.com\/wcsstore\/.+\/catalog\/medium\//, o.id);
-      assert.match(imgOf(o, true), /\/catalog\/full\//, o.id);
-      assert.match(o.url, /^https:\/\/www\.blibli\.com\/p\/[^?#]+\/ps--[A-Z0-9-]+$/, o.id);
+      if (o.shop === 'blibli') {
+        assert.match(o.img, /^https:\/\/www\.static-src\.com\/wcsstore\/.+\/catalog\/medium\//, o.id);
+        assert.match(imgOf(o, true), /\/catalog\/full\//, o.id);
+        assert.match(o.url, /^https:\/\/www\.blibli\.com\/p\/[^?#]+\/ps--[A-Z0-9-]+$/, o.id);
+      } else {
+        assert.equal(o.shop, 'zalora', o.id);
+        assert.match(o.img, /^https:\/\/static-id\.zacdn\.com\/p\/[a-z0-9-]+\.jpg$/, o.id);
+        assert.match(o.url, /^https:\/\/www\.zalora\.co\.id\/p\/[a-z0-9-]+-\d{6,8}$/, o.id);
+      }
       assert.ok(o.price > 0 && o.brand, o.id);
     } else {
       assert.ok(fs.existsSync(path.join(root, 'assets/outfit', `${o.id}.jpg`)), `${o.id}.jpg`);
