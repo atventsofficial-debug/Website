@@ -3607,7 +3607,10 @@ html.lang-swap body { opacity: .35; }
    The catalog on the left, the camera on the right, like a fitting room. On a phone the camera
    comes first and stays in sight at the top while the catalog scrolls under it. */
 .new-tag { background: var(--coral); color: #fff; }
-.to { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr); gap: var(--s6); align-items: start; }
+/* Both columns are one height: the rack scrolls inside its own column, the camera fills its. */
+.to { --to-h: clamp(520px, calc(100svh - 160px), 720px); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr); gap: var(--s6); align-items: stretch; height: var(--to-h); }
+.to-shop { display: flex; flex-direction: column; min-height: 0; }
+.to-shop .to-grid { flex: 1; min-height: 0; max-height: none; }
 .to-shop { min-width: 0; }
 .to-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: var(--s4); }
 .to-seg { display: inline-flex; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); }
@@ -3646,8 +3649,8 @@ html.lang-swap body { opacity: .35; }
 .to-item.is-on { box-shadow: inset 0 0 0 2px var(--coral); }
 .to-item.is-on::after { content: "On you"; position: absolute; top: 28px; right: 14px; padding: 3px 6px; border: 1.5px solid var(--coral); border-radius: 4px; color: var(--coral-3); background: rgba(255, 255, 255, .86); font: 500 11px/1.2 var(--mono); transform: rotate(-6deg); }
 .to-sample { margin-top: var(--s3); }
-.to-side { position: sticky; top: 88px; min-width: 0; display: grid; gap: var(--s4); }
-.to-stage { position: relative; aspect-ratio: 4 / 3; max-height: calc(100svh - 170px); border-radius: var(--r); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #2a2321 0%, #141111 70%); border: 1px solid var(--line); isolation: isolate; }
+.to-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--s4); }
+.to-stage { position: relative; flex: 1; min-height: 0; border-radius: var(--r); overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #2a2321 0%, #141111 70%); border: 1px solid var(--line); isolation: isolate; }
 .to-stage video, .to-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .to-stage video { transform: scaleX(-1); opacity: 0; transition: opacity .3s; }
 .to-stage[data-mode="live"] video, .to-stage[data-mode="result"] video { opacity: 1; }
@@ -3705,7 +3708,8 @@ html.lang-swap body { opacity: .35; }
 .to-privacy { margin: 0; font-size: 12px; line-height: 1.5; }
 
 @media (max-width: 900px) {
-  .to { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .to { grid-template-columns: minmax(0, 1fr); gap: var(--s4); height: auto; }
+  .to-stage { flex: none; }
   .to-side { order: -1; position: static; gap: 10px; }
   .to-stage { aspect-ratio: 3 / 4; max-height: 54svh; scroll-margin-top: 72px; margin: 0 auto; width: 100%; }
   .to-filters { margin-bottom: 10px; }

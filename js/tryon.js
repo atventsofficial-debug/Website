@@ -47,7 +47,6 @@ function shell() {
         <div class="to-cats" role="group" aria-label="Category">${CATS.map(c => `<button type="button" class="to-cat" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}</div>
       </div>
       <ul class="to-grid" id="to-grid"></ul>
-      <p class="fine to-sample">Premium concert pieces from the brands’ official stores on Blibli. Prices as last checked: the shop shows today’s.</p>
     </div>
     <div class="to-side">
       <div class="to-stage" id="to-stage" data-mode="off">
@@ -78,7 +77,6 @@ function shell() {
         <span class="to-badge" id="to-badge" hidden>Preview · AI try-on is being switched on</span>
       </div>
       <div class="to-wear" id="to-wear" hidden></div>
-      <p class="fine to-privacy">Your photo is used only to make this picture: it goes to the AI that puts the clothes on (the free one runs on Hugging Face) and is not kept by Atvents. Colours and fit can differ from the real piece.</p>
     </div>`;
 }
 
