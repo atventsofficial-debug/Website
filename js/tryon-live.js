@@ -151,11 +151,11 @@ export function drawPiece(g, body, o, cut) {
   g.save();
   if (o.cat === 'hat') {
     if (!body.head) { g.restore(); return; }
-    const w = body.head.w * 2.1, h = w * ar;
+    const w = body.head.w * 2.3, h = w * ar;
     g.translate(body.head.x, body.head.y);
     g.rotate(body.angle);
     // The brim sits on the forehead, above the ears.
-    g.drawImage(cut, -w / 2, -h - body.head.w * 0.4, w, h);
+    g.drawImage(cut, -w / 2, -h - body.head.w * 0.28, w, h);
   } else {
     // Sized by length first (collar to hips, a dress to the knees), then kept no wider than
     // the arms can carry: a flat-lay picture is often as wide as it is long.
