@@ -11,7 +11,7 @@ import { waTiles } from './fans.js';
 import { justBought, buyUrl, buyAttrs, buyLink, travelUrl, TRAVEL, passes, activePass, upgradable, plusOnSale, claim, holdPass, refresh, passLink, clicksFor, STATUS, markVerified, sendCode, useCode } from './passes.js';
 import { checkClaim, formatFee } from './rules.js';
 import { PLUS_FEE, UPGRADE_FEE, PAY_MINUTES, line, email as cleanEmail, isEmail, planOf, feeOf, normalFee, promoOn } from './order.js';
-import { promo, wasFee, promoTag, takePromo, promoChanged } from './promo.js';
+import { promo, taken, wasFee, promoTag, takePromo, promoChanged } from './promo.js';
 import { signIn, PROVIDERS } from './sso.js';
 import { TIERS, STAR } from './logomotion.js';
 import { bindPeek } from './peek.js';
@@ -1152,11 +1152,11 @@ function orderCard(p, way, { go = false } = {}) {
       ${payNotes('co-sum-notes')}` : ''}
     </aside>`;
 }
-// Under the order: before it is made, how many promo slots are left and that one is held when
+// Under the order: before it is made, how many promo slots are claimed and that one is held when
 // Pay is pressed; once made, that the promo price is this order's while it is paid in time.
 const promoNote = p => (Number.isInteger(p?.amount)
   ? `<p class="co-promo-note">${icon('i-lock')}<span data-id="Harga promo sudah terkunci untuk pesanan ini. Selesaikan pembayaran sebelum waktunya habis.">The promo price is held for this order. Pay before the time runs out to keep it.</span></p>`
-  : `<p class="co-promo-note" data-promo-low>${icon('i-clock')}<span><b class="mono" data-promo-left>${Number(promo.left).toLocaleString('id-ID')}</b> <span data-id="kuota promo tersisa. Harga terkunci saat kamu menekan Bayar.">promo slots left. Your price is held the moment you press Pay.</span></span></p>`);
+  : `<p class="co-promo-note" data-promo-low>${icon('i-clock')}<span><b class="mono" data-promo-taken>${taken().toLocaleString('id-ID')}</b> <span data-id="dari">of</span> <span data-promo-quota>${Number(promo.quota).toLocaleString('id-ID')}</span> <span data-id="kuota promo sudah diambil. Harga terkunci saat kamu menekan Bayar.">promo slots claimed. Your price is held the moment you press Pay.</span></span></p>`);
 const wayLine = way => (way ? `${logos(way)}<span>Paying with <b>${esc(wayName(way))}</b></span>` : '<span class="co-sum-none">Choose a way to pay</span>');
 // "Pay Rp25.000" beside the total on a laptop, "Pay with BCA" on a phone's bar.
 const goButton = (way, p = unlock.data) => `<button class="btn btn-coral btn-block co-go" type="button" id="pay-go" aria-disabled="${way ? 'false' : 'true'}"><span class="co-go-wide">Pay ${formatFee(orderFee(p))}</span><span class="co-go-narrow">${way ? esc(way.id === 'card' ? 'Pay by card' : `Pay with ${way.name}`) : 'Pay'}</span>${icon('i-arrow')}</button>`;
@@ -1269,7 +1269,7 @@ async function chooseWay(form, method, btn) {
   let leaving = false;   // the buttons stay off while the next screen loads
   try {
     const p = await state.store.pay({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name, email: data.email, consent: true, method, plan: data.plan, expect: orderFee(data), ...(data.upgrade ? { upgrade: data.upgrade, upgradeToken: data.upgradeToken } : {}) });
-    // A promo slot may now be held for this order: the slots left go down for everyone.
+    // A promo slot may now be held for this order: the slots claimed go up for everyone.
     promoChanged();
     if (state.store.live) {
       const held = holdPass(p);
