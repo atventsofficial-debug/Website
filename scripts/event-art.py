@@ -120,4 +120,7 @@ if __name__ == '__main__':
     os.makedirs(os.path.join(OUT, 'card'), exist_ok=True)
     save(veil(draw(card, 800, 1120, o.card, o.at, bg=im, to=o.to)), os.path.join(OUT, 'card', o.key), 480, 76)
     if o.wide:
-        save(draw(im, 1200, 800), os.path.join(OUT, o.wide), 640, 76)
+        wide = draw(im, 1200, 800)
+        save(wide, os.path.join(OUT, o.wide), 640, 76)
+        # The phone lists show it 108 px wide: a 360 px copy (js/media.js, cardImg).
+        wide.resize((360, 240), Image.LANCZOS).save(os.path.join(OUT, f'{o.wide}-360.webp'), quality=78, method=6)

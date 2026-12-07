@@ -6,7 +6,7 @@
 // tiket.com. They belong to the promoters: before launch, use the files from their media
 // kits, with permission.
 // To add one: put a 3:2 file in assets/events/ (1200 px wide, with a -640 copy, or one 480 px
-// file marked `w: 480`), a 5:7 one in assets/events/card/ (800 px wide, with a -480 copy, named
+// file marked `w: 480`; either way with a 360 px -360 copy for the phone lists), a 5:7 one in assets/events/card/ (800 px wide, with a -480 copy, named
 // after the key), add a line here, then `image: '<key>'` on the event, and run
 // scripts/mail-art.py for the pass email's JPEG copy. A poster of another shape goes whole
 // into both, over a blurred copy of itself. `pos` is the part to keep when a square thumbnail
@@ -124,9 +124,11 @@ export function cardImg(e, alt) {
   // bigger screens. Its `sizes` under-states the card's width like the covers' (smallOf above),
   // so phones take the 640 px file: with 100vw every phone took the 1200 px one, about 1.4 MB
   // for the home page's list.
+  // On a phone the lists show it 108 px wide (css/mobile.css), so the 360 px copy (made beside
+  // every poster) covers screens up to 3x; 50vw sent the 640 px one, three times the bytes.
   const full = c.src.replace(/\.webp$/, '');
-  const phone = c.w ? `${c.src} ${c.w}w` : `${full}-640.webp 640w, ${c.src} 1200w`;
-  return `<picture><source media="(max-width: 760px)" srcset="${phone}" sizes="50vw"><img class="cover-img cover-image" src="${src}-480.webp${v}" srcset="${src}-480.webp${v} 480w, ${src}.webp${v} 800w" sizes="(max-width: 640px) 92vw, 360px" alt="${c.alt.replace(/"/g, '&quot;')}" loading="lazy" decoding="async"></picture>`;
+  const phone = `${full}-360.webp 360w, ${c.w ? `${c.src} ${c.w}w` : `${full}-640.webp 640w, ${c.src} 1200w`}`;
+  return `<picture><source media="(max-width: 760px)" srcset="${phone}" sizes="108px"><img class="cover-img cover-image" src="${src}-480.webp${v}" srcset="${src}-480.webp${v} 480w, ${src}.webp${v} 800w" sizes="(max-width: 640px) 92vw, 360px" alt="${c.alt.replace(/"/g, '&quot;')}" loading="lazy" decoding="async"></picture>`;
 }
 
 // The poster, small, beside the order in the checkout. Empty for a concert without one.
@@ -147,10 +149,13 @@ export function posterImg(e) {
 // assets/events/thumb/: the picture with any blurred padding cut off, so `cover` never shows
 // a band. A portrait poster is cut to the poster; every other picture is the 3:2 file, kept at `pos`.
 const TALL = new Set(['jkt48-15th', 'hunger-games-sunrise', 'godzilla-minus-zero', 'ramayana-directors-cut', 'gak-ada-matinya', 'seporsi-mie-ayam', 'blue-lock', 'laut-bercerita', 'hamka-awal-mula', 'people-pleaser']);
-export function coverThumb(e, cls = 'cover-thumb') {
+// `small`: shown at most about 56 px across (a round avatar), so the half-size copy
+// (<name>-sm.webp, beside each thumbnail) is enough up to 3x screens.
+export function coverThumb(e, cls = 'cover-thumb', { small = false } = {}) {
   if (!e?.image || !Object.hasOwn(IMAGES, e.image)) return '';
   const pos = TALL.has(e.image) ? '50% 30%' : IMAGES[e.image].pos || '50% 50%';
-  return `<img class="${cls}" src="assets/events/thumb/${e.image}.webp" style="object-position:${pos}" alt="" loading="lazy" decoding="async">`;
+  const f = `assets/events/thumb/${e.image}`;
+  return `<img class="${cls}" src="${small ? `${f}-sm` : f}.webp" style="object-position:${pos}" alt="" loading="lazy" decoding="async">`;
 }
 
 // The artwork itself, sharp and uncropped, with its credit: on the event page.
@@ -159,5 +164,7 @@ export function posterFig(e) {
   const c = IMAGES[e.image];
   // On the image, short: the source only. The full credit (owner, author, licence) stays on hover and for screen readers.
   const src = (c.credit.match(/via (.+)$/) || [, c.credit])[1];
-  return `<figure class="ev-poster"><img src="${c.src}" alt="${c.alt.replace(/"/g, '&quot;')}" decoding="async"><figcaption title="${c.credit.replace(/"/g, '&quot;')}"><span aria-hidden="true">Source: ${src}</span><span class="sr-only">${c.credit}</span></figcaption></figure>`;
+  // Its size up front (every poster is 3:2), so the page does not jump when it arrives.
+  const w = c.w || 1200;
+  return `<figure class="ev-poster"><img src="${c.src}" width="${w}" height="${Math.round(w / 1.5)}" alt="${c.alt.replace(/"/g, '&quot;')}" decoding="async"><figcaption title="${c.credit.replace(/"/g, '&quot;')}"><span aria-hidden="true">Source: ${src}</span><span class="sr-only">${c.credit}</span></figcaption></figure>`;
 }
