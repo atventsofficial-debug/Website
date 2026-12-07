@@ -3,6 +3,7 @@
 // viewer in viewer.js.
 import { formatRpShort, crowdSeats, REAL_KEYS } from './layouts.js';
 import { loadScene3d } from './viewer.js';
+import { HERO_STILLS, HERO_STILL_W } from './herostills.js';
 import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice, isConcert, demoFor, onTiket, sellerOf, saleInfo, EVENT_TYPES, typeOf, optionsOf, isCard } from './events.js';
 import { cardImg, eventImg, kindCover, posterFig, posterImg, thumbImg, coverThumb } from './media.js';
 import { picker } from './picker.js';
@@ -300,7 +301,7 @@ function renderCalendar() {
   const first = new Date(Date.UTC(y, m - 1, 1)), lead = (first.getUTCDay() + 6) % 7;
   const daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const cells = Math.ceil((lead + daysIn) / 7) * 7;
-  const av = e => `<span class="cal-av">${coverThumb(e) || `<b>${esc(e.title.slice(0, 1))}</b>`}</span>`;
+  const av = e => `<span class="cal-av">${coverThumb(e, 'cover-thumb', { small: true }) || `<b>${esc(e.title.slice(0, 1))}</b>`}</span>`;
   let grid = '';
   for (let i = 0; i < cells; i++) {
     const d = new Date(Date.UTC(y, m - 1, 1 - lead + i)), key = d.toISOString().slice(0, 10), out = d.getUTCMonth() !== m - 1;
@@ -479,39 +480,93 @@ export function renderConcerts() {
 // ---------------------------------------------------------------- concert page
 
 // The concert page hero: the whole venue in 3D from above, the show's poster on the stage
-// screens, turning slowly. The cover image stays behind it until the venue is built, and for
-// visitors saving data. One scene at a time; leaving the page or opening another drops it.
-const evHero = { scene: null, id: '' };
+// screens. It is a still picture, not a live scene: a whole venue drawn 30 times a second
+// behind a page being read and scrolled is what made the hero stutter, and it kept the
+// graphics chip busy the whole visit. The stills are baked ahead (scripts/bake-heroes.mjs,
+// js/herostills.js) and load like any picture, so the page never fetches the 3D code for
+// them. A show with no baked still yet has one drawn in the browser once, after the page has
+// loaded, and the scene is thrown away the moment the picture is taken. Phones keep the cover.
+const evHero = { id: '', url: '' };
 export function stopEventHero() {
-  evHero.scene?.dispose();
-  evHero.scene = null;
   evHero.id = '';
+  if (evHero.url) URL.revokeObjectURL(evHero.url);
+  evHero.url = '';
+}
+// The still's look: darker and a little less saturated, so the title reads on it.
+export const HERO_GRADE = 'brightness(0.62) saturate(0.9)';
+// Draws the venue once into `box` and returns the frame as a 2D canvas, graded. Also used by
+// scripts/bake-heroes.mjs (through window.atventsBakeHero, with ?bake in the address).
+export async function drawHeroStill(id, box, { level = 1 } = {}) {
+  const { SeatScene } = await loadScene3d();
+  const scene = new SeatScene(box, { interactive: false, labels: false, quality: QUALITY, maxLevel: level, fps: 30 });
+  try {
+    const venue = getEvent(id);
+    if (!(await scene.load(venue, crowdSeats(venue)))) return null;
+    // A few frames, so the screens' artwork and the crowd are all in.
+    for (let i = 0; i < 6; i++) await new Promise(r => requestAnimationFrame(r));
+    scene.setPaused(true);
+    // Draws one frame now and copies it in the same task, before the browser clears it.
+    scene.lastFrame = -1e9;
+    scene.frame(performance.now());
+    const src = scene.renderer.domElement, out = document.createElement('canvas');
+    out.width = src.width; out.height = src.height;
+    const g = out.getContext('2d');
+    g.filter = HERO_GRADE;
+    g.drawImage(src, 0, 0);
+    return out;
+  } finally {
+    scene.dispose();
+  }
+}
+if (new URLSearchParams(location.search).has('bake')) {
+  window.atventsBakeHero = async (id, level = 2) => {
+    const shot = await drawHeroStill(id, $('#ev-hero-3d'), { level });
+    if (!shot) return null;
+    const sized = w => {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = Math.round(shot.height * w / shot.width);
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(shot, 0, 0, c.width, c.height);
+      return c;
+    };
+    // The crowd is fine grain that costs bytes: under the dark grade and the title, these qualities look the same as higher ones.
+    return { full: shot.toDataURL('image/webp', 0.66), 1920: sized(1920).toDataURL('image/webp', 0.68), 1280: sized(1280).toDataURL('image/webp', 0.72), w: shot.width, h: shot.height };
+  };
 }
 async function startEventHero(id) {
   stopEventHero();
-  // Phones keep the cover picture: a second live venue behind a page being scrolled is what
-  // makes them stutter, and the 3D view itself is one tap away.
+  if (HERO_STILLS[id] || new URLSearchParams(location.search).has('bake')) return;
   if (navigator.connection?.saveData || matchMedia('(max-width: 760px)').matches) return;
   evHero.id = id;
-  // After the page has loaded and the browser is idle: the 3D never holds up the page.
+  // After the page has loaded and the browser is idle: drawing the venue never holds up the page.
   if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
-  await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 1500 }));
-  if (evHero.id !== id) return;
-  let SeatScene;
-  try { ({ SeatScene } = await loadScene3d()); } catch { return; }
+  await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 2000 }));
   const box = $('#ev-hero-3d');
   if (evHero.id !== id || !box) return;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const scene = evHero.scene = new SeatScene(box, { interactive: false, labels: false, quality: QUALITY, maxLevel: 1, fps: 30, drift: still ? 0 : 0.04 });
-  const venue = getEvent(id);
-  const ok = await scene.load(venue, crowdSeats(venue));
-  if (!ok || evHero.scene !== scene) return;
-  box.classList.add('is-on');
-  $('#ev-hero')?.classList.add('has-3d');
-  if (!still) {
-    const turn = () => { if (evHero.scene === scene) { scene.orbit(24, 14); setTimeout(turn, 14500); } };
-    setTimeout(turn, 400);
-  }
+  let shot;
+  try { shot = await drawHeroStill(id, box); } catch { return; }
+  if (!shot || evHero.id !== id) return;
+  const blob = await new Promise(r => shot.toBlob(r, 'image/webp', 0.82));
+  if (!blob || evHero.id !== id) return;
+  evHero.url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.className = 'ev-still';
+  img.alt = '';
+  img.src = evHero.url;
+  await img.decode().catch(() => {});
+  if (evHero.id !== id) return;
+  box.replaceChildren(img);
+  requestAnimationFrame(() => { box.classList.add('is-on'); $('#ev-hero')?.classList.add('has-3d'); });
+}
+
+// The baked still of a show's hero, for screens wider than a phone; '' when it has none.
+function heroStillPic(id, label) {
+  const v = HERO_STILLS[id];
+  if (!v) return '';
+  const f = `assets/hero/events/${id}`;
+  // Phones get a 1-pixel stand-in: they keep the cover, and never fetch the still.
+  return `<picture class="ev-still-pic"><source media="(min-width: 761px)" srcset="${f}-1280.webp?v=${v} 1280w, ${f}-1920.webp?v=${v} 1920w, ${f}.webp?v=${v} ${HERO_STILL_W}w" sizes="100vw"><img class="ev-still" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="${label}" fetchpriority="high" decoding="async"></picture>`;
 }
 
 export function renderEvent(id) {
@@ -522,9 +577,12 @@ export function renderEvent(id) {
   const opts = optionsOf(e);
   const poster = posterFig(e);
   $('#ev-hero').classList.toggle('has-poster', !!poster);
+  $('#ev-hero').classList.toggle('has-still', !!HERO_STILLS[id]);
+  $('#ev-hero').classList.remove('has-3d');
   $('#ev-hero').innerHTML = `
     <div class="hero-bg">
       ${eventImg(e, `${v.name}, ${v.city}`, { eager: true })}
+      ${heroStillPic(id, `3D view of ${esc(v.name)} from above, with the stage for ${esc(e.title)}`)}
       <div class="hero-canvas ev-hero-3d" id="ev-hero-3d" role="img" aria-label="3D view of ${esc(v.name)} from above, with the stage for ${esc(e.title)}"></div>
       <i class="hero-shade" aria-hidden="true"></i>
     </div>

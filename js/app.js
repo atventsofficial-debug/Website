@@ -228,7 +228,7 @@ async function route() {
   switch (r.view) {
     case 'home': renderHome(); startHero(); break;
     case 'concerts': renderConcerts(); break;
-    case 'event': renderEvent(r.id); loadScene3d().catch(() => {}); break;   // likely next: the 3D venue
+    case 'event': renderEvent(r.id); warm3d(); break;   // likely next: the 3D venue
     case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: state.page, tour: r.tour }); break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
     case 'tryon': import('./tryon.js').then(m => m.renderTryOn()).catch(() => toast('The try-on did not load. Refresh the page.')); break;
@@ -248,6 +248,16 @@ async function route() {
   const target = document.getElementById(r.anchor || r.focus || '');
   if (target && !target.hidden) requestAnimationFrame(() => target.scrollIntoView());
   else if (prev !== r.view || r.view !== 'concerts') pageToTop();
+}
+
+// The 3D code (about half a megabyte) is the likely next step from a concert page, so it is
+// fetched ahead, but only once the page has loaded and the browser is idle: fetched with the
+// page, it competed with the hero picture and the fonts, and parsing it held up a phone's first
+// taps. Not for visitors saving data; they fetch it when they open the 3D.
+function warm3d() {
+  if (navigator.connection?.saveData) return;
+  const go = () => (window.requestIdleCallback || setTimeout)(() => loadScene3d().catch(() => {}), { timeout: 4000 });
+  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 }
 
 window.atvents = state;   // for the browser console

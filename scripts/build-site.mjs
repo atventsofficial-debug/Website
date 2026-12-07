@@ -32,6 +32,35 @@ fs.cpSync(path.join(root, 'assets'), path.join(out, 'assets'), { recursive: true
 // robots.txt and sitemap.xml: for Google Search Console and other crawlers.
 for (const name of ['favicon.ico', 'site.webmanifest', 'robots.txt', 'sitemap.xml']) fs.cpSync(path.join(root, name), path.join(out, name));
 
+// A concert page's hero picture is named only once the scripts have drawn the page, so the
+// browser met it late: on a phone about four seconds after the page arrived. This bit of
+// script, put before the opening animation's (it runs in <head>), asks for it at once: the
+// baked 3D still on a wider screen (js/herostills.js), the cover on a phone. Its addresses
+// are the ones the page then uses (js/pages.js heroStillPic, js/media.js coverImg), so the
+// browser uses what it already has.
+async function heroHint() {
+  const { EVENTS } = await import('../js/events.js');
+  const { cover } = await import('../js/media.js');
+  const { HERO_STILLS, HERO_STILL_W } = await import('../js/herostills.js');
+  const map = {};
+  for (const e of EVENTS) {
+    const c = cover(e.image || e.photo, e.venue), v = HERO_STILLS[e.id];
+    map[e.id] = v ? [c.src, v] : [c.src];
+  }
+  return `(function () {
+  var m = /^#event-([\\w-]+)/.exec(location.hash), d = m && ${JSON.stringify(map)}[m[1]];
+  if (!d) return;
+  var l = document.createElement('link'), f = 'assets/hero/events/' + m[1];
+  l.rel = 'preload'; l.as = 'image'; l.setAttribute('fetchpriority', 'high');
+  if (d[1] && window.matchMedia && matchMedia('(min-width: 761px)').matches) {
+    l.setAttribute('imagesrcset', f + '-1280.webp?v=' + d[1] + ' 1280w, ' + f + '-1920.webp?v=' + d[1] + ' 1920w, ' + f + '.webp?v=' + d[1] + ' ${HERO_STILL_W}w');
+    l.setAttribute('imagesizes', '100vw');
+  } else l.href = d[0];
+  document.head.appendChild(l);
+})();
+`;
+}
+
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // /auth: where Google and Microsoft send the fan back after signing in (js/sso.js).
 let auth = fs.readFileSync(path.join(root, 'auth.html'), 'utf8');
@@ -57,7 +86,7 @@ try {
   const swap = (from, to) => { if (!html.includes(from)) throw new Error(`index.html has no ${from}`); html = html.replace(from, to); };
   // The opening animation's script (js/intro.js) runs in <head> before the page draws, so it
   // stays out of the bundle: a small file of its own, hashed like the rest.
-  const intro = await esbuild.transform(fs.readFileSync(path.join(root, 'js/intro.js'), 'utf8'), { loader: 'js', minify: true, target: 'es2015' });
+  const intro = await esbuild.transform((await heroHint()) + fs.readFileSync(path.join(root, 'js/intro.js'), 'utf8'), { loader: 'js', minify: true, target: 'es2015' });
   const introName = `intro-${crypto.createHash('sha256').update(intro.code).digest('hex').slice(0, 10)}.js`;
   fs.writeFileSync(path.join(out, 'js', introName), intro.code);
   swap('src="js/intro.js"', `src="js/${introName}"`);

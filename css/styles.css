@@ -2103,15 +2103,25 @@ body { counter-reset: sec; }
 .gate-act { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 @media (max-width: 700px) { .gate-act { justify-content: stretch; } .gate-act > * { flex: 1 1 100%; justify-content: center; } }
 
-/* Concert page hero: the venue in 3D from above, fading in over the cover once built */
+/* Concert page hero: a still of the venue in 3D from above (pages.js, startEventHero), baked
+   ahead (.ev-still-pic) or drawn once in the browser (.ev-hero-3d), over the cover. It drifts
+   slowly on the compositor alone (a transform), so it costs the page nothing while it moves. */
 .ev-hero-3d { z-index: 1; opacity: 0; transition: opacity 1.2s ease; }
 .ev-hero-3d.is-on { opacity: 1; }
 .ev-hero-3d canvas { display: block; width: 100% !important; height: 100% !important; }
+.ev-still-pic { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+.ev-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; transform: scale(1.06); animation: ev-drift 32s ease-in-out infinite alternate; will-change: transform; }
+@keyframes ev-drift { from { transform: scale(1.06) translate3d(-1.2%, 0.4%, 0); } to { transform: scale(1.06) translate3d(1.2%, -0.4%, 0); } }
+@media (prefers-reduced-motion: reduce) { .ev-still { animation: none; } }
+@media (max-width: 760px) { .ev-still-pic { display: none; } }
 .ev-hero.has-3d .hero-bg .cover-img, .ev-hero.has-3d .hero-bg .cover-image { opacity: 0; transition: opacity 1.2s ease; }
 .ev-hero .hero-shade { z-index: 2; }
-.ev-hero.has-3d .hero-shade { background: linear-gradient(180deg, rgba(10, 10, 10, 0.55) 0%, rgba(10, 10, 10, 0.05) 30%, rgba(10, 10, 10, 0.1) 55%, rgba(10, 10, 10, 0.92) 100%); }
-.ev-hero-3d.is-on { filter: brightness(0.62) saturate(0.9); }
 .ev-hero.has-3d .hero-shade { background: linear-gradient(90deg, rgba(10,10,10,0.75) 0%, rgba(10,10,10,0.2) 45%, rgba(10,10,10,0) 70%), linear-gradient(180deg, rgba(10,10,10,0.5) 0%, rgba(10,10,10,0) 30%, rgba(10,10,10,0.15) 60%, rgba(10,10,10,0.95) 100%); }
+/* A baked still is there from the first paint: no blurred cover under it, no fade. */
+@media (min-width: 761px) {
+  .ev-hero.has-still .hero-bg .cover-img, .ev-hero.has-still .hero-bg .cover-image { visibility: hidden; }
+  .ev-hero.has-still .hero-shade { background: linear-gradient(90deg, rgba(10,10,10,0.75) 0%, rgba(10,10,10,0.2) 45%, rgba(10,10,10,0) 70%), linear-gradient(180deg, rgba(10,10,10,0.5) 0%, rgba(10,10,10,0) 30%, rgba(10,10,10,0.15) 60%, rgba(10,10,10,0.95) 100%); }
+}
 
 /* ---------------------------------------------------------------- ticket sale date
    The hero card counts down to the opening of the ticket sale, or says since when it is open. */

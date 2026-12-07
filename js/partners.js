@@ -26,17 +26,29 @@ export function renderPartners() {
 
   $('#partner-use-list').innerHTML = USES.map(u => `<li><span class="feat-ic">${icon(u.ic)}</span><h3>${esc(u.title)}</h3><p>${esc(u.text)}</p></li>`).join('');
 
+  // The seat maps need every seat of nine venues laid out: about a second and a half of a
+  // phone's CPU, which held up the whole page. The cards go in with an empty map of the same
+  // size, and each map is drawn when its card nears the screen, one per idle moment.
   $('#partner-demos').innerHTML = DEMOS.map((d, i) => {
-    const v = getEvent(d.id);
     return `<a class="venue" href="#demo-${d.venue}">
-      ${dotMap(v)}
+      <svg class="tpl-map" viewBox="0 0 400 300" aria-hidden="true" data-demo="${esc(d.id)}"></svg>
       <div class="venue-body">
-        <span class="venue-n">0${i + 1} · ${n(v.seats.length)} seats</span>
+        <span class="venue-n">0${i + 1} · ${n(seatCount(d.venue))} seats</span>
         <h3>${esc(d.title)}</h3>
         <p>${esc(d.blurb)}</p>
         <div class="venue-foot"><span>Open the demo</span><span class="go">${icon('i-arrow')}</span></div>
       </div></a>`;
   }).join('');
+
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 30));
+  const seen = new IntersectionObserver(list => {
+    for (const en of list) {
+      if (!en.isIntersecting) continue;
+      seen.unobserve(en.target);
+      idle(() => { en.target.outerHTML = dotMap(getEvent(en.target.dataset.demo)); });
+    }
+  }, { rootMargin: '400px 0px' });
+  document.querySelectorAll('#partner-demos svg[data-demo]').forEach(m => seen.observe(m));
 
   $('#partner-plans').innerHTML = PLANS.map((p, i) => `
     <article class="plan${p.style ? ` plan-${p.style}` : ''}">
