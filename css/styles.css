@@ -2327,16 +2327,16 @@ body { font-family: var(--font); font-feature-settings: "cv11", "ss01"; }
 .pl-gets li:first-child { border-top-color: transparent; }
 .pl-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: rgba(236, 84, 70, 0.12); flex: none; }
 .pl-ic svg { width: 18px; height: 18px; color: var(--coral); }
-/* Each feature as a glass icon, the way a stage light shines through a lens: a coloured
-   shape at the back (--ic to --ic2, the feature's own pair, warm stage colours and the
-   light-stick hues), a frosted pane over it that blurs it, and the line icon in white on
-   the pane. The tick over Plus's list stays a plain coral tile. */
+/* Each feature as a liquid-glass icon: a clear pane with a bright rim where the light
+   bends round its edge, a glow of the feature's own colour pooling at its foot, and the
+   line icon lit in that colour (--ic to --ic2, warm stage colours and the light-stick
+   hues). The tick over Plus's list stays a plain coral tile. */
 .pl-gets li { --ic: #ff8a5c; --ic2: #e0362c; }
 .pl-gets li .pl-ic { position: relative; isolation: isolate; width: 44px; height: 44px; border-radius: 0; background: none; box-shadow: none; }
-.pl-gets li .pl-ic::before { content: ""; position: absolute; z-index: 0; top: 2px; right: 2px; width: 26px; height: 26px; border-radius: 9px; background: linear-gradient(140deg, var(--ic), var(--ic2)); box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--ic2) 70%, transparent); transform: rotate(12deg); transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
-.pl-gets li .pl-ic::after { content: ""; position: absolute; z-index: 1; left: 2px; bottom: 2px; width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(150deg, rgba(255, 255, 255, 0.32), color-mix(in srgb, var(--ic) 14%, rgba(255, 255, 255, 0.05)) 65%); -webkit-backdrop-filter: blur(5px) saturate(1.6); backdrop-filter: blur(5px) saturate(1.6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 1px 0 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 6px 14px -6px rgba(0, 0, 0, 0.6); }
-.pl-gets li .pl-ic svg { position: absolute; z-index: 2; left: 10px; bottom: 9px; width: 18px; height: 18px; color: #fff; filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--ic2) 80%, transparent)); }
-.pl-gets li:hover .pl-ic::before, .pl-gets li.is-peek .pl-ic::before { transform: rotate(0deg) translate(1px, -1px) scale(1.06); }
+.pl-gets li .pl-ic::before { content: ""; position: absolute; z-index: 0; inset: 3px; border-radius: 13px; background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--ic) 45%, transparent), transparent 60%), linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)); -webkit-backdrop-filter: blur(6px) saturate(1.5); backdrop-filter: blur(6px) saturate(1.5); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.75), inset 0 -1.5px 0 color-mix(in srgb, var(--ic) 70%, transparent), inset 1.5px 0 0 rgba(255, 255, 255, 0.28), inset -1.5px 0 0 rgba(255, 255, 255, 0.12), 0 10px 18px -10px color-mix(in srgb, var(--ic) 80%, transparent); transition: box-shadow .25s; }
+.pl-gets li .pl-ic::after { content: ""; position: absolute; z-index: 1; left: 8px; right: 8px; top: 5px; height: 9px; border-radius: 8px; background: linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0)); }
+.pl-gets li .pl-ic svg { position: absolute; z-index: 2; left: 12px; top: 12px; width: 20px; height: 20px; color: var(--ic); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ic) 70%, transparent)); }
+.pl-gets li:hover .pl-ic::before, .pl-gets li.is-peek .pl-ic::before { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1.5px 0 var(--ic), inset 1.5px 0 0 rgba(255, 255, 255, 0.35), inset -1.5px 0 0 rgba(255, 255, 255, 0.18), 0 10px 22px -8px var(--ic); }
 .pl-gets li[data-peek="tour"] { --ic: #ff9a6b; --ic2: #e0362c; }
 .pl-gets li[data-peek="story"] { --ic: #ff7ab8; --ic2: #c2187a; }
 .pl-gets li[data-peek="capture"] { --ic: #ffd46e; --ic2: #f07a12; }
@@ -2376,9 +2376,9 @@ body { font-family: var(--font); font-feature-settings: "cv11", "ss01"; }
   .pl-ic { width: 30px; height: 30px; border-radius: 8px; }
   .pl-ic svg { width: 16px; height: 16px; }
   .pl-gets li .pl-ic { width: 38px; height: 38px; }
-  .pl-gets li .pl-ic::before { width: 22px; height: 22px; border-radius: 8px; }
-  .pl-gets li .pl-ic::after { width: 28px; height: 28px; border-radius: 9px; }
-  .pl-gets li .pl-ic svg { left: 9px; bottom: 8px; width: 16px; height: 16px; }
+  .pl-gets li .pl-ic::before { border-radius: 11px; }
+  .pl-gets li .pl-ic::after { left: 7px; right: 7px; top: 4px; height: 8px; }
+  .pl-gets li .pl-ic svg { left: 10px; top: 10px; width: 18px; height: 18px; }
   .pl-tx small { display: none; }
   .pl-fine { margin: 0; }
 }
