@@ -15,6 +15,7 @@ import { whenOf, isOver } from './when.js';
 import { buyLink, activePass, openPass, passes, canView, plusPass, plusOnSale, upgradable, toggleSeat, STATUS, refresh } from './passes.js';
 import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } from './seatflip.js';
 import { $, esc, icon, state, QUALITY, spotStats, share, toast } from './ui.js';
+import { plusList } from './plusfeatures.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
 import { startIntro, endIntro } from './coach.js';
@@ -354,7 +355,7 @@ export function paintViewer() {
     : p?.status === 'confirmed' && p.plan === 'plus' ? `
       <p class="eyebrow">Your 3D Pass Plus</p>
       <h2>Your seat is ready</h2>
-      <p>Take the tour to the view from your seat, with show mode, the setlist, eye height and directions. Tap any other seat, then Compare on its card, to set it beside yours.</p>
+      <p>Take the tour to the view from your seat, with ${plusList(v)}. Tap any other seat, then Compare on its card, to set it beside yours.</p>
       <div class="row-btns"><a class="btn btn-coral btn-sm" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a></div>
       ${matesBlock(p, { cats: v.catById })}`
     : p?.status === 'confirmed' ? `
@@ -384,7 +385,7 @@ export function paintViewer() {
       <h2>Look round, then sit down</h2>
       <p>Anyone can look round from above. The view from your own seat opens with a 3D pass: fill in your seat, your name and your email, and pay ${formatFee()}.</p>
       <div class="row-btns"><a class="btn btn-coral btn-sm" href="#unlock-${e.id}">Unlock · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line btn-sm')}</div>
-      ${plusOnSale() ? `<p class="plus-note">${icon('i-eye')}<span>Still choosing? <a class="u" href="#plus-${e.id}">3D Pass Plus</a> adds show mode, the setlist, eye height and directions for ${formatFee(PLUS_FEE)}.</span></p>` : ''}`;
+      ${plusOnSale() ? `<p class="plus-note">${icon('i-eye')}<span>Still choosing? <a class="u" href="#plus-${e.id}">3D Pass Plus</a> adds ${plusList(v)} for ${formatFee(PLUS_FEE)}.</span></p>` : ''}`;
   renderCats();
   state.scene?.setMine(markedIds());
   if (state.viewing) fillSeatCard(state.viewing);
@@ -444,7 +445,7 @@ function setMode(mode, seat) {
 function upgradeBlock(e) {
   const up = upgradable(e.id);
   return up && !isOver(e) ? `<div class="plus-up">
-      <p><b>More from your seat</b><span>Upgrade to 3D Pass Plus for show mode, the setlist, eye height and directions. You pay only the difference.</span></p>
+      <p><b>More from your seat</b><span>Upgrade to 3D Pass Plus for ${plusList(state.venue)}. You pay only the difference.</span></p>
       <a class="btn btn-line btn-sm" href="#upgrade-${esc(up.id)}">Upgrade · ${formatFee(UPGRADE_FEE)} ${icon('i-arrow')}</a></div>` : '';
 }
 
@@ -977,6 +978,9 @@ function syncDock() {
     const o = $(DOCK[b.dataset.dock]);
     if (!o) { b.hidden = true; return; }
     b.hidden = o.hidden;
+    // Show mode is Match mode at a match: the row takes the button's own name.
+    const t = o.querySelector('.sq-t'), bt = b.querySelector('.dock-t');
+    if (t && bt && bt.textContent !== t.textContent) bt.textContent = t.textContent;
     for (const c of ['is-on', 'is-locked', 'is-playing']) b.classList.toggle(c, o.classList.contains(c));
     for (const a of ['aria-expanded', 'aria-pressed', 'aria-label']) { const val = o.getAttribute(a); if (val === null) b.removeAttribute(a); else b.setAttribute(a, val); }
   });

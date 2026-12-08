@@ -698,6 +698,7 @@ export class SeatScene {
     // The players, fighters, referees and umpires the venue put on its pitch, court or cage.
     this.cast?.dispose();
     this.cast = this.castSpec ? new Cast(this.scene, this.bandMat(), this.castSpec, bandRnd) : null;
+    if (this.play === false) this.cast?.setMoving(false);
     this.crowd = [];
   }
 
@@ -1653,7 +1654,14 @@ export class SeatScene {
     u.uStickMix.value = o.mix;
     u.uStickFx.value = { beat: 0, steady: 1, wave: 2 }[o.fx] ?? 0;
     u.uStickAll.value = o.ocean;
+    if (u.uCheer) u.uCheer.value = o.cheer || 0;
     u.uStage.value.set(this.focus?.x || 0, this.focus?.z || 0);
+  }
+
+  // 3D Pass Plus at a match: the athletes play on (true) or hold still (crowd3d.js Cast).
+  setPlay(on) {
+    this.play = !!on;
+    this.cast?.setMoving(this.play);
   }
 
   // 3D Pass Plus: the singers and dancers walk the whole stage (crowd3d.js Band.setRoam).

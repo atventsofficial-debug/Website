@@ -230,7 +230,7 @@ attribute vec4 aLook;   // hair style + 8 long sleeves + 16 standing + 32 female
 uniform float uTime; uniform float uLive; uniform float uBpm;
 // Show mode (viewer.js): the light sticks' colour and how much of it, the effect (0 on the
 // beat, 1 steady, 2 a wave round the stage), the share of the crowd holding one up, the stage.
-uniform vec3 uStickCol; uniform float uStickMix; uniform float uStickFx; uniform float uStickAll; uniform vec2 uStage;
+uniform vec3 uStickCol; uniform float uStickMix; uniform float uStickFx; uniform float uStickAll; uniform vec2 uStage; uniform float uCheer;
 uniform vec3 uPick; uniform float uPickOn; varying float vPicked;
 varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec;
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
@@ -281,6 +281,8 @@ const POSE = /* glsl */`
 float act = aAnim.x, ph = aAnim.y, en = aAnim.w;
 // A light-stick ocean: that share of the crowd (never the act on stage) holds one up.
 if (act < 5.5 && act != 2. && fract(ph * 7.31 + 0.17) < uStickAll) act = 2.;
+// A match's big moment (match mode's Cheering): that share of the crowd claps or throws its arms up.
+if (act < 5.5 && act != 2. && fract(ph * 5.17 + 0.41) < uCheer) act = fract(ph * 3.7) < 0.6 ? 4. : 1.;
 float flags = aLook.x, style = mod(flags, 8.), sleeves = mod(floor(flags / 8.), 2.);
 float stand = mod(floor(flags / 16.), 2.), fem = floor(flags / 32.), heavy = aLook.w;
 float mat = aTag.x, prop = aTag.y;
@@ -434,7 +436,7 @@ transformed *= 1. + 0.3 * vPicked;
 export function crowdMaterial(share = null) {
   const uniforms = share ? { ...share.userData.crowd, uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 } } : {
     uTime: { value: 0 }, uLive: { value: 0 }, uBpm: { value: 118 },
-    uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() },
+    uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() }, uCheer: { value: 0 },
     uRimDir: { value: new THREE.Vector3(0, 0, -1) }, uRimCol: { value: new THREE.Color('#ffb98a') },
     uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 },
   };
@@ -1281,10 +1283,17 @@ export class Cast {
     });
   }
 
+  // Match mode (Plus): the athletes hold their places (moving false) or play on.
+  setMoving(on) { this.moving = !!on; }
+
   update(t, dt) {
     const mesh = this.mesh;
     if (!mesh) return;
-    this.at(t, dt, this.out);
+    // Their own clock: held still, it stops, so each stays where it stood, without a step.
+    const still = this.moving === false;
+    if (this.clock == null) this.clock = t; else if (!still) this.clock += dt;
+    this.at(this.clock, still ? 0 : dt, this.out);
+    if (still) for (const o of this.out) o.pace = 0;
     const m = this._m ||= new THREE.Matrix4(), q = this._q ||= new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const pos = this._p ||= new THREE.Vector3(), sc = this._s ||= new THREE.Vector3();
     const look = mesh.geometry.attributes.aLook;

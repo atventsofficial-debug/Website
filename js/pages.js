@@ -16,6 +16,7 @@ import { promo, taken, wasFee, promoTag, takePromo, promoChanged } from './promo
 import { signIn, PROVIDERS } from './sso.js';
 import { TIERS, STAR } from './logomotion.js';
 import { bindPeek } from './peek.js';
+import { plusKind, plusList } from './plusfeatures.js';
 import { PAY_GROUPS, PAY_METHODS, payMethod, payDetails, wayName } from './paymethods.js';
 import { loadSnap, embedSnap, hideSnap } from './snap.js';
 import { FAQ_FANS, faqHtml } from './content.js';
@@ -969,7 +970,7 @@ function paintPlan(form) {
   $$('[data-plan-fee="plus"]').forEach(el => { el.textContent = formatFee(PLUS_FEE); });
   const box = $('#uf-upgrade'), s = up ? seatIn(up.eventId, up.seat) : null;
   box.hidden = !up;
-  box.innerHTML = up ? `${icon('i-eye')}<span><b>Upgrading to 3D Pass Plus</b><small>${s ? `Your seat stays: ${esc(seatText(s))}. ` : ''}Show mode, the setlist, eye height, seat compare and directions open, and you pay only the difference: ${formatFee(UPGRADE_FEE)}.</small></span>` : '';
+  box.innerHTML = up ? `${icon('i-eye')}<span><b>Upgrading to 3D Pass Plus</b><small>${s ? `Your seat stays: ${esc(seatText(s))}. ` : ''}Seat compare, ${plusList(getEvent(up.eventId))} open, and you pay only the difference: ${formatFee(UPGRADE_FEE)}.</small></span>` : '';
   if (up) {
     for (const k of ['cat', 'sec', 'row', 'num']) form[k].disabled = true;
     const change = $('#uf-event-change');
@@ -1055,8 +1056,29 @@ const seatsIn = (venue, cat) => venue.seats.filter(s => s.cat === cat);
 const opts = (list, label) => `<option value="">${label}</option>${list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}`;
 const byNatural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 
+// The Plus card's features for the event chosen: a concert's show mode and setlist, a
+// match's match mode (no light sticks, no setlist), a film's neither (plusfeatures.js).
+function paintPlusList(venue) {
+  const kind = plusKind(venue), card = $('#price-list .pl-card.is-plus');
+  if (!card) return;
+  const show = card.querySelector('li[data-peek="show"], li[data-was="show"]'), set = card.querySelector('li[data-peek="setlist"], li[data-was="setlist"]');
+  if (show) {
+    show.dataset.was = 'show';
+    show.hidden = kind === 'cinema';
+    // The clip is a concert's: a match shows none.
+    if (kind === 'concert') show.dataset.peek = 'show'; else delete show.dataset.peek;
+    show.querySelector('.pl-watch').hidden = kind !== 'concert';
+    show.querySelector('b').textContent = kind === 'sport' ? 'Match mode' : 'Show mode';
+    show.querySelector('small').textContent = kind === 'sport' ? 'The crowd on its feet or cheering, the athletes in play or holding still' : 'Lights down, lightsticks on the beat, the artist walking the stage';
+  }
+  if (set) { set.dataset.was = 'setlist'; set.hidden = kind !== 'concert'; if (set.hidden) delete set.dataset.peek; else set.dataset.peek = 'setlist'; }
+  const n = [...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length, more = card.querySelector('.pl-more span');
+  if (more && !card.classList.contains('is-open')) more.textContent = `See what you get · ${n} features`;
+}
+
 function fillCats(form) {
   const venue = getEvent(form.eventId.value), prev = form.cat.value;
+  paintPlusList(venue);
   form.cat.innerHTML = `<option value="">Choose</option>${venue.categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}`;
   if (venue.catById[prev]) form.cat.value = prev;
   fillSecs(form);
@@ -1672,7 +1694,7 @@ function bindUnlock(form) {
     const card = more.closest('.pl-card'), open = !card.classList.contains('is-open');
     card.classList.toggle('is-open', open);
     more.setAttribute('aria-expanded', String(open));
-    more.querySelector('span').textContent = open ? 'Hide the features' : `See what you get · ${card.querySelectorAll('.pl-gets li').length} features`;
+    more.querySelector('span').textContent = open ? 'Hide the features' : `See what you get · ${[...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length} features`;
   });
   form.eventId.addEventListener('change', () => fillCats(form));
   form.cat.addEventListener('change', () => fillSecs(form));
