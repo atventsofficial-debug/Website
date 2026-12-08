@@ -5,7 +5,7 @@ import { LocalStore, PayStore } from './store.js';
 import { bindBuyLinks, importPass, passes, refresh } from './passes.js';
 import { bindSoldOut } from './soldpop.js';
 import { PAYMENT_ID } from './rules.js';
-import { takePromo, startPromo } from './promo.js';
+import { takePromo, startPromo, paintPromo } from './promo.js';
 import { watchIdle } from './account.js';
 import { stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
 import { startHero, stopHero, warmHero } from './hero.js';
@@ -46,6 +46,8 @@ const payTest = () => { try { return localStorage.getItem(PAYTEST) === '1'; } ca
 
 async function boot() {
   payTestSwitch();
+  // The prices by the calendar at once (the promo month), before the Worker's answer below.
+  try { paintPromo(); } catch { /* painted again once the settings arrive */ }
   // The home page's first poster starts now, while the settings below are on their way.
   try { if (homeFirst()) warmHero(); } catch { /* the slide fetches it itself */ }
   try {
