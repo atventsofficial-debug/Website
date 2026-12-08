@@ -300,7 +300,7 @@ export const EXACT = {
 "This week": "Minggu Ini",
 "Coming up": "Mendatang",
 "Sale soon": "Segera Dijual",
-"Every big concert in Jakarta, with dates, prices and the official seller. See the view from your seat before the night for": "Semua konser besar di Jakarta, lengkap dengan jadwal, harga, dan penjual resminya. Cek tampilan dari kursimu sebelum hari-H, cuma",
+"Every big concert and fight night in Jakarta, with dates, prices and the official seller. See the view from your seat before the night for": "Semua konser dan laga besar di Jakarta, lengkap dengan jadwal, harga, dan penjual resminya. Cek tampilan dari kursimu sebelum hari-H, cuma",
 "The nearest concerts this month, as they happen: shows coming up this week and the weeks after, ticket sales that just opened or open soon, and categories that sold out. Each line opens the concert, with its seat map in 3D.": "Info konser terdekat bulan ini, selalu update: acara minggu ini dan minggu-minggu berikutnya, penjualan tiket yang baru dibuka atau segera dibuka, sampai kategori yang sudah sold out. Klik salah satunya untuk lihat detail konser dan denah kursinya dalam 3D.",
 "Concert pass": "Tiket konser",
 "Cinema pass": "Tiket bioskop",

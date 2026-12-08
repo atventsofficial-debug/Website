@@ -232,8 +232,9 @@ export function renderHome() {
     homeBound = true;
     bindSubscribe($('#news-form'), { kind: 'newsletter', done: 'You’re on the list. The next big concert lands in your inbox.' }, $('#news-msg'));
   }
-  // Three rows of four: the twelve nearest concerts. Films and sport have their own lists.
-  const near = oncePerShow(onSale()).filter(e => typeOf(e) === 'concert').slice(0, 12);
+  // Three rows of four: the twelve nearest live events, concerts and fight nights alike.
+  // Films have their own list.
+  const near = oncePerShow(onSale()).filter(e => typeOf(e) !== 'cinema').slice(0, 12);
   $('#home-events').innerHTML = near.map(e => ticketCard(e, { run: true })).join('');
 
   // One card per kind of event we cover, each opening the list filtered to it. A kind with

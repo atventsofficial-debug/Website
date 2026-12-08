@@ -637,7 +637,7 @@ export const EVENTS = [
     place: INA_ARENA,
     sale: { seller: 'byontix', tiket: false },
     official: { name: 'BYONTIX', url: 'https://byontix.com/events/byon-world-grandprix-2026' },
-    photo: 'event-ina-byon-1',
+    photo: 'event-ina-byon-1', image: 'byon-grandprix',
   },
   ...FILMS,
 ];
