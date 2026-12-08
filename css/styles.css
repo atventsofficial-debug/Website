@@ -1209,7 +1209,9 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
      panel in the seat (.dock), so the rail is only Crowd and Chat. Its foot stays
      clear of the category bar (.sections, 12px over the panel) by more than the zoom's own label. */
   .tools { left: max(22px, env(safe-area-inset-left, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 62px + var(--card-h, 0px)); bottom: calc(max(156px, var(--side-h, 0px)) + 104px); gap: 20px 16px; }
-  .tools-g { gap: 20px; }
+  /* One flow, not two stacks: under a tall seat panel the buttons wrap into more columns
+     instead of climbing under the top bar. */
+  .tools-g { display: contents; }
   .tools #t-reset, .in-tour .tools :is(#t-access, #set-btn, #show-btn, #eye-btn), .tools #t-compare { display: none; }
   .in-tour .tour-end { display: none; }
   /* The tour's first step on a phone is the two buttons alone, as on a computer: My Category

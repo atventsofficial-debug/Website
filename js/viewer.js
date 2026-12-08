@@ -513,8 +513,10 @@ function fillSeatCard(seat) {
   $('#sc-price').textContent = priceText(cat);
   $('#sc-price').classList.toggle('sc-na', cat.price == null);
   const st = $('#sc-status');
-  st.textContent = mine ? 'Your seat' : friend ? 'Friend’s seat' : locked ? 'Seat view locked' : e.demo ? 'Demo' : 'Seat view';
-  st.className = `sc-status${mine || friend ? ' is-mine' : locked ? ' is-locked' : ''}`;
+  // A demo's seat from a link is just a demo seat: nobody's friend sits in a demo venue.
+  const pal = friend && !e.demo;
+  st.textContent = mine ? 'Your seat' : pal ? 'Friend’s seat' : locked ? 'Seat view locked' : e.demo ? 'Demo' : 'Seat view';
+  st.className = `sc-status${mine || pal ? ' is-mine' : locked ? ' is-locked' : ''}`;
   $('#sc-close').hidden = !locked;
   if (locked) {
     $('#sc-dist').textContent = friend ? `Your friend sits here. Unlock a seat near them for ${formatFee()} to see their view.`
@@ -986,6 +988,8 @@ function syncDock() {
     // Show mode is Match mode at a match: the row takes the button's own name.
     const t = o.querySelector('.sq-t'), bt = b.querySelector('.dock-t');
     if (t && bt && bt.textContent !== t.textContent) bt.textContent = t.textContent;
+    const u = o.querySelector(':scope > svg use'), bu = b.querySelector('.dock-ic > svg use');
+    if (u && bu && bu.getAttribute('href') !== u.getAttribute('href')) bu.setAttribute('href', u.getAttribute('href'));
     for (const c of ['is-on', 'is-locked', 'is-playing']) b.classList.toggle(c, o.classList.contains(c));
     for (const a of ['aria-expanded', 'aria-pressed', 'aria-label']) { const val = o.getAttribute(a); if (val === null) b.removeAttribute(a); else b.setAttribute(a, val); }
   });
