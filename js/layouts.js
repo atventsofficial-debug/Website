@@ -212,9 +212,11 @@ function stadium() {
     label: 'Stadium',
     event: { title: 'Elang FC vs Banteng United', venue: 'Gelora Samudra Stadium' },
     focus: [0, 0.5, 0],
-    overview: { pos: [0, 105, 112], target: [0, 0, 6], min: 40, max: 230 },
+    // From high over the pitch, as a 'choose your stand' view looks down on the bowl.
+    overview: { pos: [0, 150, 62], target: [0, 0, 4], min: 40, max: 230 },
     seatStyle: 'shell',
-    seatColor: '#b8162b',
+    // Green seats under the floodlights, the home side's colour (the Stadium 2034 look).
+    seatColor: '#14613a',
     occupancy: { vip: 0.5, west: 0.55, east: 0.5, goal: 0.65, upper: 0.4 },
     categories: [
       { id: 'vip', name: 'VIP West', price: 750000, color: '#f5c451' },
