@@ -15,7 +15,7 @@ import { whenOf, isOver } from './when.js';
 import { buyLink, activePass, openPass, passes, canView, plusPass, plusOnSale, upgradable, toggleSeat, STATUS, refresh } from './passes.js';
 import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } from './seatflip.js';
 import { $, esc, icon, state, QUALITY, spotStats, share, toast } from './ui.js';
-import { plusList } from './plusfeatures.js';
+import { plusList, plusKind } from './plusfeatures.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
 import { startIntro, endIntro } from './coach.js';
@@ -328,6 +328,11 @@ function showShared() {
 
 // ---------------------------------------------------------------- panels
 
+// A demo's second button: the list of events like it (a pitch shows the matches, a studio the
+// films), never "concerts" under a football ground.
+const SEE_MORE = { concert: ['#concerts', 'See concerts'], sport: ['#events-sports', 'See matches'], cinema: ['#events-cinema', 'See films'] };
+const seeMore = v => { const [href, label] = SEE_MORE[plusKind(v)]; return `<a class="btn btn-line btn-sm" href="${href}">${label}</a>`; };
+
 // Everything round the 3D that depends on the pass: the chip, the side panel, the
 // category pills and the coral seats. Called again when a pass changes.
 export function paintViewer() {
@@ -351,7 +356,7 @@ export function paintViewer() {
       <p class="eyebrow">Demo venue</p>
       <h2>Sit anywhere</h2>
       <p>Click any seat to sit down, drag to look round, scroll to zoom. ${esc(e.blurb)}</p>
-      <div class="row-btns"><a class="btn btn-coral btn-sm" href="#partner-contact">Book a demo</a><a class="btn btn-line btn-sm" href="#concerts">See concerts</a></div>`
+      <div class="row-btns"><a class="btn btn-coral btn-sm" href="#partner-contact">Book a demo</a>${seeMore(v)}</div>`
     : p?.status === 'confirmed' && p.plan === 'plus' ? `
       <p class="eyebrow">Your 3D Pass Plus</p>
       <h2>Your seat is ready</h2>
