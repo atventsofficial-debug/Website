@@ -975,6 +975,10 @@ export const BYON = {
   frontRows: 4,               // the first tier's front rows: CAT 1 on the sides, else not sold
   cat1Corner: 2,              // the one corner block with CAT 1 in front (the plan's lower right)
   ring: 3.9,                  // half the ring platform's width
+  // VVIP Ringside hard by the ring, as on the plan: its first row `front` m from the middle
+  // (the judges' tables between it and the apron), strips as wide as the ring at its long
+  // sides (half-width `strip`), blocks as tall as the ring and both strips at its ends.
+  vvip: { front: 5.4, rows: 2, strip: 3.9, tall: 7.2 },
   // The fighters' walkway, as on the plan: out of the ring's west side, along the floor,
   // then turning down to the tunnel at the floor's lower left.
   walk: [[-4.1, -1.7], [-15.5, -1.7], [-23.5, 7.5]],
@@ -997,31 +1001,39 @@ export function byonWalkDist(walk, x, z) {
 function byonVip(seats, B) {
   const e = 2 / B.p, wx = B.lower.rx0 - 2.1, wz = B.lower.rz0 - 2.1;
   const inside = (x, z) => (Math.abs(x) / wx) ** e + (Math.abs(z) / wz) ** e < 1;
-  const core = (x, z) => Math.abs(x) < 10.5 && Math.abs(z) < 9.6;  // VVIP, the tables, the ring
-  const sideBlock = (x, z) => Math.abs(z) > 9.6 || (Math.abs(x) < 10.5);
-  const N = { sec: 'VIP-N', secName: 'VIP North', cat: 'vip', sx: 0.58, sz: 0.95 };
-  // North and south: rows along x, from the VVIP strip outwards, an aisle every 12 m.
+  const V = B.vvip, front = V.front, deep = front + V.rows * 0.95;
+  // Taken: the ring with its apron and corner steps, the VVIP strips at the ring's long sides
+  // and the VVIP blocks at its ends (as tall as the ring and both strips).
+  const taken = (x, z) => {
+    const ax = Math.abs(x), az = Math.abs(z);
+    return (ax < front - 0.2 && az < front - 0.2) || (ax < V.strip + 0.35 && az < deep + 0.1) || (ax < deep + 0.1 && az < V.tall + 0.35);
+  };
+  const N = { cat: 'vip', sx: 0.58, sz: 0.95 };
+  // North and south: rows along x, from the ring outwards, beside the VVIP strip and behind it.
   for (const sz of [-1, 1]) {
     const o = { ...N, sec: sz < 0 ? 'VIP-N' : 'VIP-S', secName: sz < 0 ? 'VIP North' : 'VIP South' };
     for (let r = 0; ; r++) {
-      const z = sz * (9.6 + 0.6 + r * 0.95);
+      const z = sz * (front + 0.1 + r * 0.95);
       if (!inside(0, z)) break;
       let num = 0;
       for (let x = -wx; x <= wx; x += 0.58) {
-        if (!inside(x, z) || Math.abs(Math.abs(x) - 10.5) < 0.6 || Math.abs(x) > 10.5 && Math.abs(z) < 9.6) continue;
+        const ax = Math.abs(x);
+        if (!inside(x, z) || taken(x, z) || Math.abs(ax - 10.5) < 0.55) continue;
+        // The ends' rows take over beyond the end blocks, out of the strips' reach.
+        if (ax > deep + 0.1 && Math.abs(z) < V.tall + 0.9) continue;
         pushSeat(seats, o, r, ++num, x, 0, z, 0, -sz);
       }
     }
   }
-  // East and west: rows along z, from the VVIP end block outwards to the rounded end.
+  // East and west: rows along z, from the VVIP end blocks outwards to the rounded ends.
   for (const sx of [-1, 1]) {
     const o = { ...N, sec: sx < 0 ? 'VIP-W' : 'VIP-E', secName: sx < 0 ? 'VIP West' : 'VIP East' };
     for (let r = 0; ; r++) {
-      const x = sx * (10.5 + 0.6 + r * 0.95);
+      const x = sx * (deep + 0.6 + r * 0.95);
       if (!inside(x, 0)) break;
       let num = 0;
-      for (let z = -9.6 + 0.3; z < 9.6; z += 0.58) {
-        if (!inside(x, z) || Math.abs(z) < 0.4) continue;
+      for (let z = -(V.tall + 0.6); z <= V.tall + 0.6; z += 0.58) {
+        if (!inside(x, z) || Math.abs(z) < 0.3) continue;
         pushSeat(seats, o, r, ++num, x, 0, z, -sx, 0);
       }
     }
@@ -1037,10 +1049,11 @@ function inaByon() {
   const row = { sx: 0.58, sz: 0.95 };
   const block = (cat, sec, secName, rows, cols, x0, z0, dir) =>
     gridRows(seats, { ...row, cat, sec, secName, rows, cols, x0, z0, dir, focus: [0, 0] });
-  block('vvip', 'VVIP-N', 'VVIP Ringside North', 3, 14, 0, -6.4, [0, 1]);
-  block('vvip', 'VVIP-S', 'VVIP Ringside South', 3, 14, 0, 6.4, [0, -1]);
-  block('vvip', 'VVIP-E', 'VVIP Ringside East', 4, 16, 6.4, 0, [-1, 0]);
-  block('vvip', 'VVIP-W', 'VVIP Ringside West', 4, 16, -6.4, 0, [1, 0]);
+  const V = B.vvip, cols = w => Math.floor(w / 0.58);
+  block('vvip', 'VVIP-N', 'VVIP Ringside North', V.rows, cols(2 * V.strip), 0, -V.front, [0, 1]);
+  block('vvip', 'VVIP-S', 'VVIP Ringside South', V.rows, cols(2 * V.strip), 0, V.front, [0, -1]);
+  block('vvip', 'VVIP-E', 'VVIP Ringside East', V.rows, cols(2 * V.tall), V.front, 0, [-1, 0]);
+  block('vvip', 'VVIP-W', 'VVIP Ringside West', V.rows, cols(2 * V.tall), -V.front, 0, [1, 0]);
   byonVip(seats, B);
   const walkGap = (x, z) => byonWalkDist(B.walk, x, z) < 1.9;
   for (let i = seats.length - 1; i >= 0; i--) if (walkGap(seats[i].x, seats[i].z)) seats.splice(i, 1);

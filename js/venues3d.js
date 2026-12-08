@@ -1273,7 +1273,7 @@ function ringside(ctx, venue, brand, accent) {
   const frontMat = new THREE.MeshStandardMaterial({ map: front, emissive: '#ffffff', emissiveMap: front, emissiveIntensity: 0.35, roughness: 0.6 });
   const crew = [];
   // The judges' tables sit off the middle of their sides, so the front row sees past them.
-  const tables = [[0, -(H + 1.2), 0, 3], [H + 1.2, 2.2, Math.PI / 2, 1], [-(H + 1.2), -2.2, -Math.PI / 2, 1], [2.2, H + 1.2, Math.PI, 1]];
+  const tables = [[0, -(H + 0.45), 0, 3], [H + 0.45, 2.2, Math.PI / 2, 1], [-(H + 0.45), -3.0, -Math.PI / 2, 1], [2.2, H + 0.45, Math.PI, 1]];
   tables.forEach(([x, z, ry, n], k) => {
     const w = k === 0 ? 4.2 : 1.6;
     const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.76, 0.7), [desk, desk, desk, desk, frontMat, desk]);
@@ -1282,7 +1282,7 @@ function ringside(ctx, venue, brand, accent) {
     t.castShadow = true;
     scene.add(t);
     // People behind each table, seated facing the ring (the commentators on the long table).
-    const back = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(-0.75);
+    const back = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(-0.6);
     for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) * 1.2;
       const side = new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry)).multiplyScalar(u);
@@ -1291,13 +1291,13 @@ function ringside(ctx, venue, brand, accent) {
   });
   // TV cameras on tripods at three corners, an operator at each.
   const camMat = mats.matteBlack();
-  for (const [x, z] of [[H + 1.6, H + 1.6], [H + 1.6, -(H + 1.6)], [-(H + 1.6), -(H + 1.6)]]) {
+  for (const [x, z] of [[H + 0.85, H + 0.85], [-(H + 0.85), -(H + 0.85)]]) {
     const cam = new THREE.Mesh(tvCameraGeo(), camMat);
     cam.position.set(x, 0, z);
     cam.rotation.y = Math.atan2(-x, -z) + Math.PI;
     scene.add(cam);
     const l = Math.hypot(x, z);
-    crew.push({ at: [x + x / l * 0.7, 0.02, z + z / l * 0.7], who: { shirt: '#202226', pants: '#202226', cap: '#111' } });
+    crew.push({ at: [x + x / l * 0.55, 0.02, z + z / l * 0.55], who: { shirt: '#202226', pants: '#202226', cap: '#111' } });
   }
   // The walkway from the tunnel to the red corner.
   const walk = venue.tiers?.walk;
