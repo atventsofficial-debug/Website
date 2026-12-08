@@ -625,7 +625,7 @@ export const EVENTS = [
     about: [
       '61 kg quarter-finals: Putra Abdullah (Malaysia, Kickstriking Asia champion) v Nelson Julianto (Indonesia), Umar Al Matin (Malaysia) v Rachmat Rizal Gozali (Indonesia), Rémi Parra (France, wildcard) v Aaron Clarke (Ireland), Meven Jourdain (France) v Omer Cavgin (Turkey).',
       '67 kg quarter-finals: Ammarul Shafiq (Malaysia, Kickstriking Asia champion) v Iman Rakib (Malaysia), Aditya Armadani (Indonesia) v Haris Sofyan (Indonesia), Sajad Sattari (Iran, wildcard) v Bashir Mazreavi (Iran), Amin Guliyev (Azerbaijan) v Yusuf Polat (Turkey).',
-      'From BYONTIX’s layout: the ring in the middle of the floor, VVIP Ringside on its four sides and VIP round that; the fighters walk out from the corner at the lower left. CAT 1 takes the front rows of the first tier along both long sides, CAT 2 the middle behind it and CAT 3 either side; CAT 4 both ends. Above, the SKYBOX ring with a VIP Lounge in each corner, then CAT 5 all round. The first tier’s corners are not on sale.',
+      'From BYONTIX’s layout: the ring in the middle of the floor, VVIP Ringside on its four sides and VIP filling the rest of the floor; the fighters walk out along the floor from the ring’s left side and turn to the tunnel at the lower left. CAT 1 takes the front rows of the first tier along both long sides, CAT 2 the middle behind it and CAT 3 either side; CAT 4 wraps both ends and their corners, the left end Early Entry. The front rows at the ends and corners are not on sale. Above, the SKYBOX ring with a VIP Lounge in each corner, then CAT 5 all round.',
       'SKYBOX Rp 19,000,000, VVIP Ringside Rp 2,500,000, VIP Rp 1,800,000, CAT 1 Rp 775,000, CAT 2 Rp 625,000, CAT 3 Rp 500,000, CAT 4 Rp 350,000, CAT 5 Rp 150,000; CAT 1 and CAT 2 were sold out on 8 December 2026. Early Entry CAT 3, CAT 4 and CAT 5 (Rp 250,000, Rp 175,000 and Rp 75,000) are the same seats for those who are in by 12.00; on the plan the far end of CAT 4 and CAT 5 is the Early Entry block.',
       'Sold only on BYONTIX, not on tiket.com. Reserving holds the payment as a deposit; seats are drawn on allocation day, with a refund under BYONTIX’s terms. Each order adds a Rp 15,000 platform fee and 10% tax. BYONTIX lists the start at 15.00 WIB; the night streams live on Vidio (pay-per-view).',
       MODEL,
@@ -665,7 +665,7 @@ export const DEMOS = [
     { home: 'HOME FC', away: 'AWAY FC' }),
   DEMO('stadium-tottenham', 'Real venue: Tottenham', 'Built from Tottenham Hotspur Stadium’s seating plan: numbered blocks, three tiers and the single-tier South Stand.', DEMO_PLACE.spurs,
     { home: 'HOME', away: 'AWAY' }),
-  DEMO('ina-byon', 'Real venue: Indonesia Arena, fight night', 'BYON Combat’s ring night plan: a ring in the middle of the floor, VVIP Ringside and VIP round it, the full bowl all round.', { ...INA_ARENA, capacity: '13,600 seats' },
+  DEMO('ina-byon', 'Real venue: Indonesia Arena, fight night', 'BYON Combat’s ring night plan: a ring in the middle of the floor, VVIP Ringside round it and VIP filling the floor, the full bowl all round.', { ...INA_ARENA, capacity: '15,327 seats' },
     { mark: 'BYON', sub: 'WORLD GRANDPRIX 2026', hall: 'INDONESIA ARENA', title: 'BYON WORLD GRANDPRIX · JAKARTA' }),
   DEMO('combat-studio', 'Studio hall', 'About 1,000 seats: cageside rows and one riser all round, under a low roof.', { ...DEMO_PLACE.hall, name: 'Satria Hall Studio', capacity: 'About 1,000 seats' },
     { mark: 'STUDIO', sub: 'LIVE IN 3D', hall: 'SATRIA STUDIO', title: 'STUDIO NIGHT' }),

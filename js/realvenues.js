@@ -972,35 +972,97 @@ export const BYON = {
   upper: { rx0: 43.4, rz0: 37.4, rows: 16, gap: 0.92, rise: 0.56, baseY: 9.9 },
   boxRows: 2,                 // the SKYBOX and VIP Lounge rows at the front of the upper tier
   corners: [2, 6, 10, 14],    // blocks in the four corners
+  frontRows: 4,               // the first tier's front rows: CAT 1 on the sides, else not sold
+  cat1Corner: 2,              // the one corner block with CAT 1 in front (the plan's lower right)
   ring: 3.9,                  // half the ring platform's width
-  walk: [[-4.2, 4.2], [-24.2, 18.3]],  // the fighters' walkway, ring corner to the tunnel
+  // The fighters' walkway, as on the plan: out of the ring's west side, along the floor,
+  // then turning down to the tunnel at the floor's lower left.
+  walk: [[-4.1, -1.7], [-15.5, -1.7], [-23.5, 7.5]],
 };
 const byonEnd = s => [15, 0, 1, 7, 8, 9].includes(s);
+const byonSide = s => (s >= 3 && s <= 5) || (s >= 11 && s <= 13);
+// How far (x, z) is from the walkway's line, a polyline of [x, z] points.
+export function byonWalkDist(walk, x, z) {
+  let d = Infinity;
+  for (let i = 1; i < walk.length; i++) {
+    const [ax, az] = walk[i - 1], [bx, bz] = walk[i], l2 = (bx - ax) ** 2 + (bz - az) ** 2;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
+    d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)));
+  }
+  return d;
+}
+// VIP on the floor: every place on a seat grid between VVIP Ringside and the first tier's
+// front wall (less an aisle), in four blocks: rows across the floor north and south of the
+// ring, rows along it at the two rounded ends. Each block faces the ring.
+function byonVip(seats, B) {
+  const e = 2 / B.p, wx = B.lower.rx0 - 2.1, wz = B.lower.rz0 - 2.1;
+  const inside = (x, z) => (Math.abs(x) / wx) ** e + (Math.abs(z) / wz) ** e < 1;
+  const core = (x, z) => Math.abs(x) < 10.5 && Math.abs(z) < 9.6;  // VVIP, the tables, the ring
+  const sideBlock = (x, z) => Math.abs(z) > 9.6 || (Math.abs(x) < 10.5);
+  const N = { sec: 'VIP-N', secName: 'VIP North', cat: 'vip', sx: 0.58, sz: 0.95 };
+  // North and south: rows along x, from the VVIP strip outwards, an aisle every 12 m.
+  for (const sz of [-1, 1]) {
+    const o = { ...N, sec: sz < 0 ? 'VIP-N' : 'VIP-S', secName: sz < 0 ? 'VIP North' : 'VIP South' };
+    for (let r = 0; ; r++) {
+      const z = sz * (9.6 + 0.6 + r * 0.95);
+      if (!inside(0, z)) break;
+      let num = 0;
+      for (let x = -wx; x <= wx; x += 0.58) {
+        if (!inside(x, z) || Math.abs(Math.abs(x) - 10.5) < 0.6 || Math.abs(x) > 10.5 && Math.abs(z) < 9.6) continue;
+        pushSeat(seats, o, r, ++num, x, 0, z, 0, -sz);
+      }
+    }
+  }
+  // East and west: rows along z, from the VVIP end block outwards to the rounded end.
+  for (const sx of [-1, 1]) {
+    const o = { ...N, sec: sx < 0 ? 'VIP-W' : 'VIP-E', secName: sx < 0 ? 'VIP West' : 'VIP East' };
+    for (let r = 0; ; r++) {
+      const x = sx * (10.5 + 0.6 + r * 0.95);
+      if (!inside(x, 0)) break;
+      let num = 0;
+      for (let z = -9.6 + 0.3; z < 9.6; z += 0.58) {
+        if (!inside(x, z) || Math.abs(z) < 0.4) continue;
+        pushSeat(seats, o, r, ++num, x, 0, z, -sx, 0);
+      }
+    }
+  }
+}
 const byonWest = s => s >= 7 && s <= 9;
 function inaByon() {
   const seats = [], B = BYON;
   const common = { cx: 0, cz: 0, p: B.p, from: B.from, to: B.to, sections: B.sections, spacing: B.spacing };
-  // The floor: four VVIP blocks on the ring's sides, VIP round them.
+  // The floor, wall to wall as on the plan: VVIP Ringside in four blocks hard by the ring
+  // (narrow strips at the ring's long sides, deeper blocks at its ends), VIP filling the rest
+  // of the floor, its two ends rounded with the hall. The fighters' walkway is kept clear.
   const row = { sx: 0.58, sz: 0.95 };
-  const block = (cat, sec, secName, rows, cols, x0, z0, dir, curve = 0) =>
-    gridRows(seats, { ...row, cat, sec, secName, rows, cols, x0, z0, dir, curve, focus: [0, 0] });
-  block('vvip', 'VVIP-N', 'VVIP Ringside North', 4, 16, 0, -7.0, [0, 1]);
-  block('vvip', 'VVIP-S', 'VVIP Ringside South', 4, 16, 0, 7.0, [0, -1]);
-  block('vvip', 'VVIP-E', 'VVIP Ringside East', 4, 12, 7.0, 0, [-1, 0]);
-  block('vvip', 'VVIP-W', 'VVIP Ringside West', 4, 12, -7.0, 0, [1, 0]);
-  block('vip', 'VIP-N', 'VIP North', 10, 36, 0, -12.2, [0, 1], 0.004);
-  block('vip', 'VIP-S', 'VIP South', 10, 36, 0, 12.2, [0, -1], 0.004);
-  block('vip', 'VIP-E', 'VIP East', 13, 20, 12.2, 0, [-1, 0], 0.012);
-  block('vip', 'VIP-W', 'VIP West', 13, 20, -12.2, 0, [1, 0], 0.012);
-  // The first tier; its corners are not on sale.
-  bowl(seats, { ...common, ...B.lower, tier: 1, cat: 'x', skip: B.corners,
+  const block = (cat, sec, secName, rows, cols, x0, z0, dir) =>
+    gridRows(seats, { ...row, cat, sec, secName, rows, cols, x0, z0, dir, focus: [0, 0] });
+  block('vvip', 'VVIP-N', 'VVIP Ringside North', 3, 14, 0, -6.4, [0, 1]);
+  block('vvip', 'VVIP-S', 'VVIP Ringside South', 3, 14, 0, 6.4, [0, -1]);
+  block('vvip', 'VVIP-E', 'VVIP Ringside East', 4, 16, 6.4, 0, [-1, 0]);
+  block('vvip', 'VVIP-W', 'VVIP Ringside West', 4, 16, -6.4, 0, [1, 0]);
+  byonVip(seats, B);
+  const walkGap = (x, z) => byonWalkDist(B.walk, x, z) < 1.9;
+  for (let i = seats.length - 1; i >= 0; i--) if (walkGap(seats[i].x, seats[i].z)) seats.splice(i, 1);
+  // Seats number on along each row across the walkway, with no gap where it passes.
+  const counts = new Map();
+  for (const st of seats) {
+    const k = `${st.sec}|${st.row}`, n = (counts.get(k) || 0) + 1;
+    counts.set(k, n);
+    st.num = n; st.id = `${st.sec}-${st.row}${n}`;
+  }
+  // The first tier: CAT 1 in the front rows of the long sides (and one corner block), the
+  // front rows of the ends and the other corners not on sale; CAT 2 and CAT 3 behind on the
+  // long sides, CAT 4 round both ends and their corners, the -x end Early Entry.
+  bowl(seats, { ...common, ...B.lower, tier: 1, cat: 'x',
     name: s => ({ code: `${101 + s}`, label: `Block ${101 + s}` }),
     catOf: (mid, r) => {
       const s = Math.round((mid - B.from) / ((B.to - B.from) / B.sections) - 0.5);
-      if (byonEnd(s)) return byonWest(s) ? 'cat4ee' : 'cat4';
-      if (r < 4) return 'cat1';
-      return s === 4 || s === 12 ? 'cat2' : 'cat3';
+      if (r < B.frontRows) return byonSide(s) || s === B.cat1Corner ? 'cat1' : null;
+      if (byonSide(s)) return s === 4 || s === 12 ? 'cat2' : 'cat3';
+      return byonWest(s) || s === 6 || s === 10 ? (byonWest(s) ? 'cat4ee' : 'cat4') : 'cat4';
     } });
+  for (let i = seats.length - 1; i >= 0; i--) if (!seats[i].cat) seats.splice(i, 1);
   // The upper tier: the SKYBOX rows in front (the VIP Lounge boxes in the corners), CAT 5 behind.
   const up = B.upper, name = s => ({ code: `${201 + s}`, label: `Block ${201 + s}` });
   bowl(seats, { ...common, ...up, rows: B.boxRows, tier: 2, cat: 'skybox', skip: B.corners, name });
@@ -1026,11 +1088,11 @@ function inaByon() {
     categories: [
       { id: 'skybox', name: 'SKYBOX', price: 19000000, color: '#ef6fb0', note: 'Front of the upper tier' },
       { id: 'vvip', name: 'VVIP Ringside', price: 2500000, color: '#8a4fd0', note: 'Floor seats on the four sides of the ring' },
-      { id: 'vip', name: 'VIP', price: 1800000, color: '#e0303a', note: 'Floor seats round VVIP Ringside' },
+      { id: 'vip', name: 'VIP', price: 1800000, color: '#e0303a', note: 'The rest of the floor, round VVIP Ringside' },
       { id: 'cat1', name: 'CAT 1', price: 775000, color: '#3fcbe0', note: 'Front rows of the first tier, long sides' },
       { id: 'cat2', name: 'CAT 2', price: 625000, color: '#4cc96a', note: 'First tier, middle of the long sides' },
       { id: 'cat3', name: 'CAT 3', price: 500000, color: '#f2cf3a', note: 'First tier, long sides' },
-      { id: 'cat4', name: 'CAT 4', price: 350000, color: '#3a6fe0', note: 'First tier, the end' },
+      { id: 'cat4', name: 'CAT 4', price: 350000, color: '#3a6fe0', note: 'First tier, the end and its corners' },
       { id: 'cat4ee', name: 'Early Entry CAT 4', code: 'EE CAT 4', price: 175000, color: '#86a8f2', note: 'First tier, the far end; in by 12.00' },
       { id: 'cat5', name: 'CAT 5', price: 150000, color: '#f28a2e', note: 'Upper tier' },
       { id: 'cat5ee', name: 'Early Entry CAT 5', code: 'EE CAT 5', price: 75000, color: '#f6bd7e', note: 'Upper tier, the far end; in by 12.00' },
