@@ -845,7 +845,81 @@ export function buildCinema(ctx, venue) {
     e.rotation.y = -sx * Math.PI / 2;
     scene.add(e);
   }
+  if (ctx.realistic) cinemaDetail(ctx, { W, H, D, CZ, SW, SH, SY, SZ, back, steps });
   ctx.onTick(t => { movie.uniforms.uTime.value = t; });
+}
+
+// What a real studio has round its seats, as the concert arena has its stairs and lights
+// (arena-detail.js): the projector's beam through the air from the booth's port to the
+// screen, the surround speakers down the side walls and across the back, warm sconces that
+// dim with the house lights, and a handrail beside each run of aisle steps.
+function cinemaDetail(ctx, { W, H, D, CZ, SW, SH, SY, SZ, back, steps }) {
+  const { scene } = ctx;
+  // The booth's port high in the back wall, lit from behind.
+  const portY = Math.min(H - 1.2, SY + SH / 2 + 1.6);
+  const port = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.6), new THREE.MeshBasicMaterial({ color: '#cfe0ff', toneMapped: false }));
+  port.position.set(0, portY, back - 0.03);
+  port.rotation.y = Math.PI;
+  ctx.mood({ set v(k) { port.material.color.setRGB(0.25 + 1.2 * k, 0.28 + 1.3 * k, 0.35 + 1.5 * k); } }, 'v', 0, 1);
+  scene.add(port);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 0.12), mats.matteBlack());
+  frame.position.set(0, portY, back - 0.02);
+  scene.add(frame);
+  // The beam: a cone from the port that opens out to the picture's width and height.
+  const from = new THREE.Vector3(0, portY, back - 0.1), to = new THREE.Vector3(0, SY, SZ + 0.05);
+  const L = from.distanceTo(to);
+  const g = new THREE.CylinderGeometry(0.05, 1, L, 40, 1, true);
+  g.scale(SW / 2 * 0.98, 1, SH / 2 * 0.98);
+  g.translate(0, -L / 2, 0);
+  const projector = new THREE.Mesh(g, beamMaterial('#c4d4ff'));
+  projector.position.copy(from);
+  aim(projector, to);
+  projector.renderOrder = 2;
+  ctx.mood(projector.material.uniforms.uOpacity, 'value', 0, 0.075);
+  scene.add(projector);
+  // Surround speakers: black cabinets angled down to the seats.
+  const cab = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.6, metalness: 0.15 });
+  const spk = [];
+  const run = Math.max(4, back - SZ - 6), n = Math.max(3, Math.round(run / 3.2));
+  for (const sx of [-1, 1]) for (let i = 0; i < n; i++) spk.push({ p: [sx * (W / 2 - 0.22), H - 2.4, SZ + 6 + (i * run) / (n - 1)], ry: -sx * Math.PI / 2 });
+  for (let i = 0; i < 4; i++) spk.push({ p: [(i - 1.5) * (W / 5), H - 2.4, back - 0.22], ry: Math.PI });
+  for (const { p, ry } of spk) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.34), cab);
+    b.position.set(...p);
+    b.rotation.set(0, ry, 0);
+    b.rotateX(-0.22);
+    scene.add(b);
+  }
+  // Sconces between the speakers: warm wash up the wall in the house lights, a glow in the film.
+  const warm = new THREE.MeshStandardMaterial({ color: '#2a1a0c', emissive: '#ffcf96', emissiveIntensity: 1 });
+  ctx.mood(warm, 'emissiveIntensity', 2.2, 0.25);
+  const sconces = [];
+  for (const sx of [-1, 1]) for (let i = 0; i < n - 1; i++) sconces.push([sx * (W / 2 - 0.08), 2.7, SZ + 6 + ((i + 0.5) * run) / (n - 1)]);
+  scene.add(instanceAlong(new THREE.BoxGeometry(0.12, 0.32, 0.5), warm, sconces));
+  // A handrail beside each run of aisle steps (the lights mark where the steps are).
+  if (steps?.length) {
+    const cols = new Map();
+    for (const [x, y, z] of steps) { const k = Math.round(x * 4); if (!cols.has(k)) cols.set(k, []); cols.get(k).push([x, y, z]); }
+    const rail = new THREE.MeshStandardMaterial({ color: '#b9bcc2', metalness: 0.85, roughness: 0.3 });
+    for (const pts of cols.values()) {
+      if (pts.length < 4) continue;
+      pts.sort((a, b) => a[2] - b[2]);
+      // On the wall side of the aisle: towards the nearer side wall, by a hand's width.
+      const off = Math.sign(pts[0][0] || 1) * 0.32;
+      const tops = pts.filter(p => p[1] > 0.2).map(([x, y, z]) => new THREE.Vector3(x + off, y + 0.86, z));
+      for (let i = 0; i < tops.length; i++) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.86, 8), rail);
+        post.position.copy(tops[i]).y -= 0.43;
+        scene.add(post);
+        if (!i) continue;
+        const a = tops[i - 1], b = tops[i], len = a.distanceTo(b);
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 8), rail);
+        bar.position.copy(a).add(b).multiplyScalar(0.5);
+        bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        scene.add(bar);
+      }
+    }
+  }
 }
 
 // A hard court with its run-off, lines, net and umpire's chair, along x. 23.77 x 10.97 m
@@ -908,6 +982,69 @@ function tennisCourt(scene, brand) {
   }
 }
 
+// The people in the middle (crowd3d.js Cast): two fighters circling each other on the
+// canvas with the referee a step away, or two players on the baselines and the umpire up
+// in the chair. `at` moves them each frame; pace 0 stands, 1 runs.
+const turnTo = (o, yaw, k) => { o.yaw += Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) * k; };
+function cageCast() {
+  const CANVAS = 1.11;
+  const people = [
+    { shirt: '#b97c55', skin: '#b97c55', pants: '#c8102e', bare: true, heavy: 0.15 },
+    { shirt: '#8d5a3b', skin: '#8d5a3b', pants: '#1d4fa0', bare: true, heavy: 0.2 },
+    { shirt: '#1a1a1c', pants: '#1a1a1c' },
+  ];
+  const last = people.map(() => null);
+  return {
+    people,
+    at: (t, dt, out) => {
+      // The pair circles round a point that drifts over the canvas, closing in and backing off.
+      const cx = Math.sin(t * 0.21) * 1.4, cz = Math.cos(t * 0.17) * 1.2;
+      const a = t * 0.55 + Math.sin(t * 0.9) * 0.4, r = 1.05 + 0.35 * Math.sin(t * 1.3);
+      const spots = [
+        [cx + Math.sin(a) * r, cz + Math.cos(a) * r],
+        [cx - Math.sin(a) * r, cz - Math.cos(a) * r],
+        [cx + Math.sin(a + 1.9) * 3.1, cz + Math.cos(a + 1.9) * 3.1],
+      ];
+      spots.forEach(([x, z], k) => {
+        const o = out[k], was = last[k];
+        const v = was && dt > 0 ? Math.hypot(x - was[0], z - was[1]) / dt : 0;
+        last[k] = [x, z];
+        o.x = x; o.y = CANVAS; o.z = z;
+        // Each fighter faces the other; the referee watches both.
+        const [tx, tz] = k === 0 ? spots[1] : k === 1 ? spots[0] : [cx, cz];
+        o.yaw = Math.atan2(tx - x, tz - z);
+        o.pace += (Math.min(0.55, v / 3) - o.pace) * Math.min(1, dt * 4);
+      });
+    },
+  };
+}
+function tennisCast() {
+  const people = [
+    { shirt: '#f4f4f2', pants: '#f4f4f2', cap: '#f4f4f2' },
+    { shirt: '#1f4a6b', pants: '#16232f' },
+    { shirt: '#22324a', pants: '#3a3f4a', seated: true },
+  ];
+  return {
+    people,
+    at: (t, dt, out) => {
+      // A rally: the ball crosses every 1.6 s, each player runs to where it lands and back.
+      for (const k of [0, 1]) {
+        const o = out[k], side = k ? 1 : -1;
+        const z = Math.sin(t * 0.62 * Math.PI + k * 1.3) * 3.4 + Math.sin(t * 0.21 + k) * 0.8;
+        const x = side * (12.4 + Math.sin(t * 0.37 + k * 2) * 0.9);
+        const v = dt > 0 ? Math.hypot(x - o.x, z - o.z) / dt : 0;
+        o.x = x; o.y = 0.02; o.z = z;
+        turnTo(o, Math.atan2(-side, (o.z > 0 ? -0.15 : 0.15) * side), Math.min(1, dt * 4));
+        o.pace += (Math.min(1, v / 5) - o.pace) * Math.min(1, dt * 4);
+      }
+      const u = out[2];
+      u.x = 0; u.y = 2.2; u.z = 7.2; u.pace = 0;
+      // The umpire follows the ball with a turn of the shoulders.
+      u.yaw = Math.PI + Math.sin(t * 0.62 * Math.PI) * 0.5;
+    },
+  };
+}
+
 // ------------------------------------------------------------------ combat
 
 export function buildCombat(ctx, venue) {
@@ -929,6 +1066,15 @@ export function buildCombat(ctx, venue) {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+  if (ctx.realistic) {
+    // Sealed concrete with relief and a little wear, as in the concert arena, and the stairs,
+    // rails, step lights and exits of a real hall in the stands.
+    floor.material.map = grime().clone(); floor.material.map.repeat.set(W / 9, W / 9); floor.material.map.needsUpdate = true;
+    floor.material.normalMap = concreteNormalMap().clone();
+    floor.material.normalMap.repeat.set(W / 3.5, W / 3.5);
+    floor.material.normalScale.set(0.35, 0.35);
+    buildArenaDetail(ctx, venue, { stage: false });
+  }
   const lampMat = new THREE.MeshStandardMaterial({ color: '#202124', emissive: '#fff1d6', emissiveIntensity: 1 });
   ctx.mood(lampMat, 'emissiveIntensity', compact ? 0.8 : 2.2, 0.03);
   // The studio's lamps sit flush with its low ceiling, smaller and dimmer, so they do
@@ -1033,6 +1179,7 @@ export function buildCombat(ctx, venue) {
   const fill = new THREE.HemisphereLight('#4a4c5c', '#000', 1);
   ctx.mood(fill, 'intensity', 0, 0.3);
   scene.add(fill);
+  if (ctx.realistic) ctx.castSpec = venue.court === 'tennis' ? tennisCast() : cageCast();
 
   // Centre-hung scoreboard.
   const sb = textTexture(1024, 576, (g, w, h) => {
@@ -1117,9 +1264,11 @@ export function buildStadium(ctx, venue) {
     scene.add(apron);
   }
 
-  const tick = show ? stadiumShow(ctx, venue, brand) : football(ctx, brand);
+  const tick = show ? stadiumShow(ctx, venue, brand) : football(ctx, brand, venue);
   const arch = { madya: madyaStadium, jis: jisStadium }[venue.arch] || (venue.tiers ? threeTierBowl : standsAndRoof);
   arch(ctx, venue, brand, show);
+  // Aisle stairs, rails, step lights and exits in the stands, as in the concert arena.
+  if (ctx.realistic) buildArenaDetail(ctx, venue, { stage: false, day: !show });
   ctx.onTick(tick);
 }
 
@@ -1150,7 +1299,7 @@ function daySky() {
 }
 
 // Pitch, goals, players and dugouts. Returns the per-frame animation.
-function football(ctx, brand) {
+function football(ctx, brand, venue = {}) {
   const { scene } = ctx;
   const pitchTex = canvasTex(2048, 1326, (g, w, h) => {
     for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#4f9a49' : '#468f41'; g.fillRect(i * w / 20, 0, w / 20 + 1, h); }
@@ -1200,16 +1349,32 @@ function football(ctx, brand) {
     new THREE.CapsuleGeometry(0.09, 0.7, 3, 6).translate(0.1, 0.45, 0),
   ]);
   const kits = [new THREE.MeshStandardMaterial({ color: '#c8102e', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.7 })];
+  // Home in red, away in white, each keeper in a colour of their own, the referee in black.
+  const KIT = [{ shirt: '#c8102e', pants: '#f4f4f2' }, { shirt: '#f2f2f0', pants: '#1b2a4a' }, { shirt: '#1a1a1c', pants: '#1a1a1c' }];
+  const KEEPER = [{ shirt: '#2fbf5a', pants: '#14301e' }, { shirt: '#f2b51d', pants: '#2b2b2e' }];
   const players = [];
   const form = [[-48, 0], [-34, -18], [-36, -6], [-36, 6], [-34, 18], [-20, -12], [-22, 0], [-20, 12], [-8, -20], [-6, 0], [-8, 20]];
+  // Real people from the crowd's body when the scene draws the live crowd (crowd3d.js Cast);
+  // the plain figures otherwise. Either way the tick below moves the same objects.
+  const real = ctx.realistic;
   for (let i = 0; i < 23; i++) {
     const team = i === 22 ? 2 : i % 2;
     const [fx, fz] = i === 22 ? [4, 6] : form[Math.floor(i / 2)];
-    const p = new THREE.Mesh(playerGeo, kits[team]);
+    const p = real ? new THREE.Object3D() : new THREE.Mesh(playerGeo, kits[team]);
     p.castShadow = true;
-    p.userData = { bx: team === 1 ? -fx : fx, bz: fz * (team === 1 ? -1 : 1), ph: i * 1.7 };
-    scene.add(p);
+    p.userData = { bx: team === 1 ? -fx : fx, bz: fz * (team === 1 ? -1 : 1), ph: i * 1.7, pace: 0 };
+    p.position.set(p.userData.bx, 0, p.userData.bz);
+    if (!real) scene.add(p);
     players.push(p);
+  }
+  if (real) {
+    ctx.castSpec = {
+      people: players.map((_, i) => (i === 22 ? KIT[2] : i < 2 ? KEEPER[i] : KIT[i % 2])),
+      at: (t, dt, out) => players.forEach((p, k) => {
+        const o = out[k];
+        o.x = p.position.x; o.y = 0.02; o.z = p.position.z; o.yaw = p.rotation.y; o.pace = p.userData.pace;
+      }),
+    };
   }
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), white);
   ball.castShadow = true;
@@ -1235,7 +1400,11 @@ function football(ctx, brand) {
       const tx = u.bx * 0.6 + bx * 0.4 + Math.sin(t * 0.5 + u.ph) * 3, tz = u.bz * 0.7 + bz * 0.3 + Math.cos(t * 0.4 + u.ph) * 2;
       const dx = tx - p.position.x, dz = tz - p.position.z;
       p.position.x += dx * Math.min(1, dt * 0.8); p.position.z += dz * Math.min(1, dt * 0.8);
-      p.rotation.y = Math.atan2(dx, dz);
+      // Turning eases round rather than snapping, and the stride follows the speed (m/s).
+      const want = Math.atan2(dx, dz), d = Math.atan2(Math.sin(want - p.rotation.y), Math.cos(want - p.rotation.y));
+      p.rotation.y += d * Math.min(1, dt * 5);
+      const speed = Math.hypot(dx, dz) * 0.8;
+      p.userData.pace += (Math.min(1, speed / 4.5) - p.userData.pace) * Math.min(1, dt * 3);
     });
   };
 }

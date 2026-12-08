@@ -23,7 +23,9 @@ const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6
 export const ACT = { watch: 0, clap: 1, stick: 2, phone: 3, handsUp: 4, dance: 5,
   // On stage: singing into a handheld microphone, playing guitar or bass, drums (seated), keys,
   // and a dance routine for groups. Performers show only once the house lights are down.
-  sing: 6, guitar: 7, drums: 8, keys: 9, routine: 10 };
+  sing: 6, guitar: 7, drums: 8, keys: 9, routine: 10,
+  // On a pitch, court or in a cage (Cast): arms easy, the legs walking or running as aLook.y says.
+  play: 11 };
 // Rig bones (as weighted in the body file).
 const BONE = { hips: 0, torso: 1, head: 2, hair: 3, upperL: 4, upperR: 5, foreL: 6, foreR: 7, thighL: 8, thighR: 9, shinL: 10, shinR: 11 };
 
@@ -346,12 +348,17 @@ else if (act == 10.) {
 // Walking the stage (Band.update, 3D Pass Plus): aLook.y above 1 is how far into a stride a
 // performer is. The arms swing against the legs.
 float walk = act > 5.5 ? clamp(aLook.y - 1., 0., 1.) : 0.;
-float stride = sin(uTime * 5.4 + ph * 6.283);
+// An athlete runs: a quicker, longer stride with the elbows bent (aLook.y 1 to 2, the pace).
+float athlete = act == 11. ? 1. : 0.;
+float stride = sin(uTime * mix(5.4, 5.4 + 4.2 * walk, athlete) + ph * 6.283);
+float swing = mix(0.38, 0.55 * walk, athlete), elbow = mix(0.35, 1.25, athlete);
 if (walk > 0.001) {
   // A singer keeps the microphone up, a singer at the guitar keeps playing it.
-  if (act != 7.) { aL = mix(aL, vec3(0.06 - 0.38 * stride, 0., -0.06), walk); eL = mix(eL, 0.35, walk); }
-  if (act != 6. && act != 7.) { aR = mix(aR, vec3(0.06 + 0.38 * stride, 0., 0.06), walk); eR = mix(eR, 0.35, walk); }
+  if (act != 7.) { aL = mix(aL, vec3(0.06 - swing * stride, 0., -0.06), walk); eL = mix(eL, elbow, walk); }
+  if (act != 6. && act != 7.) { aR = mix(aR, vec3(0.06 + swing * stride, 0., 0.06), walk); eR = mix(eR, elbow, walk); }
 }
+// Athletes move whatever the house lights: their arms do not wait for the show.
+if (athlete > 0.5) on = 1.;
 aL = mix(restL, aL, on); aR = mix(restR, aR, on); eL = mix(restE, eL, on); eR = mix(restE, eR, on);
 gMaL = rotZ(aL.z) * rotY(aL.y) * rotX(aL.x);
 gMaR = rotZ(aR.z) * rotY(aR.y) * rotX(aR.x);
@@ -361,8 +368,9 @@ float bounce = on * en * max(0., sin(beat * 2. * pi)) * (act == 5. ? 1. : 0.5);
 float thigh = stand > 0.5 ? 0.06 * bounce : 1.5;
 float knee = stand > 0.5 ? -0.13 * bounce : -1.47;
 float splay = stand > 0.5 ? 0. : 0.07;
-gMtL = rotY(-splay) * rotX(mix(thigh, 0.42 * stride, walk)); gMtR = rotY(splay) * rotX(mix(thigh, -0.42 * stride, walk));
-gMkL = rotX(mix(knee, -0.75 * max(0., -stride), walk)); gMkR = rotX(mix(knee, -0.75 * max(0., stride), walk));
+float legK = mix(0.42, 0.42 + 0.3 * walk, athlete), kneeK = mix(0.75, 1.25, athlete);
+gMtL = rotY(-splay) * rotX(mix(thigh, legK * stride, walk)); gMtR = rotY(splay) * rotX(mix(thigh, -legK * stride, walk));
+gMkL = rotX(mix(knee, -kneeK * max(0., -stride), walk)); gMkR = rotX(mix(knee, -kneeK * max(0., stride), walk));
 // Props show only in the hand that holds them, once the show is on; hair pieces by style.
 float keep = 1.;
 if (prop == 1.) keep = act == 3. && on > 0.3 ? 1. : 0.;
@@ -372,7 +380,7 @@ if (prop == 4.) keep = act == 6. ? 1. : 0.;
 if (prop == 5.) keep = act == 8. ? 1. : 0.;
 if (prop >= 16.) keep = mod(floor((prop - 16.) / exp2(style)), 2.) > 0.5 ? 1. : 0.;
 // The act takes the stage once the house lights are down.
-if (act > 5.5 && on < 0.25) keep = 0.;
+if (act > 5.5 && act < 10.5 && on < 0.25) keep = 0.;
 vec3 nrm = mix(boneTurn(aRig.x, objectNormal), boneTurn(aRig.y, objectNormal), aRig.z);
 // A few vertices of the coarse body have no normal of their own.
 objectNormal = dot(nrm, nrm) > 1e-8 ? normalize(nrm) : vec3(0., 1., 0.);
@@ -402,7 +410,7 @@ else if (mat == 6.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
 else vCrowdCol = vec3(0.035);
 // Performers are lit by the stage's own lights: no stand-in rim light from the stage, and
 // colours scaled for the wash, which on the deck is many times what reaches the floor.
-if (act > 5.5) { vRimK = 0.; vSpec = 0.08; vCrowdCol *= 0.4; }
+if (act > 5.5 && act < 10.5) { vRimK = 0.; vSpec = 0.08; vCrowdCol *= 0.4; }
 `;
 
 const BEGIN = /* glsl */`
@@ -455,7 +463,7 @@ export function crowdMaterial(share = null) {
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => 'atv-crowd-8';
+  mat.customProgramCacheKey = () => 'atv-crowd-9';
   return mat;
 }
 
@@ -481,7 +489,11 @@ export class Crowd {
   static MID_R = 70;
 
   // `spots`: [{ x, y, z, yaw, standing }] where people are. `rnd`: a seeded random source.
-  constructor(scene, spots, rnd) {
+  // `mood`: what the people do once the lights go down. 'concert' (light sticks, phones,
+  // dancing), 'sport' (watching, clapping, arms up for a goal or a knockdown, the odd phone)
+  // or 'cinema' (everyone still, watching the screen). `shirts`: the crowd's own colours,
+  // as a home end in the club's shirt.
+  constructor(scene, spots, rnd, { mood = 'concert', shirts = null } = {}) {
     this.scene = scene;
     this.n = spots.length;
     this.material = crowdMaterial();
@@ -502,16 +514,20 @@ export class Crowd {
       m.toArray(this.data.matrix, k * 16);
       const r = rnd();
       // A standing floor moves more: fewer just watching, more hands up and dancing.
-      const act = p.standing
+      const act = mood === 'cinema' ? ACT.watch
+        : mood === 'sport' ? (r < 0.5 ? ACT.watch : r < 0.74 ? ACT.clap : r < 0.9 ? ACT.handsUp : ACT.phone)
+        : p.standing
         ? (r < 0.14 ? ACT.watch : r < 0.26 ? ACT.clap : r < 0.46 ? ACT.stick : r < 0.68 ? ACT.phone : r < 0.84 ? ACT.handsUp : ACT.dance)
         : (r < 0.3 ? ACT.watch : r < 0.42 ? ACT.clap : r < 0.64 ? ACT.stick : r < 0.84 ? ACT.phone : r < 0.92 ? ACT.handsUp : ACT.dance);
-      this.data.anim.set([act, rnd() * 2, 0.5 * (rnd() < 0.8 ? 1 : 2), 0.4 + rnd() * 0.6], k * 4);
+      // In a cinema nobody nods to a beat: energy near nothing leaves only the slow sway.
+      const energy = 0.4 + rnd() * 0.6;
+      this.data.anim.set([act, rnd() * 2, 0.5 * (rnd() < 0.8 ? 1 : 2), mood === 'cinema' ? 0.04 : energy], k * 4);
       const hr = rnd();
       const style = female
         ? (hr < 0.4 ? STYLE.long : hr < 0.65 ? STYLE.hijab : hr < 0.85 ? STYLE.bun : STYLE.short)
         : (hr < 0.72 ? STYLE.short : hr < 0.92 ? STYLE.cap : STYLE.long);
       const hair = style === STYLE.hijab ? pick(HIJABS) : style === STYLE.cap ? pick(CAPS) : pick(HAIRS);
-      this.data.col.set([hex(pick(SHIRTS)), hex(pick(SKINS)), hex(hair), hex(pick(PANTS))], k * 4);
+      this.data.col.set([hex(shirts && rnd() < 0.7 ? pick(shirts) : pick(SHIRTS)), hex(pick(SKINS)), hex(hair), hex(pick(PANTS))], k * 4);
       // Light sticks mostly in the show's colours (cool white, blue, violet), a few others.
       const stickHue = rnd() < 0.7 ? 0.6 + rnd() * 0.15 : rnd();
       const flags = style + (rnd() < 0.3 ? 8 : 0) + (p.standing ? 16 : 0) + (female ? 32 : 0);
@@ -1216,6 +1232,73 @@ export class Band {
         add(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), metal, p.x, fy + 0.25, p.z + 0.02);
       }
     }
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.mesh?.geometry.dispose();
+    this.scene.remove(this.group);
+  }
+}
+
+// ------------------------------------------------------------------ the players
+
+// The people on a pitch, a court or in a cage, from the same body as the crowd: footballers,
+// fighters, tennis players, referees and umpires. The venue (venues3d.js) says who they are
+// (`people`: [{ shirt, pants, skin, female, seated, cap }]) and where they are each frame
+// (`at(t, dt, out)` fills out[k] = { x, y, z, yaw, pace }: the floor under them, the way
+// they face as an angle about y with 0 along +z, and how fast they go, 0 standing to 1 a run).
+export class Cast {
+  constructor(scene, material, { people, at }, rnd = Math.random) {
+    this.scene = scene;
+    this.at = at;
+    this.people = people;
+    this.out = people.map(() => ({ x: 0, y: 0, z: 0, yaw: 0, pace: 0 }));
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    loadBody().then(lods => {
+      if (this.disposed) return;
+      const n = people.length;
+      const geo = bodyGeometry(lods[0], true, true);
+      for (const name of ['aAnim', 'aCol', 'aLook']) geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4));
+      const mesh = new THREE.InstancedMesh(geo, material, n);
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      const hex = h => parseInt(h.slice(1), 16);
+      const pick = list => list[Math.floor(rnd() * list.length)];
+      people.forEach((p, k) => {
+        p.h = (p.female ? 1.0 : 1.03) + rnd() * 0.05;
+        geo.attributes.aAnim.array.set([ACT.play, rnd(), 0.5, 0], k * 4);
+        const style = p.cap ? STYLE.cap : p.female ? (rnd() < 0.6 ? STYLE.bun : STYLE.long) : STYLE.short;
+        geo.attributes.aCol.array.set([hex(p.shirt), hex(p.skin || pick(SKINS)), hex(p.cap || pick(HAIRS)), hex(p.pants || '#16171b')], k * 4);
+        // Short sleeves on a kit (the shirt's colour on the upper arm), bare arms in a cage.
+        const flags = style + (p.bare ? 0 : 8) + (p.seated ? 0 : 16) + (p.female ? 32 : 0);
+        geo.attributes.aLook.array.set([flags, 1, 0, p.heavy ?? rnd() * 0.4], k * 4);
+      });
+      this.mesh = mesh;
+      this.group.add(mesh);
+      this.update(0, 0);
+    });
+  }
+
+  update(t, dt) {
+    const mesh = this.mesh;
+    if (!mesh) return;
+    this.at(t, dt, this.out);
+    const m = this._m ||= new THREE.Matrix4(), q = this._q ||= new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const pos = this._p ||= new THREE.Vector3(), sc = this._s ||= new THREE.Vector3();
+    const look = mesh.geometry.attributes.aLook;
+    this.out.forEach((o, k) => {
+      const p = this.people[k];
+      // The body faces -z; turned by pi + yaw it faces along (sin yaw, cos yaw).
+      q.setFromAxisAngle(up, Math.PI + o.yaw);
+      pos.set(o.x, o.y + (p.seated ? -0.48 : STAND_LIFT_LOCAL) * p.h, o.z);
+      m.compose(pos, q, sc.setScalar(p.h));
+      mesh.setMatrixAt(k, m);
+      look.array[k * 4 + 1] = 1 + Math.max(0, Math.min(1, o.pace));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    look.needsUpdate = true;
   }
 
   dispose() {

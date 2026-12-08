@@ -8,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { Crowd, Band, crowdMaterial } from './crowd3d.js';
+import { Crowd, Band, Cast, crowdMaterial } from './crowd3d.js';
 import { LensPass, GradePass, depthTarget } from './post.js';
 import { treadShading, concreteNormalMap } from './arena-detail.js';
 import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
@@ -51,10 +51,22 @@ const easeOut = t => 1 - (1 - t) ** 3;
 const smoother = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (t * (t * 6 - 15) + 10));
 const clamp01 = t => (t < 0 ? 0 : t > 1 ? 1 : t);
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
-// Venue kinds drawn with the live crowd, the camera feel and the concert atmosphere
-// (crowd3d.js, post.js); the others keep the simpler figures for now.
-// Concerts in a hall, and stadium concerts (a stadium with a show on it, not a match).
-const isRealistic = v => !!v && (v.kind === 'concert' || (v.kind === 'stadium' && !!v.show));
+// Every venue is drawn with the live crowd, the camera feel and the lens (crowd3d.js,
+// post.js): concerts, matches, fight nights, tennis and cinemas alike.
+const isRealistic = v => !!v;
+// What the crowd does once the lights go down (crowd3d.js Crowd), and how much of the house
+// the people fill beyond the seats sold: a concert is close to full, a cinema less so.
+const crowdMood = v => (v.kind === 'cinema' ? 'cinema' : v.kind === 'concert' || v.show ? 'concert' : 'sport');
+const FILL = { concert: 0.86, sport: 0.82, cinema: 0.55 };
+// The haze in the lens pass and the rim light on the crowd: warm off a stage, cool off a
+// film, near white off floodlights. A match by day has hardly any haze.
+const AIR = {
+  concert: { near: '#0d1222', glow: '#ffb070', rim: '#ffb98a', haze: 1 },
+  sport: { near: '#11151c', glow: '#fff1dc', rim: '#fff0dc', haze: 0.7 },
+  day: { near: '#aab4c4', glow: '#ffffff', rim: '#ffffff', haze: 0.12, bloom: 0.45 },
+  cinema: { near: '#06070c', glow: '#9fb8ff', rim: '#cfdcff', haze: 0.8 },
+};
+const airOf = v => (v.kind === 'stadium' && !v.show ? AIR.day : AIR[crowdMood(v)]);
 const BUILDERS = { concert: buildConcert, cinema: buildCinema, combat: buildCombat, stadium: buildStadium };
 
 // The colour of a venue's seats as they are on the night. `seatColor` is one colour, or
@@ -243,6 +255,8 @@ export class SeatScene {
     this.scene.environment = this.envMap;
     this.focus = new THREE.Vector3(...venue.focus);
     this.realistic = isRealistic(venue);
+    // The players on the pitch, court or cage, if the venue's builder puts any there (Cast).
+    this.castSpec = null;
 
     BUILDERS[venue.kind](this, venue);
     this.buildSeats(venue);
@@ -425,6 +439,13 @@ export class SeatScene {
     if (this.lensPass) {
       const on = isRealistic(this.venue);
       this.lensPass.enabled = this.gradePass.enabled = on;
+      if (this.venue) {
+        const air = airOf(this.venue);
+        this.lensPass.uniforms.uHazeNear.value.set(air.near);
+        this.lensPass.uniforms.uHazeStage.value.set(air.glow);
+        this.hazeK = air.haze;
+        this.bloomK = air.bloom ?? 1;
+      }
       this.lensPass.uniforms.uAO.value = lv === 2 ? 0.75 : 0;
       this.lensPass.uniforms.uTaps.value = lv === 2 ? 20 : 10;
     }
@@ -612,13 +633,16 @@ export class SeatScene {
     let seed = 97;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     this.crowdSlot = new Map();
+    const mood = crowdMood(venue), fill = FILL[mood];
     seats.forEach((s, i) => {
-      if (!this.occupied.has(s.id) && rnd() > 0.86) return;
+      if (!this.occupied.has(s.id) && rnd() > fill) return;
       this.crowdSlot.set(i, spots.length);
       spots.push({ x: s.x, y: s.y + (s.standing ? STAND_LIFT : 0), z: s.z, yaw: s.yaw, standing: !!s.standing });
     });
     let seed2 = 5;
-    this.people = new Crowd(this.scene, spots, () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647));
+    this.people = new Crowd(this.scene, spots, () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647),
+      { mood, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2']) : null });
+    this.people.uniforms.uRimCol.value.set(airOf(venue).rim);
     // From a seat on a phone, the light figures stop at the nearest 2,500 people.
     if (this.small) this.people.midMax = 2500;
     this.people.setVisible(this.showCrowd);
@@ -630,7 +654,7 @@ export class SeatScene {
     // The act on stage, as many as the show's line-up, on the concert stage's deck and risers.
     this.band?.dispose();
     const bandRnd = () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647);
-    const stadium = venue.kind === 'stadium', S = !stadium && concertStage(venue);
+    const stadium = venue.kind === 'stadium', S = venue.kind === 'concert' && concertStage(venue);
     // A 360 stage (BTS) has the line-up round its middle; its band plays out of sight.
     const round = stadium && venue.show === 'round' && venue.stage?.arm ? venue.stage : null;
     // A runway or catwalk straight out from the middle of an end stage, for the artist's walk:
@@ -646,7 +670,7 @@ export class SeatScene {
     // unless the plan says): the performers step down onto them.
     const lowest = [...(venue.stage?.thrust || []).filter(t => mid(t.x0) && mid(t.x1) && t.z0 < 0.5), ...(venue.stage?.bstage || []).filter(b => mid(b.x))].map(t => t.h ?? 2.0);
     const runwayDy = stadium && lowest.length ? Math.min(...lowest) - 2.2 : 0;
-    this.band = venue.lineup?.length && (!stadium || venue.show === 'end' || round)
+    this.band = venue.lineup?.length && (venue.kind === 'concert' || (stadium && (venue.show === 'end' || round)))
       ? new Band(this.scene, this.bandMat(), round ? venue.lineup.filter(m => ['vocals', 'dancer'].includes(m.role)) : venue.lineup, round
         ? { y: 1.9, round, rnd: bandRnd }
         : stadium
@@ -668,6 +692,9 @@ export class SeatScene {
       upAttr.needsUpdate = true;
     }
     if (this.standUp) { this.standUp = false; this._standUp(true); }
+    // The players, fighters, referees and umpires the venue put on its pitch, court or cage.
+    this.cast?.dispose();
+    this.cast = this.castSpec ? new Cast(this.scene, this.bandMat(), this.castSpec, bandRnd) : null;
     this.crowd = [];
   }
 
@@ -1304,7 +1331,9 @@ export class SeatScene {
 
   // The band's own copy of the crowd's material: same clock and lights, never faded.
   bandMat() {
-    return (this._bandMat ||= crowdMaterial(this.people.material));
+    // One per crowd: it follows that crowd's clock and lights.
+    if (this._bandFor !== this.people.material) { this._bandMat = crowdMaterial(this.people.material); this._bandFor = this.people.material; }
+    return this._bandMat;
   }
 
   // One fan picked from the list: the whole picture turns grey and dim, and that one person
@@ -1652,7 +1681,7 @@ export class SeatScene {
       this.renderer.toneMappingExposure = a.exposure[0] + (a.exposure[1] - a.exposure[0]) * m;
     }
     for (const c of this.cutaways) c.visible = m > 0.35;
-    if (this.bloom) this.bloom.strength = 0.25 + 0.5 * m;
+    if (this.bloom) this.bloom.strength = (0.25 + 0.5 * m) * (this.bloomK ?? 1);
   }
 
   frame(now) {
@@ -1669,6 +1698,7 @@ export class SeatScene {
     for (const fn of this.ticks) fn(time, dt);
     this.people?.update(time, this.moodValue, this.camera, this.focus);
     this.band?.update(time);
+    this.cast?.update(time, dt);
     if (this.seatUniforms) {
       this.seatUniforms.uHideFlat.value = this.showCrowd ? 1 : 0;
       this.seatUniforms.uAllUp.value = this.showCrowd ? 0 : 1;
@@ -1720,7 +1750,7 @@ export class SeatScene {
     }
     if (this.lensPass?.enabled && this.level >= 1) {
       const u = this.lensPass.uniforms, m = this.moodValue;
-      u.uTime.value = time; u.uLive.value = m; u.uHaze.value = m;
+      u.uTime.value = time; u.uLive.value = m; u.uHaze.value = m * (this.hazeK ?? 1);
       u.uDof.value += ((this.mode === 'seat' ? 1 : 0) - u.uDof.value) * Math.min(1, dt * 1.5);
       u.uFocus.value = this.camera.position.distanceTo(this.focus);
       const p = TAG_POS.copy(this.focus).project(this.camera);
