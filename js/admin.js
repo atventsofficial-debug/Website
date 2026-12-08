@@ -13,7 +13,7 @@ const titleOf = id => { const e = eventMeta(id); return e ? `${e.title}${e.subti
 const catName = (eventId, cat) => getEvent(eventId)?.catById[cat]?.name || cat;
 const KIND = { ticketing: 'Ticketing', promoter: 'Promoter', venue: 'Venue', travel: 'Travel', brand: 'Bank / brand', media: 'Media', other: 'Other' };
 // Sign-up lists. Waitlists came from the earlier site, which sold tickets itself.
-const LIST = { newsletter: 'Concert alerts', alerts: 'One show', waitlist: 'Waitlist (earlier site)' };
+const LIST = { newsletter: 'Event alerts', alerts: 'One show', waitlist: 'Waitlist (earlier site)' };
 const plural = (k, one, many = `${one}s`) => `${n(k)} ${k === 1 ? one : many}`;
 // A table's only row while it has nothing to show. The span keeps the words on screen when
 // a narrow table scrolls sideways (see .table td.empty).
@@ -185,7 +185,7 @@ function draw({ summary, claims, leads, subscribers }) {
     </section>
 
     <section class="dash-block">
-      <header class="dash-head"><h2>Alert sign-ups</h2><p>Concert alerts from the home page and news of one show from its page.</p>${subscribers.length ? '<button class="btn btn-line btn-sm" type="button" data-csv="subscribers">Download CSV</button>' : ''}</header>
+      <header class="dash-head"><h2>Alert sign-ups</h2><p>Event alerts from the home page and news of one show from its page.</p>${subscribers.length ? '<button class="btn btn-line btn-sm" type="button" data-csv="subscribers">Download CSV</button>' : ''}</header>
       <div class="table-wrap panel-box"><table class="table">
         <thead><tr><th>Signed up</th><th>Email</th><th>List</th><th>Concert</th></tr></thead>
         <tbody>${subscribers.length ? subscribers.map(s => `<tr><td class="muted">${day(s.createdAt)}</td><td>${esc(s.email)}</td><td>${LIST[s.kind] || esc(s.kind)}</td><td>${s.eventId ? esc(titleOf(s.eventId)) : ''}</td></tr>`).join('')

@@ -968,7 +968,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .sq.is-locked .sq-lock { display: grid; }
 /* Each round button says what it does in a word below it (the caption is not a tap target). */
 .tools .sq { position: relative; }
-.sq-t { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font: 600 10px/1 var(--font); letter-spacing: 0.01em; color: rgba(244, 240, 238, 0.9); white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); pointer-events: none; }
+.sq-t { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font: 600 10px/1 var(--font); letter-spacing: 0.01em; color: rgba(244, 240, 238, 0.9); white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); pointer-events: none; padding: 2px 5px; border-radius: 6px; background: rgba(12, 12, 14, 0.72); }
 .tools .zoom { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .tools .zoom[hidden], .tools .sq[hidden] { display: none; }
 /* On a computer every button sits in one bar floating along the top, over the venue and a
@@ -1010,7 +1010,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   .tools .sq { position: relative; width: auto; height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 14px; background: transparent; color: rgba(244, 240, 238, 0.62); font: 600 13px/1 var(--font); white-space: nowrap; transition: background .2s, color .2s; }
   .tools .sq:hover { background: rgba(255, 255, 255, 0.08); border-color: transparent; color: var(--text); }
   .tools .sq > svg { width: 17px; height: 17px; }
-  .sq-t { position: static; transform: none; font: inherit; letter-spacing: 0; color: inherit; text-shadow: none; }
+  .sq-t { position: static; transform: none; font: inherit; letter-spacing: 0; color: inherit; text-shadow: none; padding: 0; background: none; }
   /* The crowd: on is a bright icon and word, the colour of the other buttons; off is dimmed. */
   .tools .sq.is-on { background: transparent; color: var(--text); }
   .tools .sq.is-on:hover { background: rgba(255, 255, 255, 0.08); }
@@ -2316,7 +2316,8 @@ body { font-family: var(--font); font-feature-settings: "cv11", "ss01"; }
 .is-plus .pl-nm { color: #ffb3a8; }
 .pl-pr { display: flex; align-items: baseline; gap: 8px; margin: 0; }
 .pl-pr b { font: 700 46px/1 var(--display); letter-spacing: -0.04em; color: var(--text); }
-.pl-pr small { font-size: 14px; color: var(--muted); }
+.pl-pr { flex-wrap: wrap; }
+.pl-pr small { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .pl-lead { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
 .pl-inc { display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font: 600 15px/1.25 var(--font); color: var(--text); }
 .pl-fine { margin: -6px 0 0; font-size: 12px; color: var(--dim); }
