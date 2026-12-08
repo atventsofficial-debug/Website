@@ -9,6 +9,7 @@
 // seat numbers only near the show, so rows and numbers inside a block are our estimate: the
 // pass lets the fan turn the numbering round (js/seatflip.js).
 import { gridRows, bowl, arcRows, pushSeat, superPoint, evenCuts, deg } from './seatgeo.js';
+import { byonPlanAt } from './byonplan.js';
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -956,35 +957,35 @@ function unesaJkt48() {
 
 // ------------------------------------------------------------------ Indonesia Arena, ring night
 
-// BYON WORLD GRANDPRIX 2026 (BYON 9), 12 Dec 2026, after BYONTIX's venue layout
-// (byontix.com/events/byon-world-grandprix-2026): the ring in the middle of the floor and
-// the full bowl round it, long axis along x as on the plan. On the floor VVIP Ringside on
-// all four sides of the ring and VIP round it, with a big block at each end; the fighters
-// walk out from the corner at -x, +z (the plan's lower left). In the first tier CAT 1 in
-// the front rows along both long sides, CAT 2 behind it in the middle and CAT 3 either side;
-// CAT 4 fills both ends, the -x end sold as Early Entry. The corners are not on sale. Above:
-// the SKYBOX ring with a VIP Lounge in each corner, then CAT 5 all round, again with Early
-// Entry at the -x end. Blocks are numbered 101 to 116 and 201 to 216 from the +x end;
-// rows and seat numbers inside a block are our estimate.
+// BYON WORLD GRANDPRIX 2026 (BYON 9), 12 Dec 2026, built from BYONTIX's own 2D plan
+// (byontix.com/events/byon-world-grandprix-2026), measured off the plan at its scale (the
+// ring drawn 8 m wide): long axis along x, the plan's left at -x and its bottom at +z.
+// The floor's blocks are laid out to the plan's measurements. In the stands every seat takes
+// the category the plan shows where it stands (byonplan.js): what the plan leaves grey is
+// closed under drapes, its beige corners are the VIP Lounges, its black lines are aisles.
+// Blocks are numbered 101 to 116 and 201 to 216 from the +x end; rows and seat numbers
+// inside a block are our estimate.
 export const BYON = {
-  p: 0.62, from: deg(-11.25), to: deg(348.75), sections: 16, spacing: 0.56,
-  lower: { rx0: 30, rz0: 24, rows: 12, gap: 0.9, rise: 0.42, baseY: 1.6 },
-  upper: { rx0: 43.4, rz0: 37.4, rows: 16, gap: 0.92, rise: 0.56, baseY: 9.9 },
-  boxRows: 2,                 // the SKYBOX and VIP Lounge rows at the front of the upper tier
-  corners: [2, 6, 10, 14],    // blocks in the four corners
-  frontRows: 4,               // the first tier's front rows: CAT 1 on the sides, else not sold
-  cat1Corner: 2,              // the one corner block with CAT 1 in front (the plan's lower right)
-  ring: 3.9,                  // half the ring platform's width
-  // VVIP Ringside hard by the ring, as on the plan: its first row `front` m from the middle
-  // (the judges' tables between it and the apron), strips as wide as the ring at its long
-  // sides (half-width `strip`), blocks as tall as the ring and both strips at its ends.
-  vvip: { front: 5.4, rows: 2, strip: 3.9, tall: 7.2 },
-  // The fighters' walkway, as on the plan: out of the ring's west side, along the floor,
-  // then turning down to the tunnel at the floor's lower left.
-  walk: [[-4.1, -1.7], [-15.5, -1.7], [-23.5, 7.5]],
+  from: deg(-11.25), to: deg(348.75), sections: 16, spacing: 0.56,
+  // The stands: row 0 to the last row, each row a superellipse whose half-length (x),
+  // half-width (z) and shape (p) run from the front row's to the back row's, as on the plan.
+  lower: { rows: 14, rx0: 22.2, rz0: 9.95, p0: 0.45, rx1: 35.6, rz1: 21.3, p1: 0.6, rise: 0.42, baseY: 1.6 },
+  upper: { rows: 14, rx0: 37.9, rz0: 22.3, p0: 0.6, rx1: 51.6, rz1: 34.2, p1: 0.36, rise: 0.56, baseY: 9.9 },
+  // The floor, in metres from the ring's centre (the plan's numbers).
+  floor: { rx: 20.6, rz: 8.7, p: 0.45 },  // the floor's edge
+  ring: 3.9,                               // half the ring platform's width
+  vvip: {
+    strip: 4.05, stripZ: [5.6, 8.6],      // VVIP Ringside above and below the ring, as wide as it
+    sideX: [6.4, 11.4], sideZ: 5.05,      // and its two blocks either side of the ring
+  },
+  vipRect: [4.5, 11.5],                    // the VIP blocks beside the strips; an aisle, then
+  vipEnd: 12.1,                            // the VIP ends from here out to the floor's edge
+  early: { cat5: -26 },                    // CAT 5 Early Entry: the plan's left end, past its line
+  // The fighters' walkway (white on the plan): out of the ring's left side along the middle
+  // of the floor, down at the end of the VIP block, then to the tunnel at the floor's lower left.
+  walk: [[-4.2, 0], [-14.3, 0], [-14.3, 4.4], [-19.4, 8.4]],
+  walkBox: { x: [-15.9, -12.7], z: [-1.9, 4.4] },
 };
-const byonEnd = s => [15, 0, 1, 7, 8, 9].includes(s);
-const byonSide = s => (s >= 3 && s <= 5) || (s >= 11 && s <= 13);
 // How far (x, z) is from the walkway's line, a polyline of [x, z] points.
 export function byonWalkDist(walk, x, z) {
   let d = Infinity;
@@ -995,105 +996,170 @@ export function byonWalkDist(walk, x, z) {
   }
   return d;
 }
-// VIP on the floor: every place on a seat grid between VVIP Ringside and the first tier's
-// front wall (less an aisle), in four blocks: rows across the floor north and south of the
-// ring, rows along it at the two rounded ends. Each block faces the ring.
-function byonVip(seats, B) {
-  const e = 2 / B.p, wx = B.lower.rx0 - 2.1, wz = B.lower.rz0 - 2.1;
-  const inside = (x, z) => (Math.abs(x) / wx) ** e + (Math.abs(z) / wz) ** e < 1;
-  const V = B.vvip, front = V.front, deep = front + V.rows * 0.95;
-  // Taken: the ring with its apron and corner steps, the VVIP strips at the ring's long sides
-  // and the VVIP blocks at its ends (as tall as the ring and both strips).
-  const taken = (x, z) => {
-    const ax = Math.abs(x), az = Math.abs(z);
-    return (ax < front - 0.2 && az < front - 0.2) || (ax < V.strip + 0.35 && az < deep + 0.1) || (ax < deep + 0.1 && az < V.tall + 0.35);
-  };
-  const N = { cat: 'vip', sx: 0.58, sz: 0.95 };
-  // North and south: rows along x, from the ring outwards, beside the VVIP strip and behind it.
+// A stand's row i: its half-length, half-width and shape.
+export function byonRow(T, i) {
+  const f = T.rows > 1 ? i / (T.rows - 1) : 0;
+  return { rx: T.rx0 + (T.rx1 - T.rx0) * f, rz: T.rz0 + (T.rz1 - T.rz0) * f, p: T.p0 + (T.p1 - T.p0) * f };
+}
+// The floor: VVIP Ringside and VIP in the plan's blocks, every block facing the ring.
+function byonFloor(seats, B) {
+  const V = B.vvip, row = 0.95, sx = 0.58;
+  const e = 2 / B.floor.p;
+  const halfZ = x => B.floor.rz * Math.max(0, 1 - (Math.abs(x) / B.floor.rx) ** e) ** (1 / e);
+  // Seats centred along [a, b] at sx apart.
+  const along = (a, b) => { const n = Math.floor((b - a) / sx), s = (a + b) / 2 - (n - 1) * sx / 2; return Array.from({ length: n }, (_, k) => s + k * sx); };
+  const put = (cat, sec, secName, r, x, z, fx, fz) => pushSeat(seats, { cat, sec, secName, sx, sz: row }, r, 0, x, 0, z, fx, fz);
+  // Rows along x above and below the ring: VVIP in the middle, VIP blocks either side.
   for (const sz of [-1, 1]) {
-    const o = { ...N, sec: sz < 0 ? 'VIP-N' : 'VIP-S', secName: sz < 0 ? 'VIP North' : 'VIP South' };
-    for (let r = 0; ; r++) {
-      const z = sz * (front + 0.1 + r * 0.95);
-      if (!inside(0, z)) break;
-      let num = 0;
-      for (let x = -wx; x <= wx; x += 0.58) {
-        const ax = Math.abs(x);
-        if (!inside(x, z) || taken(x, z) || Math.abs(ax - 10.5) < 0.55) continue;
-        // The ends' rows take over beyond the end blocks, out of the strips' reach.
-        if (ax > deep + 0.1 && Math.abs(z) < V.tall + 0.9) continue;
-        pushSeat(seats, o, r, ++num, x, 0, z, 0, -sz);
+    const nm = sz < 0 ? 'North' : 'South', c = sz < 0 ? 'N' : 'S';
+    for (let r = 0; r < 3; r++) {
+      const z = sz * (V.stripZ[0] + 0.35 + r * row);
+      for (const x of along(-V.strip, V.strip)) put('vvip', `VVIP-${c}`, `VVIP Ringside ${nm}`, r, x, z, 0, -sz);
+      for (const sx2 of [-1, 1]) {
+        const side = sx2 < 0 ? 'W' : 'E';
+        for (const x of along(B.vipRect[0], B.vipRect[1])) put('vip', `VIP-${c}${side}`, `VIP ${nm} ${sx2 < 0 ? 'West' : 'East'}`, r, sx2 * x, z, 0, -sz);
       }
     }
   }
-  // East and west: rows along z, from the VVIP end blocks outwards to the rounded ends.
-  for (const sx of [-1, 1]) {
-    const o = { ...N, sec: sx < 0 ? 'VIP-W' : 'VIP-E', secName: sx < 0 ? 'VIP West' : 'VIP East' };
-    for (let r = 0; ; r++) {
-      const x = sx * (deep + 0.6 + r * 0.95);
-      if (!inside(x, 0)) break;
-      let num = 0;
-      for (let z = -(V.tall + 0.6); z <= V.tall + 0.6; z += 0.58) {
-        if (!inside(x, z) || Math.abs(z) < 0.3) continue;
-        pushSeat(seats, o, r, ++num, x, 0, z, -sx, 0);
-      }
+  // Rows along z: the VVIP blocks either side of the ring, then the VIP ends out to the floor's edge.
+  for (const sx2 of [-1, 1]) {
+    const c = sx2 < 0 ? 'W' : 'E', nm = sx2 < 0 ? 'West' : 'East';
+    for (let r = 0; r < 5; r++) {
+      const x = sx2 * (V.sideX[0] + 0.3 + r * row);
+      for (const z of along(-V.sideZ, V.sideZ)) put('vvip', `VVIP-${c}`, `VVIP Ringside ${nm}`, r, x, z, -sx2, 0);
     }
+    for (let r = 0; ; r++) {
+      const ax = B.vipEnd + 0.35 + r * row, h = halfZ(ax + 0.3) - 0.35;
+      if (h < sx) break;
+      for (const z of along(-h, h)) put('vip', `VIP-${c}`, `VIP ${nm} End`, r, sx2 * ax, z, -sx2, 0);
+    }
+  }
+  // The walkway is kept clear.
+  const { x: bx, z: bz } = B.walkBox;
+  for (let i = seats.length - 1; i >= 0; i--) {
+    const { x, z } = seats[i];
+    if (byonWalkDist(B.walk, x, z) < 1.3 || (x > bx[0] - 0.3 && x < bx[1] + 0.3 && z > bz[0] - 0.3 && z < bz[1] + 0.3)) seats.splice(i, 1);
   }
 }
-const byonWest = s => s >= 7 && s <= 9;
+// One stand: every row of every block, each seat given its category from the plan. A seat
+// the plan shows grey is closed (drapes go over it), beige is a VIP Lounge, and a seat on a
+// black line between seats is an aisle (a bare tread); anything else is off the stand.
+function byonStand(seats, B, T, tier, catOf, out) {
+  const span = (B.to - B.from) / B.sections, aisle = 0.022;
+  const all = [];
+  for (let s = 0; s < B.sections; s++) {
+    const t0 = B.from + s * span + aisle / 2, t1 = B.from + (s + 1) * span - aisle / 2;
+    const code = `${tier}${String(s + 1).padStart(2, '0')}`;
+    for (let i = 0; i < T.rows; i++) {
+      const R = byonRow(T, i), gx = (T.rx1 - T.rx0) / (T.rows - 1), gz = (T.rz1 - T.rz0) / (T.rows - 1);
+      const tmp = [];
+      arcRows(tmp, { rx0: R.rx, rz0: R.rz, p: R.p, rows: 1, t0, t1, spacing: B.spacing, gap: gz,
+        baseY: T.baseY + i * T.rise, rowStart: i, sec: code, secName: `Block ${code}`, cat: 'x', tier });
+      for (const st of tmp) {
+        // Rows lie further apart at the ends than along the sides, as on the plan.
+        st.rowDepth = +(Math.abs(Math.sin(st.yaw)) * gx + Math.abs(Math.cos(st.yaw)) * gz + 0.02).toFixed(3);
+        st.t = Math.atan2(Math.sign(st.z) * (Math.abs(st.z) / R.rz) ** (1 / R.p), Math.sign(st.x) * (Math.abs(st.x) / R.rx) ** (1 / R.p));
+        st.cls = byonPlanAt(st.x, st.z);
+        all.push(st);
+      }
+    }
+  }
+  const kept = all.filter(st => st.cls !== 'k' && st.cls !== 'W' && st.cls !== '?'), on = new Set(kept);
+  // Aisles: a seat on a black line with stand on both sides of it, along its row or across.
+  const cell = new Map(), key = (i, j) => i * 4096 + j;
+  for (const o of kept) {
+    const k = key(Math.floor(o.x / 2), Math.floor(o.z / 2));
+    if (!cell.has(k)) cell.set(k, []);
+    cell.get(k).push(o);
+  }
+  for (const st of all) {
+    if (on.has(st)) continue;
+    let fore = false, aft = false, left = false, right = false;
+    const ci = Math.floor(st.x / 2), cj = Math.floor(st.z / 2);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      for (const o of cell.get(key(ci + di, cj + dj)) || []) {
+        if (Math.hypot(o.x - st.x, o.z - st.z) >= 2.0) continue;
+        if (o.ri < st.ri) fore = true; else if (o.ri > st.ri) aft = true;
+        else if (o.sec === st.sec) { if (o.num < st.num) left = true; else right = true; }
+      }
+    }
+    if ((fore && aft) || (left && right)) out.aisle.push(st);
+  }
+  const sold = [];
+  for (const st of kept) {
+    const cat = catOf(st);
+    if (cat === 'closed') out.closed.push(st);
+    else if (cat === 'lounge') out.lounge.push(st);
+    else if (cat) { st.cat = cat; delete st.t; delete st.cls; sold.push(st); }
+  }
+  // A block the plan splits between categories becomes one block per category (104A, 104B),
+  // so every row of a block is sold at one price.
+  const cats = new Map();
+  for (const st of sold) {
+    if (!cats.has(st.sec)) cats.set(st.sec, []);
+    if (!cats.get(st.sec).includes(st.cat)) cats.get(st.sec).push(st.cat);
+  }
+  for (const st of sold) {
+    const list = cats.get(st.sec);
+    if (list.length > 1) {
+      const code = st.sec + 'ABCDEF'[list.indexOf(st.cat)];
+      st.sec = code; st.secName = `Block ${code}`;
+    }
+    seats.push(st);
+  }
+}
 function inaByon() {
   const seats = [], B = BYON;
-  const common = { cx: 0, cz: 0, p: B.p, from: B.from, to: B.to, sections: B.sections, spacing: B.spacing };
-  // The floor, wall to wall as on the plan: VVIP Ringside in four blocks hard by the ring
-  // (narrow strips at the ring's long sides, deeper blocks at its ends), VIP filling the rest
-  // of the floor, its two ends rounded with the hall. The fighters' walkway is kept clear.
-  const row = { sx: 0.58, sz: 0.95 };
-  const block = (cat, sec, secName, rows, cols, x0, z0, dir) =>
-    gridRows(seats, { ...row, cat, sec, secName, rows, cols, x0, z0, dir, focus: [0, 0] });
-  const V = B.vvip, cols = w => Math.floor(w / 0.58);
-  block('vvip', 'VVIP-N', 'VVIP Ringside North', V.rows, cols(2 * V.strip), 0, -V.front, [0, 1]);
-  block('vvip', 'VVIP-S', 'VVIP Ringside South', V.rows, cols(2 * V.strip), 0, V.front, [0, -1]);
-  block('vvip', 'VVIP-E', 'VVIP Ringside East', V.rows, cols(2 * V.tall), V.front, 0, [-1, 0]);
-  block('vvip', 'VVIP-W', 'VVIP Ringside West', V.rows, cols(2 * V.tall), -V.front, 0, [1, 0]);
-  byonVip(seats, B);
-  const walkGap = (x, z) => byonWalkDist(B.walk, x, z) < 1.9;
-  for (let i = seats.length - 1; i >= 0; i--) if (walkGap(seats[i].x, seats[i].z)) seats.splice(i, 1);
-  // Seats number on along each row across the walkway, with no gap where it passes.
+  byonFloor(seats, B);
+  const out = { closed: [], lounge: [], aisle: [] };
+  // The first tier: CAT 1 cyan, CAT 2 green, CAT 3 yellow, CAT 4 blue (the left end's Early
+  // Entry), grey closed.
+  byonStand(seats, B, B.lower, 1, st => ({ C: 'cat1', G: 'cat2', Y: 'cat3', B: st.x < 0 ? 'cat4ee' : 'cat4', g: 'closed' })[st.cls], out);
+  // The upper tier: SKYBOX pink, CAT 5 orange (Early Entry past the plan's line at the left
+  // end), the VIP Lounges beige.
+  byonStand(seats, B, B.upper, 2, st => ({ P: 'skybox', O: st.x < B.early.cat5 ? 'cat5ee' : 'cat5', L: 'lounge' })[st.cls], out);
+  // Seats number on from 1 along each row of a block, with no gap where an aisle or the
+  // walkway passes.
   const counts = new Map();
   for (const st of seats) {
     const k = `${st.sec}|${st.row}`, n = (counts.get(k) || 0) + 1;
     counts.set(k, n);
     st.num = n; st.id = `${st.sec}-${st.row}${n}`;
   }
-  // The first tier: CAT 1 in the front rows of the long sides (and one corner block), the
-  // front rows of the ends and the other corners not on sale; CAT 2 and CAT 3 behind on the
-  // long sides, CAT 4 round both ends and their corners, the -x end Early Entry.
-  bowl(seats, { ...common, ...B.lower, tier: 1, cat: 'x',
-    name: s => ({ code: `${101 + s}`, label: `Block ${101 + s}` }),
-    catOf: (mid, r) => {
-      const s = Math.round((mid - B.from) / ((B.to - B.from) / B.sections) - 0.5);
-      if (r < B.frontRows) return byonSide(s) || s === B.cat1Corner ? 'cat1' : null;
-      if (byonSide(s)) return s === 4 || s === 12 ? 'cat2' : 'cat3';
-      return byonWest(s) || s === 6 || s === 10 ? (byonWest(s) ? 'cat4ee' : 'cat4') : 'cat4';
-    } });
-  for (let i = seats.length - 1; i >= 0; i--) if (!seats[i].cat) seats.splice(i, 1);
-  // The upper tier: the SKYBOX rows in front (the VIP Lounge boxes in the corners), CAT 5 behind.
-  const up = B.upper, name = s => ({ code: `${201 + s}`, label: `Block ${201 + s}` });
-  bowl(seats, { ...common, ...up, rows: B.boxRows, tier: 2, cat: 'skybox', skip: B.corners, name });
-  bowl(seats, { ...common, ...up, rows: up.rows - B.boxRows, rowStart: B.boxRows, tier: 2, cat: 'x', name,
-    rx0: up.rx0 + B.boxRows * up.gap, rz0: up.rz0 + B.boxRows * up.gap, baseY: up.baseY + B.boxRows * up.rise,
-    catOf: mid => (byonWest(Math.round((mid - B.from) / ((B.to - B.from) / B.sections) - 0.5)) ? 'cat5ee' : 'cat5') });
+  // What the stands draw besides seats (venues3d.js tierClosures): drapes over the closed
+  // seats, bare treads in the aisles, and a lounge box over each corner's lounge seats.
+  const flat = list => list.flatMap(st => [st.x, st.y, st.z, st.yaw, st.width, st.rowDepth]);
+  const lounges = [];
+  for (const [qx, qz] of [[1, -1], [-1, -1], [-1, 1], [1, 1]]) {
+    const q = out.lounge.filter(st => Math.sign(st.x) === qx && Math.sign(st.z) === qz);
+    // Its rows: from the front, as long as each row has a run of lounge seats (stray beige
+    // pixels on the plan's outline further back do not count).
+    const per = new Map();
+    for (const st of q) per.set(st.ri, (per.get(st.ri) || 0) + 1);
+    const rows = [...per.keys()].filter(r => per.get(r) >= 4).sort((a, b) => a - b);
+    if (!rows.length) continue;
+    let r1 = rows[0];
+    while (rows.includes(r1 + 1)) r1++;
+    const ts = q.filter(st => st.ri >= rows[0] && st.ri <= r1).map(st => st.t);
+    lounges.push({ t0: Math.min(...ts), t1: Math.max(...ts), r0: rows[0], r1 });
+  }
+  // Kept off the venue's listing (not enumerable): a dry run (layouts.js venueInfo) lays
+  // out no seats, so it has none of these either.
+  const tiers = Object.defineProperties({ ...B }, {
+    closed: { value: flat(out.closed) }, aisles: { value: flat(out.aisle) }, lounges: { value: lounges } });
   return {
     key: 'ina-byon',
     kind: 'combat',
     ring: 'ropes',
-    tiers: B,
-    // The hall round the bowl, and the walls in front of each tier (venues3d.js buildCombat).
-    shell: { w: 124, d: 112, h: 46 },
-    walls: { lower: { rx: 29.5, rz: 23.5 }, upper: { rx: 42.9, rz: 36.9 }, p: B.p },
+    tiers,
+    // The hall round the bowl, and the walls in front of each tier along the plan's lines
+    // (venues3d.js buildCombat): the floor's edge, and the upper tier's front.
+    shell: { w: 120, d: 84, h: 40 },
+    walls: { lower: { rx: 21.2, rz: 9.25, p: 0.45 }, upper: { rx: 37.3, rz: 21.8, p: B.lower.p1 } },
     label: 'Indonesia Arena, BYON World Grand Prix',
     event: { title: 'BYON World Grand Prix', venue: 'Indonesia Arena' },
     focus: [0, 2.2, 0],
-    overview: { pos: [0, 52, 66], target: [0, 0, 0], min: 18, max: 140 },
+    overview: { pos: [0, 74, 58], target: [0, 0, 2], min: 18, max: 140 },
     seatStyle: 'flipup',
     seatColor: '#8a8e94',
     zoneColors: true,

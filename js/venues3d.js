@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { superPoint, formatRpShort } from './layouts.js';
+import { superPoint, formatRpShort, getVenue } from './layouts.js';
 import { lang } from './i18n.js';
 import { IMAGES } from './media.js';
 import { themeOf } from './themes.js';
@@ -1130,41 +1130,56 @@ function arcBand(t0, t1, p, a, b, segs = 24) {
   return g;
 }
 
-// The parts of a full bowl with no seats on sale (venue.tiers, realvenues.js BYON): the first
-// tier's corners under black drapes, as an arena closes blocks it does not sell, and the VIP
-// Lounge boxes at the front of the upper tier's corners, glass fronts lit from inside.
+// The parts of a full bowl with no seats on sale (venue.tiers, realvenues.js BYON), where the
+// promoter's plan puts them: the seats it leaves grey under black drapes, as an arena closes
+// blocks it does not sell, bare concrete treads in its aisles, and the VIP Lounge boxes in the
+// upper tier's corners, glass fronts lit from inside.
 function tierClosures(ctx, venue) {
-  const T = venue.tiers, { scene } = ctx;
-  const span = (T.to - T.from) / T.sections;
-  const drape = new THREE.MeshStandardMaterial({ color: '#0b0b0d', roughness: 0.92, side: THREE.DoubleSide,
-    map: canvasTex(256, 64, (g, w, h) => {
+  // An event's venue is its template's listing, without what the seat layout works out:
+  // that comes with the template's seats.
+  const T = venue.tiers.closed?.length ? venue.tiers : getVenue(venue.key).tiers, { scene } = ctx;
+  const drape = new THREE.MeshStandardMaterial({ color: '#0b0b0d', roughness: 0.92,
+    map: canvasTex(64, 64, (g, w, h) => {
       g.fillStyle = '#0c0c0e'; g.fillRect(0, 0, w, h);
       for (let x = 0; x < w; x += 8) { g.fillStyle = `rgba(255,255,255,${0.025 + 0.02 * Math.sin(x * 0.7)})`; g.fillRect(x, 0, 3, h); }
-    }, { repeat: [6, 1] }) });
-  const glow = new THREE.MeshStandardMaterial({ color: '#1a1712', emissive: '#ffcf8a', emissiveIntensity: 1, roughness: 0.3 });
+    }) });
+  const o3 = new THREE.Object3D();
+  // One box per place: [x, y, z, yaw, width, depth] six numbers each; `top` above the seat's
+  // level (a drape over the seat, or the tread alone), down to `below` under it.
+  const boxes = (list, mat, top) => {
+    const n = list.length / 6;
+    if (!n) return;
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n);
+    for (let k = 0; k < n; k++) {
+      const [x, y, z, yaw, w, d] = list.slice(k * 6, k * 6 + 6), th = Math.min(y, 0.9);
+      o3.position.set(x, y + (top - th) / 2, z);
+      o3.rotation.set(0, yaw, 0);
+      o3.scale.set(w + 0.04, th + top, d + 0.02);
+      o3.updateMatrix();
+      mesh.setMatrixAt(k, o3.matrix);
+    }
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  };
+  boxes(T.closed || [], drape, 0.75);
+  boxes(T.aisles || [], mats.concrete(), 0);
+  const glow = new THREE.MeshStandardMaterial({ color: '#1a1712', emissive: '#ffcf8a', emissiveIntensity: 1, roughness: 0.3, side: THREE.DoubleSide });
   ctx.mood(glow, 'emissiveIntensity', 0.35, 0.55);
-  const L = T.lower, U = T.upper;
-  const parts = { drape: [], glow: [], glass: [], slab: [] };
-  // The first tier's front rows that are not sold (T.frontRows of every block but the long
-  // sides' and the CAT 1 corner) lie under drapes.
-  const side = s => (s >= 3 && s <= 5) || (s >= 11 && s <= 13);
-  for (let s = 0; s < T.sections; s++) {
-    if (side(s) || s === T.cat1Corner) continue;
-    const t0 = T.from + s * span, t1 = t0 + span, n = T.frontRows;
-    const top = L.baseY + (n - 1) * L.rise, out = (n - 1) * L.gap;
-    parts.drape.push(arcBand(t0, t1, T.p, { rx: L.rx0 - 0.5, rz: L.rz0 - 0.5, y: L.baseY + 0.2 }, { rx: L.rx0 + out + 0.4, rz: L.rz0 + out + 0.4, y: top + 0.75 }));
-  }
-  for (const s of T.corners) {
-    const t0 = T.from + s * span, t1 = t0 + span;
-    // A lounge: a floor, a glass front with warm light behind, a soffit above.
-    const d = T.boxRows * U.gap, y0 = U.baseY - 0.3, y1 = U.baseY + T.boxRows * U.rise + 2.1;
-    parts.slab.push(arcBand(t0, t1, T.p, { rx: U.rx0 - 0.6, rz: U.rz0 - 0.6, y: y0 }, { rx: U.rx0 + d, rz: U.rz0 + d, y: y0 }));
-    parts.glow.push(arcBand(t0, t1, T.p, { rx: U.rx0 + d, rz: U.rz0 + d, y: y0 }, { rx: U.rx0 + d, rz: U.rz0 + d, y: y1 }));
-    parts.glass.push(arcBand(t0, t1, T.p, { rx: U.rx0 - 0.5, rz: U.rz0 - 0.5, y: y0 + 1.0 }, { rx: U.rx0 - 0.5, rz: U.rz0 - 0.5, y: y0 + 2.2 }));
+  const U = T.upper, gz = (U.rz1 - U.rz0) / (U.rows - 1), gx = (U.rx1 - U.rx0) / (U.rows - 1);
+  const parts = { glow: [], glass: [], slab: [] };
+  for (const { t0, t1, r0, r1 } of T.lounges || []) {
+    // A lounge: a floor over its rows, a glass front with warm light behind, a back wall.
+    const p = U.p0 + (U.p1 - U.p0) * r0 / (U.rows - 1);
+    const at = r => ({ rx: U.rx0 + r * gx, rz: U.rz0 + r * gz });
+    const f = at(r0 - 0.6), bk = at(r1 + 0.5), y0 = U.baseY + r0 * U.rise - 0.3, y1 = U.baseY + r1 * U.rise + 2.4;
+    parts.slab.push(arcBand(t0, t1, p, { ...f, y: y0 }, { ...bk, y: y0 }));
+    parts.slab.push(arcBand(t0, t1, p, { ...f, y: y1 }, { ...bk, y: y1 }));
+    parts.glow.push(arcBand(t0, t1, p, { ...bk, y: y0 }, { ...bk, y: y1 }));
+    parts.glass.push(arcBand(t0, t1, p, { ...f, y: y0 }, { ...f, y: y1 }));
   }
   const add = (list, mat) => { if (list.length) scene.add(new THREE.Mesh(mergeGeometries(list), mat)); };
-  add(parts.drape, drape);
-  add(parts.slab, mats.darkConcrete());
+  // The lounges' floors and roofs in warm stone, beige as on the plan.
+  add(parts.slab, new THREE.MeshStandardMaterial({ color: '#8c816d', roughness: 0.8, side: THREE.DoubleSide }));
   add(parts.glow, glow);
   add(parts.glass, mats.glass());
 }
@@ -1313,16 +1328,16 @@ function ringside(ctx, venue, brand, accent) {
       const len = Math.hypot(bx - ax, bz - az) + (i < walk.length - 1 ? 1.2 : 0);
       yaw = Math.atan2(bx - ax, bz - az);
       const mid = [(ax + bx) / 2 + Math.sin(yaw) * (i < walk.length - 1 ? 0.6 : 0), (az + bz) / 2 + Math.cos(yaw) * (i < walk.length - 1 ? 0.6 : 0)];
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, len), deckMat);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.3, len), deckMat);
       deck.position.set(mid[0], 0.15, mid[1]);
       deck.rotation.y = yaw;
       deck.receiveShadow = true;
       scene.add(deck);
       const edges = [], rails = [];
       for (const sd of [-1, 1]) {
-        edges.push(new THREE.BoxGeometry(0.08, 0.06, len).translate(sd * 1.22, 0.31, 0));
-        for (let d = -len / 2 + 0.8; d < len / 2; d += 2.4) rails.push(new THREE.BoxGeometry(0.06, 1.05, 0.06).translate(sd * 1.75, 0.52, d));
-        rails.push(new THREE.BoxGeometry(0.05, 0.05, len - 1).translate(sd * 1.75, 1.04, 0));
+        edges.push(new THREE.BoxGeometry(0.08, 0.06, len).translate(sd * 1.02, 0.31, 0));
+        for (let d = -len / 2 + 0.8; d < len / 2; d += 2.4) rails.push(new THREE.BoxGeometry(0.06, 1.05, 0.06).translate(sd * 1.1, 0.52, d));
+        rails.push(new THREE.BoxGeometry(0.05, 0.05, len - 1).translate(sd * 1.1, 1.04, 0));
       }
       const e = new THREE.Mesh(mergeGeometries(edges), led), r = new THREE.Mesh(mergeGeometries(rails), mats.steel());
       for (const m of [e, r]) { m.position.set(mid[0], 0, mid[1]); m.rotation.y = yaw; scene.add(m); }
@@ -1532,22 +1547,23 @@ export function buildCombat(ctx, venue) {
   // The walls follow the bowl: round for a cage, longer than wide round a tennis court.
   const lw = venue.walls?.lower || { rx: 15, rz: 15 }, uw = venue.walls?.upper || { rx: 29.4, rz: 29.4 };
   const wp = venue.walls?.p ?? (venue.walls ? 0.6 : 0.55);
-  scene.add(new THREE.Mesh(ribbon({ rx: lw.rx, rz: lw.rz, p: wp, y0: 0, y1: 1.6 }), wallMat));
-  scene.add(new THREE.Mesh(ribbon({ rx: lw.rx, rz: lw.rz, p: wp, y0: 1.6, y1: 2.5 }), mats.glass()));
+  const lp = lw.p ?? wp, up = uw.p ?? wp;
+  scene.add(new THREE.Mesh(ribbon({ rx: lw.rx, rz: lw.rz, p: lp, y0: 0, y1: 1.6 }), wallMat));
+  scene.add(new THREE.Mesh(ribbon({ rx: lw.rx, rz: lw.rz, p: lp, y0: 1.6, y1: 2.5 }), mats.glass()));
   // The ad band runs along the upper tier's front, or in a studio along the wall behind the stand.
   const band = compact ? { rx: 20.4, rz: 20.4, y0: 4.2, y1: 5.0 } : { rx: uw.rx - 0.05, rz: uw.rz - 0.05, y0: 9.1, y1: 9.9 };
   if (compact) scene.add(new THREE.Mesh(ribbon({ rx: 20.45, rz: 20.45, p: 0.55, y0: 0, y1: 7 }), wallMat));
-  else scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: wp, y0: 7, y1: 10.2 }), wallMat));
+  else scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: up, y0: 7, y1: 10.2 }), wallMat));
   const bandTex = bandTexture([brand.title, brand.hall, 'LIVE ON ATVENTS', venue.court ? 'CENTRE COURT' : 'MAIN CARD'], { fg: '#f4f1ea', accent });
   bandTex.repeat.set(compact ? 3 : 5, 1);
-  scene.add(new THREE.Mesh(ribbon({ rx: band.rx, rz: band.rz, p: wp, y0: band.y0, y1: band.y1, uRepeat: 1 }), new THREE.MeshBasicMaterial({ map: bandTex, toneMapped: false, side: THREE.DoubleSide })));
-  if (!compact) scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: wp, y0: 10.2, y1: 11.1 }), mats.glass()));
+  scene.add(new THREE.Mesh(ribbon({ rx: band.rx, rz: band.rz, p: compact ? wp : up, y0: band.y0, y1: band.y1, uRepeat: 1 }), new THREE.MeshBasicMaterial({ map: bandTex, toneMapped: false, side: THREE.DoubleSide })));
+  if (!compact) scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: up, y0: 10.2, y1: 11.1 }), mats.glass()));
 
   if (venue.tiers) {
     tierClosures(ctx, venue);
     // An LED ribbon along the first tier's front, in the show's colour, as arenas run on a fight night.
     const ledMat = new THREE.MeshBasicMaterial({ map: bandTex, toneMapped: false, side: THREE.DoubleSide });
-    scene.add(new THREE.Mesh(ribbon({ rx: lw.rx - 0.04, rz: lw.rz - 0.04, p: wp, y0: 0.75, y1: 1.45, uRepeat: 1 }), ledMat));
+    scene.add(new THREE.Mesh(ribbon({ rx: lw.rx - 0.04, rz: lw.rz - 0.04, p: lp, y0: 0.75, y1: 1.45, uRepeat: 1 }), ledMat));
   }
   ctx.onTick((t, dt) => {
     sbMat.uniforms.uTime.value = t;
