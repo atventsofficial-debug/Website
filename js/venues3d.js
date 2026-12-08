@@ -1145,10 +1145,17 @@ function tierClosures(ctx, venue) {
   ctx.mood(glow, 'emissiveIntensity', 0.35, 0.55);
   const L = T.lower, U = T.upper;
   const parts = { drape: [], glow: [], glass: [], slab: [] };
+  // The first tier's front rows that are not sold (T.frontRows of every block but the long
+  // sides' and the CAT 1 corner) lie under drapes.
+  const side = s => (s >= 3 && s <= 5) || (s >= 11 && s <= 13);
+  for (let s = 0; s < T.sections; s++) {
+    if (side(s) || s === T.cat1Corner) continue;
+    const t0 = T.from + s * span, t1 = t0 + span, n = T.frontRows;
+    const top = L.baseY + (n - 1) * L.rise, out = (n - 1) * L.gap;
+    parts.drape.push(arcBand(t0, t1, T.p, { rx: L.rx0 - 0.5, rz: L.rz0 - 0.5, y: L.baseY + 0.2 }, { rx: L.rx0 + out + 0.4, rz: L.rz0 + out + 0.4, y: top + 0.75 }));
+  }
   for (const s of T.corners) {
     const t0 = T.from + s * span, t1 = t0 + span;
-    const top = L.baseY + (L.rows - 1) * L.rise, out = (L.rows - 1) * L.gap;
-    parts.drape.push(arcBand(t0, t1, T.p, { rx: L.rx0 - 0.5, rz: L.rz0 - 0.5, y: L.baseY + 0.2 }, { rx: L.rx0 + out + 0.4, rz: L.rz0 + out + 0.4, y: top + 0.9 }));
     // A lounge: a floor, a glass front with warm light behind, a soffit above.
     const d = T.boxRows * U.gap, y0 = U.baseY - 0.3, y1 = U.baseY + T.boxRows * U.rise + 2.1;
     parts.slab.push(arcBand(t0, t1, T.p, { rx: U.rx0 - 0.6, rz: U.rz0 - 0.6, y: y0 }, { rx: U.rx0 + d, rz: U.rz0 + d, y: y0 }));
@@ -1295,23 +1302,31 @@ function ringside(ctx, venue, brand, accent) {
   // The walkway from the tunnel to the red corner.
   const walk = venue.tiers?.walk;
   if (walk) {
-    const [[ax, az], [bx, bz]] = walk, len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
-    const mid = [(ax + bx) / 2, (az + bz) / 2];
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, len), new THREE.MeshStandardMaterial({ color: '#0e0e10', roughness: 0.35, metalness: 0.2 }));
-    deck.position.set(mid[0], 0.15, mid[1]);
-    deck.rotation.y = yaw;
-    deck.receiveShadow = true;
-    scene.add(deck);
+    const deckMat = new THREE.MeshStandardMaterial({ color: '#0e0e10', roughness: 0.35, metalness: 0.2 });
     const led = new THREE.MeshStandardMaterial({ color: '#111', emissive: accent, emissiveIntensity: 1 });
     ctx.mood(led, 'emissiveIntensity', 1.2, 2.6);
-    const edges = [], rails = [];
-    for (const s of [-1, 1]) {
-      edges.push(new THREE.BoxGeometry(0.08, 0.06, len).translate(s * 1.22, 0.31, 0));
-      for (let d = -len / 2 + 0.8; d < len / 2; d += 2.4) rails.push(new THREE.BoxGeometry(0.06, 1.05, 0.06).translate(s * 1.75, 0.52, d));
-      rails.push(new THREE.BoxGeometry(0.05, 0.05, len - 1).translate(s * 1.75, 1.04, 0));
+    let yaw = 0, bx = 0, bz = 0;
+    // One straight run per leg of the walkway, each a little longer so the turns close.
+    for (let i = 1; i < walk.length; i++) {
+      const [ax, az] = walk[i - 1];
+      [bx, bz] = walk[i];
+      const len = Math.hypot(bx - ax, bz - az) + (i < walk.length - 1 ? 1.2 : 0);
+      yaw = Math.atan2(bx - ax, bz - az);
+      const mid = [(ax + bx) / 2 + Math.sin(yaw) * (i < walk.length - 1 ? 0.6 : 0), (az + bz) / 2 + Math.cos(yaw) * (i < walk.length - 1 ? 0.6 : 0)];
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, len), deckMat);
+      deck.position.set(mid[0], 0.15, mid[1]);
+      deck.rotation.y = yaw;
+      deck.receiveShadow = true;
+      scene.add(deck);
+      const edges = [], rails = [];
+      for (const sd of [-1, 1]) {
+        edges.push(new THREE.BoxGeometry(0.08, 0.06, len).translate(sd * 1.22, 0.31, 0));
+        for (let d = -len / 2 + 0.8; d < len / 2; d += 2.4) rails.push(new THREE.BoxGeometry(0.06, 1.05, 0.06).translate(sd * 1.75, 0.52, d));
+        rails.push(new THREE.BoxGeometry(0.05, 0.05, len - 1).translate(sd * 1.75, 1.04, 0));
+      }
+      const e = new THREE.Mesh(mergeGeometries(edges), led), r = new THREE.Mesh(mergeGeometries(rails), mats.steel());
+      for (const m of [e, r]) { m.position.set(mid[0], 0, mid[1]); m.rotation.y = yaw; scene.add(m); }
     }
-    const e = new THREE.Mesh(mergeGeometries(edges), led), r = new THREE.Mesh(mergeGeometries(rails), mats.steel());
-    for (const m of [e, r]) { m.position.set(mid[0], 0, mid[1]); m.rotation.y = yaw; scene.add(m); }
     // The walk-out arch with a screen over it, at the tunnel.
     const sb = textTexture(1024, 384, (g, w, h) => {
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1757,26 +1772,57 @@ function matchNight(ctx, venue) {
 // Pitch, goals, players and dugouts. Returns the per-frame animation.
 function football(ctx, brand, venue = {}, night = false) {
   const { scene } = ctx;
-  const pitchTex = canvasTex(2048, 1326, (g, w, h) => {
-    // Mown stripes; under floodlights a brighter, more saturated green, as on television.
-    for (let i = 0; i < 20; i++) { g.fillStyle = night ? (i % 2 ? '#4fb53f' : '#3f9e33') : i % 2 ? '#4f9a49' : '#468f41'; g.fillRect(i * w / 20, 0, w / 20 + 1, h); }
-    const img = g.getImageData(0, 0, w, h);
-    for (let i = 0; i < img.data.length; i += 4) { const k = (Math.random() - 0.5) * 14; img.data[i] += k; img.data[i + 1] += k; img.data[i + 2] += k * 0.5; }
-    g.putImageData(img, 0, 0);
+  // The pitch as on a broadcast: a natural deep green, not a lawn-mower green; mowing bands
+  // that differ by a few percent and change with the viewing angle; fine grain from the
+  // blades; wear in the goalmouths, at the penalty spots and down the middle; 12 cm lines,
+  // a shade off white, with the corner arcs. Drawn at 30 px a metre so the lines hold.
+  const pitchTex = canvasTex(3150, 2040, (g, w, h) => {
     const sx = w / 105, sz = h / 68;
-    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 5;
-    g.strokeRect(4, 4, w - 8, h - 8);
+    const band = night ? ['#427c30', '#3a722a'] : ['#4a863c', '#417b35'];
+    for (let i = 0; i < 18; i++) { g.fillStyle = band[i % 2]; g.fillRect(i * w / 18, 0, w / 18 + 1, h); }
+    // A faint cross-cut, as the groundsmen mow both ways before a match.
+    for (let j = 0; j < 12; j++) { g.fillStyle = j % 2 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.022)'; g.fillRect(0, j * h / 12, w, h / 12 + 1); }
+    // Wear: the goalmouths, the spots and the centre, lighter and a little brown.
+    const wear = (x, y, rx, ry, a) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, rx);
+      gr.addColorStop(0, `rgba(150,140,90,${a})`); gr.addColorStop(1, 'rgba(150,140,90,0)');
+      g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - rx, y - rx, rx * 2, rx * 2); g.restore();
+    };
+    for (const side of [0, 1]) {
+      const gx = side ? w - 2.5 * sx : 2.5 * sx;
+      wear(gx, h / 2, 5 * sx, 4.5 * sz, 0.32);
+      wear(side ? w - 11 * sx : 11 * sx, h / 2, 2.2 * sx, 2 * sz, 0.22);
+      wear(side ? w - 18 * sx : 18 * sx, h / 2, 9 * sx, 12 * sz, 0.08);
+    }
+    wear(w / 2, h / 2, 14 * sx, 9 * sz, 0.07);
+    // Grain from the blades, finer than a pixel stripe at a time.
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < d.length; i += 4) {
+      const k = (rnd() - 0.5) * 18 + (rnd() < 0.04 ? -14 : 0);
+      d[i] += k * 0.8; d[i + 1] += k; d[i + 2] += k * 0.45;
+    }
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = 'rgba(240,243,236,0.92)'; g.lineWidth = 0.12 * sx;
+    const m = 0.06 * sx;
+    g.strokeRect(m, m, w - 2 * m, h - 2 * m);
     g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
     g.beginPath(); g.arc(w / 2, h / 2, 9.15 * sx, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, 5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(240,243,236,0.92)'; g.beginPath(); g.arc(w / 2, h / 2, 0.15 * sx, 0, Math.PI * 2); g.fill();
     for (const side of [0, 1]) {
-      g.strokeRect(side ? w - 16.5 * sx : 0, h / 2 - 20.16 * sz, 16.5 * sx, 40.32 * sz);
-      g.strokeRect(side ? w - 5.5 * sx : 0, h / 2 - 9.16 * sz, 5.5 * sx, 18.32 * sz);
+      g.strokeRect(side ? w - 16.5 * sx : m, h / 2 - 20.16 * sz, 16.5 * sx - m, 40.32 * sz);
+      g.strokeRect(side ? w - 5.5 * sx : m, h / 2 - 9.16 * sz, 5.5 * sx - m, 18.32 * sz);
       g.beginPath(); g.arc(side ? w - 11 * sx : 11 * sx, h / 2, 9.15 * sx, side ? Math.PI * 0.705 : -Math.PI * 0.295, side ? Math.PI * 1.295 : Math.PI * 0.295); g.stroke();
-      g.beginPath(); g.arc(side ? w - 11 * sx : 11 * sx, h / 2, 5, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(side ? w - 11 * sx : 11 * sx, h / 2, 0.12 * sx, 0, Math.PI * 2); g.fill();
+    }
+    // Corner arcs, a metre round each flag.
+    for (const [cx, cy, a0] of [[0, 0, 0], [w, 0, Math.PI / 2], [w, h, Math.PI], [0, h, -Math.PI / 2]]) {
+      g.beginPath(); g.arc(cx, cy, sx, a0, a0 + Math.PI / 2); g.stroke();
     }
   });
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshStandardMaterial({ map: pitchTex, roughness: 0.95 }));
+  pitchTex.anisotropy = 16;
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshStandardMaterial({ map: pitchTex, roughness: 0.92, color: night ? '#e6efe2' : '#ffffff' }));
   pitch.rotation.x = -Math.PI / 2;
   pitch.position.y = 0.02;
   pitch.receiveShadow = true;
@@ -1977,10 +2023,18 @@ function lampGridTexture() {
 
 // Scoreboard artwork for the big screens.
 function scoreTexture(brand) {
+  // A stadium screen's score strip: the clock, each side's name on its colour, the score.
   return textTexture(1024, 400, (g, w, h) => {
-    g.fillStyle = 'rgba(255,255,255,0.95)'; g.textAlign = 'center';
-    g.font = '500 70px "Urbanist", Arial, sans-serif'; g.fillText(`${brand.home}   1 – 0   ${brand.away}`, w / 2, 180);
-    g.font = '400 44px Arial'; g.fillStyle = 'rgba(255,255,255,0.65)'; g.fillText("34'", w / 2, 270);
+    g.fillStyle = '#07090c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#0e7a3f'; g.fillRect(70, 120, 330, 110);
+    g.fillStyle = '#f2f2f0'; g.fillRect(624, 120, 330, 110);
+    g.fillStyle = '#16181d'; g.fillRect(400, 120, 224, 110);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 54px "Urbanist", Arial, sans-serif';
+    g.fillStyle = '#ffffff'; g.fillText(brand.home, 235, 176);
+    g.fillStyle = '#111317'; g.fillText(brand.away, 789, 176);
+    g.fillStyle = '#ffffff'; g.font = '800 72px "Urbanist", Arial, sans-serif'; g.fillText('1 – 0', 512, 178);
+    g.font = '600 44px Arial'; g.fillStyle = '#ffd84a'; g.fillText("34:12", 512, 300);
   });
 }
 
@@ -2055,11 +2109,14 @@ function standsAndRoof(ctx, venue, brand, show, night = false) {
   const score = show ? screenArt(brand, venue)(22 / 8.6) : scoreTexture(brand);
   for (const sx of [-1, 1]) {
     if (show === 'end' && sx < 0) continue;   // behind the stage
-    const m = show ? screenMaterial({ a: '#0e1018', b: '#7a4a35', c: '#ffd9b0', tex: score, pixel: 80 }) : screenMaterial({ a: '#06080d', b: '#14213d', c: '#8fb3ff', tex: score, pixel: 80 });
+    const m = show ? screenMaterial({ a: '#0e1018', b: '#7a4a35', c: '#ffd9b0', tex: score, pixel: 80 }) : screenMaterial({ a: '#040506', b: '#0a0d12', c: '#1b2430', tex: score, pixel: 110 });
     const s = new THREE.Mesh(new THREE.PlaneGeometry(22, 8.6), m);
     s.position.set(sx * 82, 26, 0);
     s.rotation.y = -sx * Math.PI / 2;
-    scene.add(s);
+    // The screen's housing, a black frame round it.
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 9.6, 23), mats.matteBlack());
+    box.position.set(sx * 82.5, 26, 0);
+    scene.add(s, box);
     ctx.onTick(t => { m.uniforms.uTime.value = t; });
   }
 
@@ -2462,7 +2519,7 @@ function threeTierBowl(ctx, venue, brand) {
   const score = scoreTexture(brand);
   for (const t of [45, 135, 225, 315]) {
     const [x, z] = superPoint(rad(t), inner + 2, inner - 16, p);
-    const m = screenMaterial({ a: '#06080d', b: '#14213d', c: '#8fb3ff', tex: score, pixel: 80 });
+    const m = screenMaterial({ a: '#040506', b: '#0a0d12', c: '#1b2430', tex: score, pixel: 110 });
     const s = add(new THREE.PlaneGeometry(16, 6.25), m);
     s.position.set(x, 31.2, z);
     s.lookAt(0, 6, 0);
