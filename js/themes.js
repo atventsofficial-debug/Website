@@ -26,6 +26,8 @@ export const THEMES = {
   nflying: { beams: ['#9a86ff', '#5a40d0', '#e6e0ff'], wash: '#d6ccff', glow: '#4a32b0', screen: { a: '#0b0920', b: '#2c2266', c: '#d8d2ee' }, band: '#6a52e0', seat: '#3a2c80' },
   // Nancy Ajram: black and deep teal.
   nancy: { beams: ['#5fc0c0', '#0a8aa8', '#e8f6f6'], wash: '#d8f0f0', glow: '#0d6f80', screen: { a: '#000305', b: '#0b3a44', c: '#cfe6e6' }, band: '#1aa0b0', seat: '#1f5a62' },
+  // BYON World Grandprix: black, BYON red and gold, as on BYONTIX's banner.
+  byon: { beams: ['#ffffff', '#e0262e', '#ffcf5a'], wash: '#fff1dc', glow: '#c8141c', screen: { a: '#060607', b: '#5a0a0e', c: '#f5e2b0' }, band: '#e0262e', seat: '#2a2a2e' },
   // Maroon 5 Asia: crimson and maroon.
   maroon5: { beams: ['#ff4a5e', '#b0182c', '#ffe6ea'], wash: '#ffd8de', glow: '#a0101e', screen: { a: '#14030a', b: '#5a0c18', c: '#f2e2e4' }, band: '#c8203a', seat: '#6e1622' },
   // The Script, Man in the Arena: terracotta and night blue.

@@ -267,7 +267,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
       onFan: f => (state.tour && !f.locked ? showFanOnMap(f) : openFanCard(f)),
       onPin: pin => (pin.locked ? openFanCard({ locked: true, cat: pin.cat, seat: pin.seat }) : showBlock(pin.sec)),
       onArrive: (s, dist) => {
-        $('#sc-dist').textContent = `${Math.round(dist)} m to the ${FOCUS_NAME[state.venue.show ? 'concert' : state.venue.kind]} · eye height ${(s.y + (s.standing ? 1.62 : 1.2)).toFixed(1)} m${s.standing ? ' · free standing: stand anywhere on the floor' : ''}`;
+        $('#sc-dist').textContent = `${Math.round(dist)} m to the ${(state.venue.ring === 'ropes' ? 'ring' : state.venue.court ? 'court' : FOCUS_NAME[state.venue.show ? 'concert' : state.venue.kind])} · eye height ${(s.y + (s.standing ? 1.62 : 1.2)).toFixed(1)} m${s.standing ? ' · free standing: stand anywhere on the floor' : ''}`;
       },
     });
   }

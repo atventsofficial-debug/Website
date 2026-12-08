@@ -954,6 +954,91 @@ function unesaJkt48() {
   });
 }
 
-export const REAL_BUILDERS = { 'madya-end': madyaEnd, 'jis-mcr': jisMcr, 'ina-5sos': ina5sos, 'ina-b2m': inaB2m, 'jis-bigbang': jisBigbang, 'jis-maroon5': jisMaroon5, 'jis-enhypen': jisEnhypen, 'ina-script': inaScript,
+// ------------------------------------------------------------------ Indonesia Arena, ring night
+
+// BYON WORLD GRANDPRIX 2026 (BYON 9), 12 Dec 2026, after BYONTIX's venue layout
+// (byontix.com/events/byon-world-grandprix-2026): the ring in the middle of the floor and
+// the full bowl round it, long axis along x as on the plan. On the floor VVIP Ringside on
+// all four sides of the ring and VIP round it, with a big block at each end; the fighters
+// walk out from the corner at -x, +z (the plan's lower left). In the first tier CAT 1 in
+// the front rows along both long sides, CAT 2 behind it in the middle and CAT 3 either side;
+// CAT 4 fills both ends, the -x end sold as Early Entry. The corners are not on sale. Above:
+// the SKYBOX ring with a VIP Lounge in each corner, then CAT 5 all round, again with Early
+// Entry at the -x end. Blocks are numbered 101 to 116 and 201 to 216 from the +x end;
+// rows and seat numbers inside a block are our estimate.
+export const BYON = {
+  p: 0.62, from: deg(-11.25), to: deg(348.75), sections: 16, spacing: 0.56,
+  lower: { rx0: 30, rz0: 24, rows: 12, gap: 0.9, rise: 0.42, baseY: 1.6 },
+  upper: { rx0: 43.4, rz0: 37.4, rows: 16, gap: 0.92, rise: 0.56, baseY: 9.9 },
+  boxRows: 2,                 // the SKYBOX and VIP Lounge rows at the front of the upper tier
+  corners: [2, 6, 10, 14],    // blocks in the four corners
+  ring: 3.9,                  // half the ring platform's width
+  walk: [[-4.2, 4.2], [-24.2, 18.3]],  // the fighters' walkway, ring corner to the tunnel
+};
+const byonEnd = s => [15, 0, 1, 7, 8, 9].includes(s);
+const byonWest = s => s >= 7 && s <= 9;
+function inaByon() {
+  const seats = [], B = BYON;
+  const common = { cx: 0, cz: 0, p: B.p, from: B.from, to: B.to, sections: B.sections, spacing: B.spacing };
+  // The floor: four VVIP blocks on the ring's sides, VIP round them.
+  const row = { sx: 0.58, sz: 0.95 };
+  const block = (cat, sec, secName, rows, cols, x0, z0, dir, curve = 0) =>
+    gridRows(seats, { ...row, cat, sec, secName, rows, cols, x0, z0, dir, curve, focus: [0, 0] });
+  block('vvip', 'VVIP-N', 'VVIP Ringside North', 4, 16, 0, -7.0, [0, 1]);
+  block('vvip', 'VVIP-S', 'VVIP Ringside South', 4, 16, 0, 7.0, [0, -1]);
+  block('vvip', 'VVIP-E', 'VVIP Ringside East', 4, 12, 7.0, 0, [-1, 0]);
+  block('vvip', 'VVIP-W', 'VVIP Ringside West', 4, 12, -7.0, 0, [1, 0]);
+  block('vip', 'VIP-N', 'VIP North', 10, 36, 0, -12.2, [0, 1], 0.004);
+  block('vip', 'VIP-S', 'VIP South', 10, 36, 0, 12.2, [0, -1], 0.004);
+  block('vip', 'VIP-E', 'VIP East', 13, 20, 12.2, 0, [-1, 0], 0.012);
+  block('vip', 'VIP-W', 'VIP West', 13, 20, -12.2, 0, [1, 0], 0.012);
+  // The first tier; its corners are not on sale.
+  bowl(seats, { ...common, ...B.lower, tier: 1, cat: 'x', skip: B.corners,
+    name: s => ({ code: `${101 + s}`, label: `Block ${101 + s}` }),
+    catOf: (mid, r) => {
+      const s = Math.round((mid - B.from) / ((B.to - B.from) / B.sections) - 0.5);
+      if (byonEnd(s)) return byonWest(s) ? 'cat4ee' : 'cat4';
+      if (r < 4) return 'cat1';
+      return s === 4 || s === 12 ? 'cat2' : 'cat3';
+    } });
+  // The upper tier: the SKYBOX rows in front (the VIP Lounge boxes in the corners), CAT 5 behind.
+  const up = B.upper, name = s => ({ code: `${201 + s}`, label: `Block ${201 + s}` });
+  bowl(seats, { ...common, ...up, rows: B.boxRows, tier: 2, cat: 'skybox', skip: B.corners, name });
+  bowl(seats, { ...common, ...up, rows: up.rows - B.boxRows, rowStart: B.boxRows, tier: 2, cat: 'x', name,
+    rx0: up.rx0 + B.boxRows * up.gap, rz0: up.rz0 + B.boxRows * up.gap, baseY: up.baseY + B.boxRows * up.rise,
+    catOf: mid => (byonWest(Math.round((mid - B.from) / ((B.to - B.from) / B.sections) - 0.5)) ? 'cat5ee' : 'cat5') });
+  return {
+    key: 'ina-byon',
+    kind: 'combat',
+    ring: 'ropes',
+    tiers: B,
+    // The hall round the bowl, and the walls in front of each tier (venues3d.js buildCombat).
+    shell: { w: 124, d: 112, h: 46 },
+    walls: { lower: { rx: 29.5, rz: 23.5 }, upper: { rx: 42.9, rz: 36.9 }, p: B.p },
+    label: 'Indonesia Arena, BYON World Grand Prix',
+    event: { title: 'BYON World Grand Prix', venue: 'Indonesia Arena' },
+    focus: [0, 2.2, 0],
+    overview: { pos: [0, 52, 66], target: [0, 0, 0], min: 18, max: 140 },
+    seatStyle: 'flipup',
+    seatColor: '#8a8e94',
+    zoneColors: true,
+    occupancy: { vvip: 0.9, vip: 0.85, cat1: 0.95, cat2: 0.95, cat3: 0.8, cat4: 0.75, cat4ee: 0.7, skybox: 0.6, cat5: 0.65, cat5ee: 0.6 },
+    categories: [
+      { id: 'skybox', name: 'SKYBOX', price: 19000000, color: '#ef6fb0', note: 'Front of the upper tier' },
+      { id: 'vvip', name: 'VVIP Ringside', price: 2500000, color: '#8a4fd0', note: 'Floor seats on the four sides of the ring' },
+      { id: 'vip', name: 'VIP', price: 1800000, color: '#e0303a', note: 'Floor seats round VVIP Ringside' },
+      { id: 'cat1', name: 'CAT 1', price: 775000, color: '#3fcbe0', note: 'Front rows of the first tier, long sides' },
+      { id: 'cat2', name: 'CAT 2', price: 625000, color: '#4cc96a', note: 'First tier, middle of the long sides' },
+      { id: 'cat3', name: 'CAT 3', price: 500000, color: '#f2cf3a', note: 'First tier, long sides' },
+      { id: 'cat4', name: 'CAT 4', price: 350000, color: '#3a6fe0', note: 'First tier, the end' },
+      { id: 'cat4ee', name: 'Early Entry CAT 4', code: 'EE CAT 4', price: 175000, color: '#86a8f2', note: 'First tier, the far end; in by 12.00' },
+      { id: 'cat5', name: 'CAT 5', price: 150000, color: '#f28a2e', note: 'Upper tier' },
+      { id: 'cat5ee', name: 'Early Entry CAT 5', code: 'EE CAT 5', price: 75000, color: '#f6bd7e', note: 'Upper tier, the far end; in by 12.00' },
+    ],
+    seats,
+  };
+}
+
+export const REAL_BUILDERS = { 'ina-byon': inaByon, 'madya-end': madyaEnd, 'jis-mcr': jisMcr, 'ina-5sos': ina5sos, 'ina-b2m': inaB2m, 'jis-bigbang': jisBigbang, 'jis-maroon5': jisMaroon5, 'jis-enhypen': jisEnhypen, 'ina-script': inaScript,
   'basket-nflying': basketNflying, 'tennis-m2m': tennisM2m, 'istora-nancy': istoraNancy,
   'ice-boynextdoor': iceBoynextdoor, 'unesa-jkt48': unesaJkt48 };

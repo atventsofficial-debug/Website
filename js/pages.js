@@ -85,6 +85,7 @@ export function dotMap(v, { byCat = !!v.zoneColors } = {}) {
   const focus = v.show === 'round' ? `${rect(0, 0, 105, 68, 4, 'pitch')}<circle cx="${px(0)}" cy="${pz(0)}" r="${(9.8 * k).toFixed(1)}" class="focus"/>`
     : v.show === 'end' ? `${rect(0, 0, 105, 68, 4, 'pitch')}${rect(-48, 0, 16, 52, 2, 'focus')}`
       : v.court === 'tennis' ? rect(fx, fz, 23.77, 10.97, 1, 'focus')
+      : v.ring === 'ropes' ? rect(fx, fz, 7.8, 7.8, 1, 'focus')
       : v.kind === 'combat' ? `<circle cx="${px(fx)}" cy="${pz(fz)}" r="${(4.5 * k).toFixed(1)}" class="focus"/>`
         : v.kind === 'stadium' ? rect(fx, fz, 105, 68, 4, 'focus')
           : v.kind === 'cinema' ? `<rect x="${(+px(fx) - 4.8 * k).toFixed(1)}" y="${(+pz(fz) - 2).toFixed(1)}" width="${(9.6 * k).toFixed(1)}" height="4" rx="2" class="focus"/>`
@@ -776,7 +777,7 @@ function openEvSheet(list) {
 const PICK_FIRST = 8;
 const pickMonth = e => e.dateISO.slice(0, 7);
 // Words a fan might type, in English or Indonesian, besides the names.
-const PICK_KIND = { concert: 'concert konser', cinema: 'cinema film bioskop movie', football: 'football sepak bola', sport: 'sport olahraga', combat: 'fight ufc', theatre: 'theatre teater', festival: 'festival' };
+const PICK_KIND = { concert: 'concert konser', cinema: 'cinema film bioskop movie', football: 'football sepak bola', sport: 'sport olahraga', combat: 'fight ufc byon kickboxing kickstriking tinju tarung', theatre: 'theatre teater', festival: 'festival' };
 const pickLine = e => [whenOf(e).date, placeOf(e).name, e.option].filter(Boolean).join(' · ');
 const pickData = e => `data-q="${esc([e.title, e.subtitle, e.host, e.option, placeOf(e).name, typeOf(e) === 'cinema' ? '' : placeOf(e).city, PICK_KIND[typeOf(e)]].filter(Boolean).join(' ').toLowerCase())}" data-m="${pickMonth(e)}"`;
 function monthChips(list) {

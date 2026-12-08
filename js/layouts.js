@@ -86,7 +86,6 @@ function cinema() {
   };
 }
 
-// Four blocks of rows facing the cage, one per side.
 // Four blocks of floor seats round the ring; a UFC studio calls them cageside.
 function ringside(seats, rows, word = 'Ringside') {
   const ring = { cat: 'ring', rows, cols: 18, sx: 0.58, sz: 0.95 }, c = word[0];
@@ -96,33 +95,6 @@ function ringside(seats, rows, word = 'Ringside') {
   gridRows(seats, { ...ring, sec: `${c}S-W`, secName: `${word} West`, x0: -7.8, z0: 0, dir: [1, 0] });
 }
 const combatBowl = { cx: 0, cz: 0, p: 0.55, from: deg(-22.5 + 90), to: deg(337.5 + 90), sections: 8 };
-
-function combat() {
-  const seats = [];
-  ringside(seats, 4);
-  const common = combatBowl;
-  bowl(seats, { ...common, rx0: 15.5, rows: 13, gap: 0.9, rise: 0.45, baseY: 1.4, cat: 'lower', tier: 1,
-    name: s => ({ code: `L${s + 1}`, label: `Lower ${s + 1}` }) });
-  bowl(seats, { ...common, rx0: 30, rows: 10, gap: 0.92, rise: 0.56, baseY: 10.2, cat: 'upper', tier: 2,
-    name: s => ({ code: `U${s + 1}`, label: `Upper ${s + 1}` }) });
-  return {
-    key: 'combat',
-    kind: 'combat',
-    label: 'Combat Sport',
-    event: { title: 'Garuda Fight Night 12', venue: 'Satria Hall, Surabaya' },
-    focus: [0, 2.2, 0],
-    overview: { pos: [0, 38, 42], target: [0, 0, 0], min: 15, max: 95 },
-    seatStyle: 'shell',
-    seatColor: '#2b2d33',
-    occupancy: { ring: 0.6, lower: 0.5, upper: 0.4 },
-    categories: [
-      { id: 'ring', name: 'Ringside', price: 2500000, color: '#f5c451' },
-      { id: 'lower', name: 'Lower Tier', price: 900000, color: '#ff7a6b' },
-      { id: 'upper', name: 'Upper Tier', price: 400000, color: '#56b6ff' },
-    ],
-    seats,
-  };
-}
 
 // A fight studio (as at Meta APEX, about 1,000 seats): cageside rows and one short
 // riser all round, under a low roof. `compact` tells the 3D builder to shrink the hall.
@@ -563,7 +535,7 @@ function gbkWestlife() {
   };
 }
 
-const builders = { concert, cinema, combat, 'combat-studio': combatStudio, tennis, stadium, 'stadium-end': stadiumEnd, 'stadium-round': stadiumRound, 'gbk-bts': gbkBts, 'stadium-tottenham': stadiumTottenham, 'gbk-westlife': gbkWestlife, ...REAL_BUILDERS, ...CINEMA_BUILDERS };
+const builders = { concert, cinema, 'combat-studio': combatStudio, tennis, stadium, 'stadium-end': stadiumEnd, 'stadium-round': stadiumRound, 'gbk-bts': gbkBts, 'stadium-tottenham': stadiumTottenham, 'gbk-westlife': gbkWestlife, ...REAL_BUILDERS, ...CINEMA_BUILDERS };
 export const VENUE_KEYS = Object.keys(builders);
 // The real venues, each laid out for one show; the rest are the generic layouts the demos use.
 export const REAL_KEYS = [...Object.keys(REAL_BUILDERS), 'gbk-westlife', 'gbk-bts', ...Object.keys(CINEMA_BUILDERS)];

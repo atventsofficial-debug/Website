@@ -62,6 +62,7 @@ const RENDERS = {
   // Venues drawn from the promoter's plan (realvenues.js), in their categories' colours.
   'madya-end': ['assets/covers/madya-end-1.webp', 'assets/covers/madya-end-2.webp'],
   'jis-mcr': ['assets/covers/jis-mcr-1.webp', 'assets/covers/jis-mcr-2.webp'],
+  'ina-byon': ['assets/covers/ina-byon-1.webp', 'assets/covers/ina-byon-2.webp'],
 };
 
 // key: an IMAGES key, or a render: 'venue-<layout>' or 'event-<set>-<n>'. An event render
