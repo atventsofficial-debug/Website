@@ -120,6 +120,7 @@ const SELLERS = {
   traveloka: { name: 'Traveloka', url: 'https://www.traveloka.com/en-id/activities' },
   tiket: { name: 'tiket.com', url: 'https://www.tiket.com/en-id/to-do' },
   xxi: { name: 'Cinema XXI', url: 'https://21cineplex.com/' },
+  byontix: { name: 'BYONTIX', url: 'https://byontix.com/' },
 };
 export const sellerOf = e => e?.official?.name || 'tiket.com';
 export const onTiket = e => sellerOf(e) === 'tiket.com';
@@ -615,6 +616,29 @@ export const EVENTS = [
     official: { name: 'Loket.com', url: 'https://westlifestadiumshowjkt.com/' },
     photo: 'event-stadium-end-1', image: 'westlife-25',
   },
+  {
+    id: 'evt-byon-grandprix', venue: 'ina-byon', type: 'combat',
+    title: 'BYON World Grandprix 2026', subtitle: 'BYON 9 · Kickstriking World Grand Prix',
+    dateISO: '2026-12-12T15:00', time: '15:00', doors: 'TBA', ends: '', age: '',
+    host: 'BYON Combat', hostNote: 'Promoter',
+    blurb: 'Two eight-man kickstriking tournaments, 61 kg and 67 kg, at Indonesia Arena: quarter-finals, semi-finals and the final on one night, for the first two world titles in kickstriking.',
+    about: [
+      '61 kg quarter-finals: Putra Abdullah (Malaysia, Kickstriking Asia champion) v Nelson Julianto (Indonesia), Umar Al Matin (Malaysia) v Rachmat Rizal Gozali (Indonesia), Rémi Parra (France, wildcard) v Aaron Clarke (Ireland), Meven Jourdain (France) v Omer Cavgin (Turkey).',
+      '67 kg quarter-finals: Ammarul Shafiq (Malaysia, Kickstriking Asia champion) v Iman Rakib (Malaysia), Aditya Armadani (Indonesia) v Haris Sofyan (Indonesia), Sajad Sattari (Iran, wildcard) v Bashir Mazreavi (Iran), Amin Guliyev (Azerbaijan) v Yusuf Polat (Turkey).',
+      'From BYONTIX’s layout: the ring in the middle of the floor, VVIP Ringside on its four sides and VIP round that; the fighters walk out from the corner at the lower left. CAT 1 takes the front rows of the first tier along both long sides, CAT 2 the middle behind it and CAT 3 either side; CAT 4 both ends. Above, the SKYBOX ring with a VIP Lounge in each corner, then CAT 5 all round. The first tier’s corners are not on sale.',
+      'SKYBOX Rp 19,000,000, VVIP Ringside Rp 2,500,000, VIP Rp 1,800,000, CAT 1 Rp 775,000, CAT 2 Rp 625,000, CAT 3 Rp 500,000, CAT 4 Rp 350,000, CAT 5 Rp 150,000; CAT 1 and CAT 2 were sold out on 8 December 2026. Early Entry CAT 3, CAT 4 and CAT 5 (Rp 250,000, Rp 175,000 and Rp 75,000) are the same seats for those who are in by 12.00; on the plan the far end of CAT 4 and CAT 5 is the Early Entry block.',
+      'Sold only on BYONTIX, not on tiket.com. Reserving holds the payment as a deposit; seats are drawn on allocation day, with a refund under BYONTIX’s terms. Each order adds a Rp 15,000 platform fee and 10% tax. BYONTIX lists the start at 15.00 WIB; the night streams live on Vidio (pay-per-view).',
+      MODEL,
+    ],
+    runs: [],
+    branding: { mark: 'BYON', sub: 'WORLD GRANDPRIX 2026', hall: 'INDONESIA ARENA', title: 'BYON WORLD GRANDPRIX 2026 · JAKARTA' },
+    theme: 'byon',
+    soldOut: ['cat1', 'cat2'],
+    place: INA_ARENA,
+    sale: { seller: 'byontix', tiket: false },
+    official: { name: 'BYONTIX', url: 'https://byontix.com/events/byon-world-grandprix-2026' },
+    photo: 'event-ina-byon-1',
+  },
   ...FILMS,
 ];
 
@@ -641,8 +665,8 @@ export const DEMOS = [
     { home: 'HOME FC', away: 'AWAY FC' }),
   DEMO('stadium-tottenham', 'Real venue: Tottenham', 'Built from Tottenham Hotspur Stadium’s seating plan: numbered blocks, three tiers and the single-tier South Stand.', DEMO_PLACE.spurs,
     { home: 'HOME', away: 'AWAY' }),
-  DEMO('combat', 'Arena, centre stage', 'An octagon or ring in the middle, ringside rows on four sides and a scoreboard above.', DEMO_PLACE.hall,
-    { mark: 'FIGHT NIGHT', sub: 'LIVE IN 3D', hall: 'SATRIA HALL', title: 'FIGHT NIGHT · SURABAYA' }),
+  DEMO('ina-byon', 'Real venue: Indonesia Arena, fight night', 'BYON Combat’s ring night plan: a ring in the middle of the floor, VVIP Ringside and VIP round it, the full bowl all round.', { ...INA_ARENA, capacity: '13,600 seats' },
+    { mark: 'BYON', sub: 'WORLD GRANDPRIX 2026', hall: 'INDONESIA ARENA', title: 'BYON WORLD GRANDPRIX · JAKARTA' }),
   DEMO('combat-studio', 'Studio hall', 'About 1,000 seats: cageside rows and one riser all round, under a low roof.', { ...DEMO_PLACE.hall, name: 'Satria Hall Studio', capacity: 'About 1,000 seats' },
     { mark: 'STUDIO', sub: 'LIVE IN 3D', hall: 'SATRIA STUDIO', title: 'STUDIO NIGHT' }),
   DEMO('tennis', 'Tennis centre court', 'A court down the middle with courtside rows along both sidelines and two tiers round it.', { ...DEMO_PLACE.hall, name: 'Satria Hall, Centre Court', capacity: '' },
@@ -661,7 +685,7 @@ export const demoFor = key => DEMOS.find(d => d.venue === key);
 export const placeOf = e => e.place;
 // What kind of event it is, for the list's filter. Every show so far is a concert; a match or
 // a fight night sets `type` on its entry ('football', 'combat', ...).
-export const EVENT_TYPES = { concert: 'Concerts', football: 'Football', combat: 'UFC & fights', sport: 'Sports', theatre: 'Theatre', cinema: 'Cinema', festival: 'Festivals' };
+export const EVENT_TYPES = { concert: 'Concerts', football: 'Football', combat: 'Fight nights', sport: 'Sports', theatre: 'Theatre', cinema: 'Cinema', festival: 'Festivals' };
 // Ticket classes of one showing (a film's Reguler, IMAX and Premiere studios):
 // events sharing a `group` list as one card; the page offers each `option` with its own 3D
 // studio. The first in EVENTS is the card.

@@ -70,8 +70,10 @@ test('concerts link to their seller and price every category; demos cover every 
     for (const c of e.soldOut || []) assert.ok(v.catById[c] || e.tickets?.some(t => t.id === c), `${e.id}: sold-out category ${c} exists`);
     for (const t of e.tickets || []) assert.ok(e.standIn && t.price > 0, `${e.id}: promoter tickets ${t.name}`);
   }
-  // A demo for every generic layout; the real venues are only seen with their show.
-  assert.deepEqual(DEMOS.map(d => d.venue).sort(), VENUE_KEYS.filter(k => !REAL_KEYS.includes(k)).sort());
+  // A demo for every generic layout; a real venue has one only when it stands in for a kind
+  // (Indonesia Arena's ring night is the fight-night demo).
+  assert.deepEqual(DEMOS.map(d => d.venue).filter(k => !REAL_KEYS.includes(k)).sort(), VENUE_KEYS.filter(k => !REAL_KEYS.includes(k)).sort());
+  assert.ok(DEMOS.every(d => VENUE_KEYS.includes(d.venue)), 'every demo has a layout');
   for (const d of DEMOS) {
     assert.equal(d.id, `demo-${d.venue}`);
     assert.equal(isConcert(d.id), false, `${d.id} is open to all, never claimed`);
@@ -82,7 +84,7 @@ test('concerts link to their seller and price every category; demos cover every 
 test('seat counts in the demo copy match the models', () => {
   const seats = key => getVenue(key).seats.length.toLocaleString('en-US');
   assert.equal(demoFor('concert').place.capacity, `${seats('concert')} seats`);
-  assert.equal(demoFor('combat').place.capacity, `${seats('combat')} seats`);
+  assert.equal(demoFor('ina-byon').place.capacity, `${seats('ina-byon')} seats`);
   assert.equal(demoFor('cinema').place.capacity, `${seats('cinema')} seats per studio`);
 });
 

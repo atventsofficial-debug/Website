@@ -2,7 +2,6 @@
 export const SEAT_COUNTS = {
   'concert': 8734,
   'cinema': 270,
-  'combat': 7632,
   'combat-studio': 1020,
   'tennis': 6332,
   'stadium': 14774,
@@ -11,6 +10,7 @@ export const SEAT_COUNTS = {
   'gbk-bts': 21156,
   'stadium-tottenham': 23083,
   'gbk-westlife': 16503,
+  'ina-byon': 13600,
   'madya-end': 15498,
   'jis-mcr': 26512,
   'ina-5sos': 13862,

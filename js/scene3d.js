@@ -65,8 +65,11 @@ const AIR = {
   sport: { near: '#11151c', glow: '#fff1dc', rim: '#fff0dc', haze: 0.7 },
   day: { near: '#aab4c4', glow: '#ffffff', rim: '#ffffff', haze: 0.12, bloom: 0.45 },
   cinema: { near: '#06070c', glow: '#9fb8ff', rim: '#cfdcff', haze: 0.8 },
+  // A ring or a cage: one hard-lit square in a dark hall. Seen from ringside it fills the
+  // view, so the lens haze and the bloom are kept low or the fighters wash out.
+  fight: { near: '#0c0e14', glow: '#fff1dc', rim: '#fff0dc', haze: 0.28, bloom: 0.55 },
 };
-const airOf = v => (v.kind === 'stadium' && !v.show && v.day ? AIR.day : AIR[crowdMood(v)]);
+const airOf = v => (v.kind === 'stadium' && !v.show && v.day ? AIR.day : v.kind === 'combat' && !v.court ? AIR.fight : AIR[crowdMood(v)]);
 const BUILDERS = { concert: buildConcert, cinema: buildCinema, combat: buildCombat, stadium: buildStadium };
 
 // The colour of a venue's seats as they are on the night. `seatColor` is one colour, or
