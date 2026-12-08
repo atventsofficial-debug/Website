@@ -465,18 +465,18 @@ export function renderConcerts() {
   if (listQuery.type !== 'all' && !kinds.some(([t]) => t === listQuery.type)) listQuery.type = sportKinds.length === 1 && listQuery.type === 'sports' ? sportKinds[0][0] : 'all';
   typePicker.set([['all', all.length], ...kinds].map(([t, n]) => ({ value: t, label: t === 'all' ? 'All events' : t === 'sports' ? 'All sport' : EVENT_TYPES[t], note: String(n) })), listQuery.type);
   let list = all.filter(e => isType(listQuery.type, e)).filter(match).sort(byDate);
-  // "All events" is about concerts: matches and films have their own tabs. Two films close
-  // the list as a taste of the cinema tab. A search still finds every kind, concerts first.
+  // "All events" is every concert, match and fight night by date; films have their own tab,
+  // and two of them close the list as a taste of it. A search still finds every film.
   if (listQuery.type === 'all') {
-    const films = list.filter(e => typeOf(e) === 'cinema');
-    list = q ? [...list.filter(e => typeOf(e) !== 'cinema'), ...films] : [...list.filter(e => typeOf(e) === 'concert'), ...films.slice(0, 2)];
+    const films = list.filter(e => typeOf(e) === 'cinema'), live = list.filter(e => typeOf(e) !== 'cinema');
+    list = [...live, ...(q ? films : films.slice(0, 2))];
   }
   $('#concerts-count').textContent = `${plural(all.length, 'event')} on sale, as listed in ${LISTED}. Prices as announced; tiket.com has the live price.`;
   // While searching, shows that just ended still come up, after the coming ones and marked.
   const gone = q ? recentPast().filter(e => isType(listQuery.type, e) && match(e)) : [];
   const pastBlock = gone.length ? `<h3 class="tkt-past-head">Past events</h3>${gone.map(e => ticketCard(e, { past: true })).join('')}` : '';
   $('#concerts-grid').innerHTML = list.length || gone.length ? list.map(e => ticketCard(e)).join('') + pastBlock
-    : `<div class="empty-state"><h3>Nothing matches.</h3><p>${q ? `No event matches “${esc(listQuery.q.trim())}”.` : 'No concerts on sale right now.'} New shows are added as they go on sale: get the concert alerts on the home page to hear first.</p>${q ? '<button class="btn btn-line" type="button" id="concerts-clear">Clear the search</button>' : ''}</div>`;
+    : `<div class="empty-state"><h3>Nothing matches.</h3><p>${q ? `No event matches “${esc(listQuery.q.trim())}”.` : 'No events on sale right now.'} New shows are added as they go on sale: get the event alerts on the home page to hear first.</p>${q ? '<button class="btn btn-line" type="button" id="concerts-clear">Clear the search</button>' : ''}</div>`;
   $('#concerts-clear')?.addEventListener('click', () => { listQuery.q = ''; $('#concerts-q').value = ''; renderConcerts(); });
 }
 
@@ -836,6 +836,8 @@ function paintPriceList(eventId) {
   box.hidden = !e;
   box.innerHTML = e ? `${thumbImg(e)}<span class="uf-event-text"><small>Your pass for</small><b>${esc(e.title)}</b><small>${esc(whenOf(e).date)} · ${esc(placeOf(e).name)}</small></span><a class="link uf-change" href="#unlock">Change</a>` : '';
   $$('.plan-soon').forEach(el => { el.hidden = !soon; });
+  // Plus lists what it adds for this event: a match's match mode, a concert's show mode.
+  paintPlusList(e ? getEvent(e.id) : null);
   $$('[data-pl-go]').forEach(a => {
     const plan = a.dataset.plGo, off = plan === 'plus' && soon;
     if (off) a.removeAttribute('href');
@@ -892,17 +894,17 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
     // Wider screens: the events as rows, one tap opens the form for it. Phones ("My seat 3D",
     // the middle tab) get a page of their own that is not a second Events list: what the seat
     // view is, the three steps, one field to choose the concert, and the fan's own seat views.
-    // Concerts only, soonest first: the seat view is sold for concerts, so no cinema or
-    // match ever shows up in this list.
-    const list = onSale().filter(e => typeOf(e) === 'concert');
+    // Concerts, matches and fight nights, soonest first: the seat view is sold for each of
+    // them. Films are left out.
+    const list = onSale().filter(e => typeOf(e) !== 'cinema');
     // Shows still to come first, then the ones that have taken place.
     const who = accountOn() ? me() : null;
     const mine = (accountOn() && !who ? [] : passes.all()).filter(p => p.status === 'confirmed' && isConcert(p.eventId) && (!who || isMine(who, p)))
       .sort((a, b) => !upcoming(eventMeta(a.eventId)) - !upcoming(eventMeta(b.eventId)));
     $('#uf-pick').innerHTML = `
-      <div class="uf-desk"><div class="uf-head"><h2>Choose your concert</h2><small>Then your seat, then pay</small></div>
+      <div class="uf-desk"><div class="uf-head"><h2>Choose your event</h2><small>Then your seat, then pay</small></div>
       <div class="uf-tools">
-        <label class="search uf-find">${icon('i-search')}<input type="search" placeholder="Search a concert or venue" aria-label="Search a concert"></label>
+        <label class="search uf-find">${icon('i-search')}<input type="search" placeholder="Search an event or venue" aria-label="Search an event"></label>
         ${monthChips(list)}
       </div>
       <div class="uf-plan-sum">${planRow('#unlock')}</div>
@@ -912,15 +914,15 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
       <button type="button" class="btn btn-line uf-more" hidden></button></div>
       <div class="s3d-m">
         <figure class="s3d-hero"><img src="assets/tour/seat-640.webp" srcset="assets/tour/seat-640.webp 640w, assets/tour/seat.webp 1200w" sizes="92vw" alt="The stage seen from a seat in 3D" decoding="async">
-          <figcaption><span class="s3d-chip">${icon('i-seat')}Seat view in 3D</span><b>See the stage from any seat, before you buy or before the night.</b><small>${unlock.plan === 'plus' ? `3D Pass Plus · ${formatFee(PLUS_FEE)} · one seat, one concert, and the show around it` : `3D seat view · ${formatFee()} · one seat, one concert`} · <a class="u" href="#unlock">Change</a></small></figcaption></figure>
+          <figcaption><span class="s3d-chip">${icon('i-seat')}Seat view in 3D</span><b>See the stage from any seat, before you buy or before the night.</b><small>${unlock.plan === 'plus' ? `3D Pass Plus · ${formatFee(PLUS_FEE)} · one seat, one event, and the show around it` : `3D seat view · ${formatFee()} · one seat, one event`} · <a class="u" href="#unlock">Change</a></small></figcaption></figure>
         <ol class="s3d-steps" aria-label="Three steps">
-          <li class="is-done"><i>1</i><span>Pass</span></li><li class="is-on"><i>2</i><span>Concert</span></li><li><i>3</i><span>Seat &amp; pay</span></li>
+          <li class="is-done"><i>1</i><span>Pass</span></li><li class="is-on"><i>2</i><span>Event</span></li><li><i>3</i><span>Seat &amp; pay</span></li>
         </ol>
-        <button type="button" class="uf-field s3d-select" id="s3d-ev" aria-haspopup="dialog"><small>Which concert?</small><b>Choose your concert</b>${icon('i-down')}</button>
+        <button type="button" class="uf-field s3d-select" id="s3d-ev" aria-haspopup="dialog"><small>Which event?</small><b>Choose your event</b>${icon('i-down')}</button>
         <p class="s3d-note">${icon('i-seat')}<span>Next you pick the seat: the one on your ticket, or one you are thinking of buying. Category, section, row and seat, then pay.</span></p>
         ${mine.length ? `<div class="s3d-mine"><div class="uf-head"><h2>Your seat views</h2><small>Paid and open</small></div>
           <ul>${mine.map(p => { const e = eventMeta(p.eventId), st = seatIn(p.eventId, p.seat); return `<li><a href="#tour-${esc(p.id)}">${icon('i-seat')}<span><b>${esc(e.title)}</b><small>${upcoming(e) ? '' : 'Event ended · '}${st ? esc(spotStats(st).map(([k, v]) => `${k} ${v}`).join(' · ')) : esc(whenOf(e).date)}</small></span>${icon('i-arrow')}</a></li>`; }).join('')}</ul></div>` : ''}
-        <p class="s3d-foot">Just looking? Every concert in ${icon('i-search')}<a class="u" href="#concerts">Events</a> lets you look round its venue from above, free. The 3D view does not include a concert ticket: tickets are sold by the seller on each concert page.</p>
+        <p class="s3d-foot">Just looking? Every event in ${icon('i-search')}<a class="u" href="#concerts">Events</a> lets you look round its venue from above, free. The 3D view does not include an event ticket: tickets are sold by the seller on each event page.</p>
       </div>`;
     $('#s3d-ev').addEventListener('click', () => openEvSheet(list));
     bindPickFilter($('#uf-pick .uf-desk'), '.uf-pick-list li', PICK_FIRST);
@@ -1072,6 +1074,11 @@ function paintPlusList(venue) {
     show.querySelector('b').textContent = kind === 'sport' ? 'Match mode' : 'Show mode';
     show.querySelector('small').textContent = kind === 'sport' ? 'The crowd on its feet or cheering, the athletes in play or holding still' : 'Lights down, lightsticks on the beat, the artist walking the stage';
   }
+  // The lead under the price: the show round a concert, the match round a match.
+  const lead = card.querySelector('.pl-lead')?.firstChild;
+  if (lead?.nodeType === 3) lead.textContent = kind === 'concert' ? 'The view from your seat, and the show around it. Have a seat pass? Upgrade for '
+    : kind === 'sport' ? 'The view from your seat, and the match around it. Have a seat pass? Upgrade for '
+      : 'The view from your seat, from your own eye height, and the way in. Have a seat pass? Upgrade for ';
   if (set) { set.dataset.was = 'setlist'; set.hidden = kind !== 'concert'; if (set.hidden) delete set.dataset.peek; else set.dataset.peek = 'setlist'; }
   const n = [...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length, more = card.querySelector('.pl-more span');
   if (more && !card.classList.contains('is-open')) more.textContent = `See what you get · ${n} features`;
@@ -2008,7 +2015,7 @@ export function renderPasses({ check = false, after = false } = {}) {
   if (m) $('#passes-note').insertAdjacentHTML('beforeend', ` <span class="me-line">Signed in as <b>${esc(m.email)}</b> · <button class="link" type="button" id="me-out">Sign out</button></span>`);
   $('#passes-body').innerHTML = list.length
     ? `<div class="pass-grid${after ? ' is-arriving' : ''}">${list.map(p => passCard(p)).join('')}</div>`
-    : `<div class="empty-state"><h3>No 3D passes yet.</h3><p>Pick your concert and your seat, pay ${formatFee()}, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Unlock my seat view ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find a concert</a></div></div>`;
+    : `<div class="empty-state"><h3>No 3D passes yet.</h3><p>Pick your event and your seat, pay ${formatFee()}, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Unlock my seat view ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find an event</a></div></div>`;
   // Ask the server how each check is going, once per visit to the page.
   if (check) list.forEach(p => refresh(p));
 }
