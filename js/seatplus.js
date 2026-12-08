@@ -360,6 +360,8 @@ export function showModeFor(mode) {
   const label = kind === 'sport' ? ['Match mode', 'Match'] : ['Show mode', 'Show'];
   btn.setAttribute('aria-label', label[0]); btn.title = label[0];
   const t = btn.querySelector('.sq-t'); if (t) t.textContent = label[1];
+  // Its own icon too: a pitch for a match, the sparkle for a show.
+  btn.querySelector(':scope > svg use')?.setAttribute('href', kind === 'sport' ? '#i-match' : '#i-show');
   // A seat pass keeps the crowd as it came (its own light sticks at a concert); Plus brings
   // back the fan's choice. A match has no light sticks at all.
   const open = showOpen(), o = state.show;
@@ -417,7 +419,7 @@ function paintShow() {
 // lights up or down.
 function paintMatch() {
   const panel = $('#show-panel'), o = state.show;
-  const head = `<div class="show-head set-head"><p class="eyebrow">${icon('i-show')}Match mode</p><h2>Feel the match</h2><button class="sq sq-sm set-x" type="button" data-show-close aria-label="Close match mode" title="Close">${icon('i-x')}</button></div>`;
+  const head = `<div class="show-head set-head"><p class="eyebrow">${icon('i-match')}Match mode</p><h2>Feel the match</h2><button class="sq sq-sm set-x" type="button" data-show-close aria-label="Close match mode" title="Close">${icon('i-x')}</button></div>`;
   if (!showOpen()) {
     panel.innerHTML = `${head}<p class="show-lede">The crowd round your seat on its feet or cheering, the athletes in play or holding still, and the house lights up or down.</p>${plusOffer('Match mode')}`;
     return;
