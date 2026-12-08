@@ -665,7 +665,7 @@ export const DEMOS = [
     { home: 'HOME FC', away: 'AWAY FC' }),
   DEMO('stadium-tottenham', 'Real venue: Tottenham', 'Built from Tottenham Hotspur Stadium’s seating plan: numbered blocks, three tiers and the single-tier South Stand.', DEMO_PLACE.spurs,
     { home: 'HOME', away: 'AWAY' }),
-  DEMO('ina-byon', 'Real venue: Indonesia Arena, fight night', 'BYON Combat’s ring night plan: a ring in the middle of the floor, VVIP Ringside round it and VIP filling the floor, the full bowl all round.', { ...INA_ARENA, capacity: '7,650 seats' },
+  DEMO('ina-byon', 'Real venue: Indonesia Arena, fight night', 'BYON Combat’s ring night plan: a ring in the middle of the floor, VVIP Ringside round it and VIP filling the floor, the full bowl all round.', { ...INA_ARENA, capacity: '15,143 seats' },
     { mark: 'BYON', sub: 'WORLD GRANDPRIX 2026', hall: 'INDONESIA ARENA', title: 'BYON WORLD GRANDPRIX · JAKARTA' }),
   DEMO('combat-studio', 'Studio hall', 'About 1,000 seats: cageside rows and one riser all round, under a low roof.', { ...DEMO_PLACE.hall, name: 'Satria Hall Studio', capacity: 'About 1,000 seats' },
     { mark: 'STUDIO', sub: 'LIVE IN 3D', hall: 'SATRIA STUDIO', title: 'STUDIO NIGHT' }),
