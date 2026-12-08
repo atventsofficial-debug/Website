@@ -1235,15 +1235,22 @@ export function buildStadium(ctx, venue) {
     ? { wall: 'LIVE', sub: 'STADIUM SHOW', band: ['LIVE'], ...venue.branding }
     : { home: 'ELANG FC', away: 'BANTENG UTD', ...venue.branding };
   const { scene } = ctx;
+  // A match is played at night under the floodlights (as in the Stadium 2034 reference): a
+  // dark sky with the city's glow, the pitch lit white from the roof. `venue.day` keeps the
+  // afternoon match.
+  const night = !show && !venue.day;
   if (show) ctx.setAtmosphere({ house: '#2a2c33', live: '#040506', fogNear: [260, 220], fogFar: [900, 700], exposure: [1.0, 1.05] });
+  else if (night) ctx.setAtmosphere({ house: '#0a101c', live: '#060a12', fogNear: [260, 220], fogFar: [900, 760], exposure: [0.78, 1.1], sky: true });
   else ctx.setAtmosphere({ house: '#c9cdd3', live: '#9aa3b4', fogNear: [220, 200], fogFar: [700, 600], exposure: [1.0, 0.95], sky: true });
 
-  if (!show) scene.add(daySky());
-  const hemi = new THREE.HemisphereLight('#dfe8ff', '#5b5a4c', 1);
-  ctx.mood(hemi, 'intensity', show ? 1.15 : 1.25, show ? 0.05 : 1.0);
+  if (night) scene.add(nightSky());
+  else if (!show) scene.add(daySky());
+  const hemi = new THREE.HemisphereLight(night ? '#b9cff5' : '#dfe8ff', night ? '#1d2a22' : '#5b5a4c', 1);
+  ctx.mood(hemi, 'intensity', show ? 1.15 : night ? 0.62 : 1.25, show ? 0.05 : night ? 0.62 : 1.0);
   scene.add(hemi);
-  const sun = ctx.addKeyLight({ pos: [-90, 70, -120], target: [0, 0, 0], half: 110, house: show ? 2.2 : 2.6, live: show ? 0.03 : 2.4, size: 4096 });
-  sun.color.set(show ? '#f1f3ff' : '#ffe8cc');
+  // By night the key light is the floodlights: high over the pitch, cool white.
+  const sun = ctx.addKeyLight({ pos: night ? [-30, 140, -50] : [-90, 70, -120], target: [0, 0, 0], half: 110, house: show ? 2.2 : night ? 1.8 : 2.6, live: show ? 0.03 : night ? 2.6 : 2.4, size: 4096 });
+  sun.color.set(show ? '#f1f3ff' : night ? '#f2f6ff' : '#ffe8cc');
   if (show) {
     const fill = new THREE.HemisphereLight('#3a3f5c', '#000000', 1);
     ctx.mood(fill, 'intensity', 0, 0.35);
@@ -1251,22 +1258,23 @@ export function buildStadium(ctx, venue) {
   }
 
   // The ground outside: well under the grass, track and deck, and behind them in depth too.
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), below(new THREE.MeshStandardMaterial({ color: show ? '#3a3a3c' : '#6c6b66', map: grime(), roughness: 1 }), 8));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), below(new THREE.MeshStandardMaterial({ color: show ? '#3a3a3c' : night ? '#23262a' : '#6c6b66', map: grime(), roughness: 1 }), 8));
   ground.material.map = grime().clone(); ground.material.map.repeat.set(80, 80); ground.material.map.needsUpdate = true;
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.2;
   ground.receiveShadow = true;
   scene.add(ground);
   if (!venue.arch) {
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(122, 86), new THREE.MeshStandardMaterial({ color: show ? '#2c2d30' : '#3f7a3e', roughness: 1 }));
+    const apron = new THREE.Mesh(new THREE.PlaneGeometry(122, 86), new THREE.MeshStandardMaterial({ color: show ? '#2c2d30' : night ? '#2f6a35' : '#3f7a3e', roughness: 1 }));
     apron.rotation.x = -Math.PI / 2;
     apron.receiveShadow = true;
     scene.add(apron);
   }
 
-  const tick = show ? stadiumShow(ctx, venue, brand) : football(ctx, brand, venue);
+  const tick = show ? stadiumShow(ctx, venue, brand) : football(ctx, brand, venue, night);
   const arch = { madya: madyaStadium, jis: jisStadium }[venue.arch] || (venue.tiers ? threeTierBowl : standsAndRoof);
-  arch(ctx, venue, brand, show);
+  arch(ctx, venue, brand, show, night);
+  if (night) matchNight(ctx, venue);
   // Aisle stairs, rails, step lights and exits in the stands, as in the concert arena.
   if (ctx.realistic) buildArenaDetail(ctx, venue, { stage: false, day: !show });
   ctx.onTick(tick);
@@ -1298,11 +1306,144 @@ function daySky() {
   }));
 }
 
+// The night over a match: deep blue overhead, the city's orange glow low on the horizon,
+// a few stars.
+function nightSky() {
+  return new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+      void main(){
+        vec3 d = normalize(vP); float y = max(d.y, 0.0);
+        vec3 col = mix(vec3(0.16, 0.11, 0.09), vec3(0.035, 0.05, 0.1), smoothstep(0.0, 0.16, y));
+        col = mix(col, vec3(0.008, 0.012, 0.03), smoothstep(0.16, 0.7, y));
+        vec2 g = floor(d.xz / (d.y + 0.05) * 220.0);
+        col += vec3(0.8, 0.85, 1.0) * step(0.9985, h(g)) * smoothstep(0.15, 0.5, y) * 0.8;
+        if (d.y < 0.0) col = vec3(0.05, 0.045, 0.04);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }));
+}
+
+// A strip of hospitality boxes seen from the pitch: warm lit rooms behind glass, mullions,
+// a few people standing at the window. One box per repeat.
+let boxTex;
+function boxWindows() {
+  if (boxTex) return boxTex;
+  boxTex = canvasTex(256, 96, (g, w, h) => {
+    g.fillStyle = '#16181c'; g.fillRect(0, 0, w, h);
+    const grd = g.createLinearGradient(0, 10, 0, h - 14);
+    grd.addColorStop(0, '#ffe3b0'); grd.addColorStop(0.45, '#f3b86a'); grd.addColorStop(1, '#8a5a2c');
+    g.fillStyle = grd; g.fillRect(8, 12, w - 16, h - 26);
+    g.fillStyle = 'rgba(255,248,230,0.9)'; g.fillRect(8, 12, w - 16, 5);
+    for (let i = 0; i < 7; i++) {
+      const x = 22 + Math.random() * (w - 44), tall = 28 + Math.random() * 14;
+      g.fillStyle = 'rgba(20,14,10,0.85)'; g.beginPath(); g.arc(x, h - 14 - tall, 4.5, 0, Math.PI * 2); g.fill();
+      g.fillRect(x - 5, h - 14 - tall + 4, 10, tall - 4);
+    }
+    g.fillStyle = '#0d0e11';
+    for (let x = 8; x <= w - 8; x += (w - 16) / 4) g.fillRect(x - 1.5, 12, 3, h - 26);
+    g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h);
+    g.fillStyle = 'rgba(120,200,255,0.18)'; g.fillRect(8, h - 16, w - 16, 3);
+  });
+  boxTex.wrapS = THREE.RepeatWrapping;
+  return boxTex;
+}
+
+// The light of a night match, as in the Stadium 2034 reference: glowing green LED strips
+// along each tier's front edge, a ring of lamps round the roof's inner edge with beams
+// through the haze down onto the pitch, and the home end's flags waving in the stands.
+function matchNight(ctx, venue) {
+  const { scene } = ctx;
+  const led = new THREE.MeshBasicMaterial({ color: '#2cff9a', toneMapped: false, side: THREE.DoubleSide });
+  ctx.mood({ set v(k) { led.color.setRGB(0.12 + 0.12 * k, 0.9 + 0.5 * k, 0.45 + 0.25 * k); } }, 'v', 0, 1);
+  const strip = (rx, rz, y, arc = {}) => scene.add(new THREE.Mesh(ribbon({ rx, rz, p: 0.5, y0: y, y1: y + 0.32, ...arc }), led));
+  if (!venue.tiers && !venue.arch) {
+    strip(60.65, 42.65, 1.42);
+    strip(72.55, 54.55, 6.8);
+    for (const [f, t] of venue.uppers || []) strip(75.5, 57.5, 9.62, { from: f * Math.PI / 180, to: t * Math.PI / 180 });
+    strip(70.05, 52.05, 28.55);
+  }
+  // Roof lamps: a ring of small, very bright fittings on the inner edge of the roof.
+  const lampMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  lampMat.color.setScalar(2.2);
+  const lamps = [], beams = [];
+  const N = 220, RX = venue.tiers ? 66 : 70, RZ = venue.tiers ? 50 : 52, Y = venue.tiers ? 33 : 28.4;
+  for (let i = 0; i < N; i++) {
+    const t = (i / N) * Math.PI * 2, [x, z] = superPoint(t, RX - 0.3, RZ - 0.3, 0.5);
+    lamps.push([x, Y, z]);
+  }
+  scene.add(instanceAlong(new THREE.BoxGeometry(0.7, 0.35, 0.7), lampMat, lamps));
+  // Beams through the haze: wide, faint cones from groups of lamps to the pitch.
+  for (let i = 0; i < 18; i++) {
+    const t = (i / 18) * Math.PI * 2 + 0.09, [x, z] = superPoint(t, RX - 0.5, RZ - 0.5, 0.5);
+    const b = beam('#e6f0ff', Math.hypot(x * 0.55, Y, z * 0.55) + 4, 9);
+    b.position.set(x, Y, z);
+    aim(b, new THREE.Vector3(x * 0.45, 0, z * 0.45));
+    ctx.mood(b.material.uniforms.uOpacity, 'value', 0.05, 0.07);
+    scene.add(b);
+    beams.push(b);
+  }
+  // Flags in the home end and along the sides: green and white, waving.
+  const seats = venue.seats || [];
+  if (seats.length) {
+    const flagTex = canvasTex(64, 40, (g, w, h) => {
+      g.fillStyle = '#0e7a3f'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, w * 0.34, h);
+      g.beginPath(); g.arc(w * 0.66, h / 2, 8, 0, Math.PI * 2); g.fill();
+    });
+    const geo = new THREE.PlaneGeometry(1.3, 0.8, 6, 1);
+    geo.translate(0.65, 2.6, 0);
+    const mat = new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide, roughness: 0.8 });
+    const wave = { value: 0 };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uWave = wave;
+      sh.vertexShader = 'uniform float uWave;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ph = 0.;
+        #ifdef USE_INSTANCING
+        ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.3;
+        #endif
+        transformed.z += sin(uWave * 5. + transformed.x * 4. + ph) * 0.12 * (transformed.x / 1.3);
+        // Never a flag right in front of the camera: from a seat it would fill the view.
+        #ifdef USE_INSTANCING
+        if (distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, cameraPosition) < 9.) transformed = vec3(0.);
+        #endif`);
+    };
+    mat.customProgramCacheKey = () => 'atv-flag-1';
+    let seed = 41;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const picks = [];
+    for (let i = 0; i < 260; i++) picks.push(seats[Math.floor(rnd() * seats.length)]);
+    const flags = new THREE.InstancedMesh(geo, mat, picks.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    picks.forEach((st, k) => {
+      q.setFromAxisAngle(up, st.yaw + Math.PI / 2 + (rnd() - 0.5) * 0.8);
+      m.compose(new THREE.Vector3(st.x, st.y, st.z), q, one);
+      flags.setMatrixAt(k, m);
+    });
+    // A pole for each.
+    const poleMat = new THREE.MeshBasicMaterial({ color: '#202020' });
+    poleMat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        if (distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, cameraPosition) < 9.) transformed = vec3(0.);
+        #endif`);
+    };
+    poleMat.customProgramCacheKey = () => 'atv-pole-1';
+    const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1.6, 4).translate(0, 2.2, 0), poleMat, picks.length);
+    picks.forEach((st, k) => { flags.getMatrixAt(k, m); poles.setMatrixAt(k, m); });
+    scene.add(flags, poles);
+    ctx.onTick(t => { wave.value = t; });
+  }
+}
+
 // Pitch, goals, players and dugouts. Returns the per-frame animation.
-function football(ctx, brand, venue = {}) {
+function football(ctx, brand, venue = {}, night = false) {
   const { scene } = ctx;
   const pitchTex = canvasTex(2048, 1326, (g, w, h) => {
-    for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#4f9a49' : '#468f41'; g.fillRect(i * w / 20, 0, w / 20 + 1, h); }
+    // Mown stripes; under floodlights a brighter, more saturated green, as on television.
+    for (let i = 0; i < 20; i++) { g.fillStyle = night ? (i % 2 ? '#4fb53f' : '#3f9e33') : i % 2 ? '#4f9a49' : '#468f41'; g.fillRect(i * w / 20, 0, w / 20 + 1, h); }
     const img = g.getImageData(0, 0, w, h);
     for (let i = 0; i < img.data.length; i += 4) { const k = (Math.random() - 0.5) * 14; img.data[i] += k; img.data[i + 1] += k; img.data[i + 2] += k * 0.5; }
     g.putImageData(img, 0, 0);
@@ -1350,7 +1491,7 @@ function football(ctx, brand, venue = {}) {
   ]);
   const kits = [new THREE.MeshStandardMaterial({ color: '#c8102e', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.7 })];
   // Home in red, away in white, each keeper in a colour of their own, the referee in black.
-  const KIT = [{ shirt: '#c8102e', pants: '#f4f4f2' }, { shirt: '#f2f2f0', pants: '#1b2a4a' }, { shirt: '#1a1a1c', pants: '#1a1a1c' }];
+  const KIT = [night ? { shirt: '#0e7a3f', pants: '#f4f4f2' } : { shirt: '#c8102e', pants: '#f4f4f2' }, { shirt: '#f2f2f0', pants: night ? '#0e5a30' : '#1b2a4a' }, { shirt: '#1a1a1c', pants: '#1a1a1c' }];
   const KEEPER = [{ shirt: '#2fbf5a', pants: '#14301e' }, { shirt: '#f2b51d', pants: '#2b2b2e' }];
   const players = [];
   const form = [[-48, 0], [-34, -18], [-36, -6], [-36, 6], [-34, 18], [-20, -12], [-22, 0], [-20, 12], [-8, -20], [-6, 0], [-8, 20]];
@@ -1445,23 +1586,30 @@ function scoreTexture(brand) {
 }
 
 // Pitch-side boards, tiers, facade, roof, floodlights and the end screens.
-function standsAndRoof(ctx, venue, brand, show) {
+function standsAndRoof(ctx, venue, brand, show, night = false) {
   const { scene } = ctx;
   const ground = groundName(venue);
-  const adTex = pitchBoards(scene, show ? brand.band : [brand.home, 'NUSANTARA AIR', 'KOPI SENJA', 'BANK SAMUDRA', ground], show ? '#ec5446' : '#e21e35');
+  const adTex = pitchBoards(scene, show ? brand.band : [brand.home, 'NUSANTARA AIR', 'KOPI SENJA', 'BANK SAMUDRA', ground], show ? '#ec5446' : night ? '#19d27a' : '#e21e35');
 
-  const concrete = new THREE.MeshStandardMaterial({ color: '#a5a49f', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
+  const concrete = new THREE.MeshStandardMaterial({ color: night ? '#6a6d72' : '#a5a49f', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
   scene.add(new THREE.Mesh(ribbon({ rx: 60.6, rz: 42.6, p: 0.5, y0: 0, y1: 1.6 }), concrete));
   scene.add(new THREE.Mesh(loft({ rx: 72.6, rz: 54.6, p: 0.5, y: 7.1 }, { rx: 76.2, rz: 58.2, p: 0.5, y: 7.1 }), concrete));
+  // By night the wall under each upper tier is a row of lit hospitality boxes.
+  const boxes = night ? new THREE.MeshBasicMaterial({ map: boxWindows(), toneMapped: false, side: THREE.DoubleSide }) : null;
   for (const [f, t] of venue.uppers) {
-    scene.add(new THREE.Mesh(ribbon({ rx: 75.6, rz: 57.6, p: 0.5, y0: 7.1, y1: 9.6, from: f * Math.PI / 180, to: t * Math.PI / 180 }), concrete));
-    scene.add(new THREE.Mesh(ribbon({ rx: 75.55, rz: 57.55, p: 0.5, y0: 9.6, y1: 10.4, from: f * Math.PI / 180, to: t * Math.PI / 180 }), mats.glass()));
+    const arc = { from: f * Math.PI / 180, to: t * Math.PI / 180 };
+    if (boxes) {
+      const g = ribbon({ rx: 75.6, rz: 57.6, p: 0.5, y0: 7.1, y1: 9.6, uRepeat: 1, ...arc });
+      const m = boxes.clone(); m.map = boxes.map.clone(); m.map.repeat.set(Math.round((t - f) / 3.2), 1); m.map.needsUpdate = true;
+      scene.add(new THREE.Mesh(g, m));
+    } else scene.add(new THREE.Mesh(ribbon({ rx: 75.6, rz: 57.6, p: 0.5, y0: 7.1, y1: 9.6, ...arc }), concrete));
+    scene.add(new THREE.Mesh(ribbon({ rx: 75.55, rz: 57.55, p: 0.5, y0: 9.6, y1: 10.4, ...arc }), mats.glass()));
   }
   // Outer facade, cantilever roof with ribs, red LED fascia (as in the stadium reference).
-  const facade = new THREE.Mesh(ribbon({ rx: 88, rz: 70, p: 0.5, y0: 0, y1: 25, uRepeat: 90 }), new THREE.MeshStandardMaterial({ color: '#d9dadc', roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
+  const facade = new THREE.Mesh(ribbon({ rx: 88, rz: 70, p: 0.5, y0: 0, y1: 25, uRepeat: 90 }), new THREE.MeshStandardMaterial({ color: night ? '#2a2e35' : '#d9dadc', roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
   facade.castShadow = true;
   scene.add(facade);
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
+  const roofMat = new THREE.MeshStandardMaterial({ color: night ? '#9a8e7c' : '#e9eaec', roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
   const roof = new THREE.Mesh(loft({ rx: 70, rz: 52, p: 0.5, y: 30.5 }, { rx: 90, rz: 72, p: 0.5, y: 25 }), roofMat);
   roof.castShadow = true;
   scene.add(roof);
@@ -1481,7 +1629,7 @@ function standsAndRoof(ctx, venue, brand, show) {
   scene.add(ribMesh);
   const fasciaTex = show
     ? bandTexture(brand.band, { bg: '#0b0b0d', fg: '#ffffff', accent: '#ec5446' })
-    : bandTexture([ground, brand.home, 'MATCHDAY', 'WELCOME'], { bg: '#c8102e', fg: '#ffffff', accent: '#ffe1e5' });
+    : bandTexture([ground, brand.home, 'MATCHDAY', 'WELCOME'], night ? { bg: '#0b6b3a', fg: '#eafff2', accent: '#7dffb8' } : { bg: '#c8102e', fg: '#ffffff', accent: '#ffe1e5' });
   fasciaTex.repeat.set(8, 1);
   const fascia = new THREE.Mesh(ribbon({ rx: 70, rz: 52, p: 0.5, y0: 28.9, y1: 30.6, uRepeat: 1 }), new THREE.MeshBasicMaterial({ map: fasciaTex, toneMapped: false, side: THREE.DoubleSide }));
   scene.add(fascia);

@@ -66,7 +66,7 @@ const AIR = {
   day: { near: '#aab4c4', glow: '#ffffff', rim: '#ffffff', haze: 0.12, bloom: 0.45 },
   cinema: { near: '#06070c', glow: '#9fb8ff', rim: '#cfdcff', haze: 0.8 },
 };
-const airOf = v => (v.kind === 'stadium' && !v.show ? AIR.day : AIR[crowdMood(v)]);
+const airOf = v => (v.kind === 'stadium' && !v.show && v.day ? AIR.day : AIR[crowdMood(v)]);
 const BUILDERS = { concert: buildConcert, cinema: buildCinema, combat: buildCombat, stadium: buildStadium };
 
 // The colour of a venue's seats as they are on the night. `seatColor` is one colour, or
@@ -641,7 +641,7 @@ export class SeatScene {
     });
     let seed2 = 5;
     this.people = new Crowd(this.scene, spots, () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647),
-      { mood, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2']) : null });
+      { mood, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || (venue.day ? ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2'] : ['#0e7a3f', '#0e7a3f', '#0b5e31', '#f4f4f2', '#f4f4f2'])) : null });
     this.people.uniforms.uRimCol.value.set(airOf(venue).rim);
     // From a seat on a phone, the light figures stop at the nearest 2,500 people.
     if (this.small) this.people.midMax = 2500;
