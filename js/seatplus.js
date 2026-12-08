@@ -18,6 +18,7 @@ import { $, esc, icon, state, share, toast } from './ui.js';
 import { setlistFor } from './setlists.js';
 import { isConcert } from './events.js';
 import { CityMap, KINDS, mapAreaOf } from './citymap.js';
+import { plusKind } from './plusfeatures.js';
 
 const seatOf = id => { const v = state.venue, i = v?.seatById.get(id); return i === undefined ? null : v.seats[i]; };
 const seatName = s => (s.standing ? s.secName : `${s.secName} · ${s.row}${s.num}`);
@@ -324,7 +325,7 @@ const COLORS = [
 ];
 const FX = [['beat', 'On the beat'], ['steady', 'Steady'], ['wave', 'Wave']];
 const KEY = 'atv-show';
-const DEFAULT = { color: '#a259ff', mix: 0, fx: 'beat', ocean: 0, roam: true, stand: false };
+const DEFAULT = { color: '#a259ff', mix: 0, fx: 'beat', ocean: 0, roam: true, stand: false, cheer: 0, play: true };
 
 function loadShow() {
   try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULT }; }
@@ -350,9 +351,24 @@ export function showModeFor(mode) {
   if (mode === 'seat') state.showLights = true;
   if (!inSeat) { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('is-on'); $('#stage')?.classList.remove('show-open'); }
   eyeModeFor(mode);
-  // A seat pass keeps the crowd's own light sticks; Plus brings back the fan's choice.
-  state.scene?.setShow(showOpen() ? { ...state.show, stand: !!state.show.stand && hasSeats() } : { ...state.show, mix: 0, ocean: 0, fx: 'beat', stand: false });
+  // What the venue holds tonight: a concert's show mode and setlist, a match's own mode, a
+  // film's neither (plusfeatures.js).
+  const kind = plusKind(state.venue);
+  if (kind === 'cinema') btn.hidden = true;
+  const setBtn = $('#set-btn');
+  if (setBtn) { setBtn.hidden = kind !== 'concert'; if (setBtn.hidden) closeSetlist(); }
+  const label = kind === 'sport' ? ['Match mode', 'Match'] : ['Show mode', 'Show'];
+  btn.setAttribute('aria-label', label[0]); btn.title = label[0];
+  const t = btn.querySelector('.sq-t'); if (t) t.textContent = label[1];
+  // A seat pass keeps the crowd as it came (its own light sticks at a concert); Plus brings
+  // back the fan's choice. A match has no light sticks at all.
+  const open = showOpen(), o = state.show;
+  const base = kind === 'concert' ? { ...o, cheer: 0 } : { ...o, mix: 0, ocean: 0, fx: 'beat' };
+  state.scene?.setShow(open ? { ...base, stand: !!o.stand && hasSeats(), cheer: kind === 'sport' ? o.cheer || 0 : 0 }
+    : { ...base, mix: 0, ocean: 0, fx: 'beat', stand: false, cheer: 0 });
   state.scene?.setRoam(inSeat && roamOn());
+  // The athletes play on unless a Plus fan holds them still.
+  state.scene?.setPlay?.(!(open && kind === 'sport' && o.play === false));
   btn.classList.toggle('is-locked', !showOpen());
   $('#set-btn')?.classList.toggle('is-locked', !showOpen());
   $('#t-access')?.classList.toggle('is-locked', !showOpen());
@@ -373,6 +389,7 @@ function toUpgrade() {
 }
 
 function paintShow() {
+  if (plusKind(state.venue) === 'sport') { paintMatch(); return; }
   const panel = $('#show-panel'), o = state.show;
   // Its own close button: on a phone the panel covers the row whose Show button opened it.
   const head = `<div class="show-head set-head"><p class="eyebrow">${icon('i-show')}Show mode</p><h2>Light up the crowd</h2><button class="sq sq-sm set-x" type="button" data-show-close aria-label="Close show mode" title="Close">${icon('i-x')}</button></div>`;
@@ -395,6 +412,26 @@ function paintShow() {
     </dl>`;
 }
 
+// Match mode: a match or a fight has no light sticks and no artist. From the seat, the crowd
+// round you on its feet or cheering, the athletes in play or holding still, and the house
+// lights up or down.
+function paintMatch() {
+  const panel = $('#show-panel'), o = state.show;
+  const head = `<div class="show-head set-head"><p class="eyebrow">${icon('i-show')}Match mode</p><h2>Feel the match</h2><button class="sq sq-sm set-x" type="button" data-show-close aria-label="Close match mode" title="Close">${icon('i-x')}</button></div>`;
+  if (!showOpen()) {
+    panel.innerHTML = `${head}<p class="show-lede">The crowd round your seat on its feet or cheering, the athletes in play or holding still, and the house lights up or down.</p>${plusOffer('Match mode')}`;
+    return;
+  }
+  const seg = (group, opts, cur) => `<div class="show-seg">${opts.map(([val, label]) => `<button type="button" data-show="${group}" data-val="${esc(val)}" aria-pressed="${String(val) === String(cur)}">${esc(label)}</button>`).join('')}</div>`;
+  panel.innerHTML = `${head}
+    <dl class="show-rows">
+      ${hasSeats() ? `<div><dt>Everyone</dt><dd>${seg('stand', [['0', 'Seated'], ['1', 'Standing up']], o.stand ? '1' : '0')}</dd></div>` : ''}
+      <div><dt>Crowd</dt><dd>${seg('cheer', [['0', 'As it is'], ['0.7', 'Cheering']], o.cheer > 0 ? '0.7' : '0')}</dd></div>
+      ${state.scene?.cast ? `<div><dt>Athletes</dt><dd>${seg('play', [['1', 'In play'], ['0', 'Hold still']], o.play === false ? '0' : '1')}</dd></div>` : ''}
+      <div><dt>Lights</dt><dd>${seg('lights', [['1', 'Match lights'], ['0', 'House lights up']], state.showLights === false ? '0' : '1')}</dd></div>
+    </dl>`;
+}
+
 export function bindShow() {
   const btn = $('#show-btn'), panel = $('#show-panel');
   if (!btn) return;
@@ -407,7 +444,7 @@ export function bindShow() {
     $('#stage')?.classList.toggle('show-open', !panel.hidden);
     if (!panel.hidden) { closeSetlist(); closeEye(); paintShow(); }
   });
-  const apply = () => { saveShow(); state.scene?.setShow(state.show); paintShow(); };
+  const apply = () => { saveShow(); state.scene?.setShow(plusKind(state.venue) === 'sport' ? { ...state.show, mix: 0, ocean: 0, fx: 'beat' } : { ...state.show, cheer: 0 }); paintShow(); };
   panel.addEventListener('click', e => {
     if (e.target.closest('[data-show-close]')) { btn.click(); return; }
     const b = e.target.closest('button[data-show]');
@@ -418,6 +455,8 @@ export function bindShow() {
     if (k === 'fx') state.show.fx = val;
     if (k === 'ocean') state.show.ocean = +val;
     if (k === 'stand') state.show.stand = val === '1';
+    if (k === 'cheer') state.show.cheer = +val;
+    if (k === 'play') { state.show.play = val === '1'; saveShow(); state.scene?.setPlay?.(state.show.play); paintShow(); return; }
     if (k === 'roam') { state.show.roam = val === '1'; saveShow(); state.scene?.setRoam(roamOn()); paintShow(); return; }
     if (k === 'lights') { state.showLights = val === '1'; state.scene?.setShowLights(state.showLights); paintShow(); return; }
     apply();

@@ -3792,3 +3792,4 @@ html:not([data-aw-open]) .aw-close { display: none; }
 .to-soon .news-field { width: 100%; margin-top: 6px; }
 .to-soon .form-msg { text-align: left; }
 .to[data-locked] .to-item.is-on::after { content: "Picked"; }
+.pl-gets li[hidden], .pl-watch[hidden] { display: none !important; }
