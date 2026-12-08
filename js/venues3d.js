@@ -1551,13 +1551,15 @@ export function buildCombat(ctx, venue) {
   scene.add(new THREE.Mesh(ribbon({ rx: lw.rx, rz: lw.rz, p: lp, y0: 0, y1: 1.6 }), wallMat));
   scene.add(new THREE.Mesh(ribbon({ rx: lw.rx, rz: lw.rz, p: lp, y0: 1.6, y1: 2.5 }), mats.glass()));
   // The ad band runs along the upper tier's front, or in a studio along the wall behind the stand.
-  const band = compact ? { rx: 20.4, rz: 20.4, y0: 4.2, y1: 5.0 } : { rx: uw.rx - 0.05, rz: uw.rz - 0.05, y0: 9.1, y1: 9.9 };
+  // A taller hall gives its upper tier's front its own height (uw.y, the top of the wall).
+  const dy = (uw.y ?? 10.2) - 10.2;
+  const band = compact ? { rx: 20.4, rz: 20.4, y0: 4.2, y1: 5.0 } : { rx: uw.rx - 0.05, rz: uw.rz - 0.05, y0: 9.1 + dy, y1: 9.9 + dy };
   if (compact) scene.add(new THREE.Mesh(ribbon({ rx: 20.45, rz: 20.45, p: 0.55, y0: 0, y1: 7 }), wallMat));
-  else scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: up, y0: 7, y1: 10.2 }), wallMat));
+  else scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: up, y0: 7, y1: 10.2 + dy }), wallMat));
   const bandTex = bandTexture([brand.title, brand.hall, 'LIVE ON ATVENTS', venue.court ? 'CENTRE COURT' : 'MAIN CARD'], { fg: '#f4f1ea', accent });
   bandTex.repeat.set(compact ? 3 : 5, 1);
   scene.add(new THREE.Mesh(ribbon({ rx: band.rx, rz: band.rz, p: compact ? wp : up, y0: band.y0, y1: band.y1, uRepeat: 1 }), new THREE.MeshBasicMaterial({ map: bandTex, toneMapped: false, side: THREE.DoubleSide })));
-  if (!compact) scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: up, y0: 10.2, y1: 11.1 }), mats.glass()));
+  if (!compact) scene.add(new THREE.Mesh(ribbon({ rx: uw.rx, rz: uw.rz, p: up, y0: 10.2 + dy, y1: 11.1 + dy }), mats.glass()));
 
   if (venue.tiers) {
     tierClosures(ctx, venue);
