@@ -1,8 +1,9 @@
-// Detail for the concert arena (venues3d.js buildConcert), the things a real hall has and the
-// model lacked: stairs in the aisles with a light on every nosing, handrails down the aisles,
-// steel caps on the tier fronts, lit EXIT signs above the vomitories, subwoofers and front
-// fills on the stage, a concrete surface with relief, and shading where treads meet risers.
-// Everything is merged into a handful of meshes so it costs a few draw calls.
+// Detail for every venue with raked stands (venues3d.js: the concert arena, fight and tennis
+// halls, stadiums), the things a real one has and the model lacked: stairs in the aisles with
+// a light on every nosing, handrails down the aisles, lit EXIT signs above the vomitories, a
+// concrete surface with relief, and shading where treads meet risers; at a concert also the
+// subwoofers and front fills on the stage. Everything is merged into a handful of meshes so
+// it costs a few draw calls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -88,7 +89,9 @@ function rows(venue) {
   return by;
 }
 
-export function buildArenaDetail(ctx, venue) {
+// `stage`: the concert arena's stage sound. `day`: a match by daylight, where the step lights
+// stay a faint glow instead of coming up for the show.
+export function buildArenaDetail(ctx, venue, { stage = true, day = false } = {}) {
   const { scene } = ctx;
   const secs = rows(venue);
   const names = [...secs.keys()];
@@ -141,12 +144,13 @@ export function buildArenaDetail(ctx, venue) {
   concrete.normalMap.repeat.set(2, 2);
   const stairMesh = new THREE.Mesh(mergeAll(stairs), concrete);
   stairMesh.receiveShadow = true;
-  scene.add(stairMesh);
+  if (stairs.length) scene.add(stairMesh);
   // Step lights: dim cool LEDs on every nosing, the only light in the aisles during the show.
   const ledMat = new THREE.MeshBasicMaterial({ color: '#cfe0ff', toneMapped: false });
-  ctx.mood({ set v(k) { ledMat.color.setRGB(0.55 + 1.1 * k, 0.62 + 1.2 * k, 0.75 + 1.4 * k); } }, 'v', 0, 1);
-  scene.add(new THREE.Mesh(mergeAll(nosing), ledMat));
-  scene.add(new THREE.Mesh(mergeAll(rails), new THREE.MeshStandardMaterial({ color: '#c7cbd1', metalness: 0.9, roughness: 0.28 })));
+  if (day) ledMat.color.setRGB(0.6, 0.66, 0.78);
+  else ctx.mood({ set v(k) { ledMat.color.setRGB(0.55 + 1.1 * k, 0.62 + 1.2 * k, 0.75 + 1.4 * k); } }, 'v', 0, 1);
+  if (nosing.length) scene.add(new THREE.Mesh(mergeAll(nosing), ledMat));
+  if (rails.length) scene.add(new THREE.Mesh(mergeAll(rails), new THREE.MeshStandardMaterial({ color: '#c7cbd1', metalness: 0.9, roughness: 0.28 })));
 
   // EXIT signs: green, lit from inside, readable from across the hall.
   const tex = exitTexture();
@@ -159,11 +163,12 @@ export function buildArenaDetail(ctx, venue) {
   }
   if (signGeo.length) {
     const sign = new THREE.Mesh(mergeAll(signGeo), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-    ctx.mood({ set v(k) { sign.material.color.setScalar(1 + 1.6 * k); } }, 'v', 0, 1);
+    if (!day) ctx.mood({ set v(k) { sign.material.color.setScalar(1 + 1.6 * k); } }, 'v', 0, 1);
     scene.add(sign);
     scene.add(new THREE.Mesh(mergeAll(frameGeo), new THREE.MeshStandardMaterial({ color: '#202124', roughness: 0.6 })));
   }
 
+  if (!stage) return;
   // Stage sound: subwoofers stacked under the stage lip and front fills on it.
   const black = new THREE.MeshStandardMaterial({ color: '#0e0e10', roughness: 0.75 });
   const grill = new THREE.MeshStandardMaterial({ color: '#1a1b1e', roughness: 0.55, metalness: 0.2, normalMap: grilleNormal(), normalScale: new THREE.Vector2(0.8, 0.8) });
