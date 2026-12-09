@@ -188,7 +188,7 @@ function askLang() {
   const go = () => { if (done) return; done = true; mo.disconnect(); openLangPop(); };
   const mo = new MutationObserver(() => { if (!intro.isConnected) go(); });
   mo.observe(intro.parentNode, { childList: true });
-  setTimeout(go, 1800);
+  setTimeout(go, 3200);
 }
 
 function openLangPop() {

@@ -332,7 +332,6 @@ Past concerts drop off the lists (Events, My seat 3D, the home page and its venu
 - The cinema's area-light tables (about 300 KB) load only when a cinema opens.
 - Cards use 640 px renders; the 1280 px files are only for page backdrops. Concert artwork is about 100 KB in all.
 - The menu, dropdowns and hero slides animate with CSS transitions (opacity and transform only), and stand still for visitors who ask for reduced motion.
-- The opening logo animation plays once per tab and lasts about 1.4 s (2.6 s until December 2026), so a first visit on a phone is not held behind it.
 - The home calendar's day pictures use the 160 px thumbnail copy on a phone (`coverThumb`, `tall`).
 
 ## Tests
