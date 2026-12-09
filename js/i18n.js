@@ -195,12 +195,11 @@ function openLangPop() {
   box.setAttribute('data-no-i18n', '');
   box.innerHTML = `<div class="langpop-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="langpop-t">
     <h2 id="langpop-t">Choose your language</h2>
-    <p>Pilih bahasa</p>
     <div class="langpop-seg" data-cur="en" role="radiogroup" aria-label="Language">
       <button type="button" role="radio" data-pick="en" aria-checked="true">English</button>
       <button type="button" role="radio" data-pick="id" aria-checked="false">Bahasa Indonesia</button>
     </div>
-    <small>Change it any time under More<br>Bisa diganti lewat menu Lainnya</small>
+    <small>You can change it any time under More.</small>
   </div>`;
   const close = v => {
     try { localStorage.setItem(KEY, v); } catch {}
