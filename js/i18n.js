@@ -168,4 +168,54 @@ export function startI18n() {
   paintToggles();
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
   if (lang === 'id') apply();
+  askLang();
+}
+
+// On a phone, the first visit asks which language to use, once the opening animation has
+// cleared. Asked once per device: the answer (or a tap on the EN / IN toggle) is kept under
+// the same key as the toggle, so the question never comes back. Closing it keeps English.
+function askLang() {
+  let chosen = false;
+  try { chosen = localStorage.getItem(KEY) !== null; } catch { return; }
+  if (chosen || !matchMedia?.('(max-width: 760px)').matches) return;
+  const intro = document.getElementById('atv-intro');
+  const playing = intro && !document.documentElement.classList.contains('atv-seen');
+  if (!playing) return openLangPop();
+  let done = false;
+  const go = () => { if (done) return; done = true; mo.disconnect(); openLangPop(); };
+  const mo = new MutationObserver(() => { if (!intro.isConnected) go(); });
+  mo.observe(intro.parentNode, { childList: true });
+  setTimeout(go, 3200);
+}
+
+function openLangPop() {
+  try { if (localStorage.getItem(KEY) !== null) return; } catch {}
+  const box = document.createElement('div');
+  box.className = 'langpop';
+  box.setAttribute('data-no-i18n', '');
+  box.innerHTML = `<div class="langpop-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="langpop-t">
+    <h2 id="langpop-t">Choose your language</h2>
+    <p>Pilih bahasa</p>
+    <div class="langpop-opts">
+      <button type="button" data-pick="en"><b>EN</b><span>English</span></button>
+      <button type="button" data-pick="id"><b>ID</b><span>Bahasa Indonesia</span></button>
+    </div>
+    <small>You can change it any time under More.<br>Bisa diganti kapan saja lewat menu Lainnya.</small>
+  </div>`;
+  const close = v => {
+    try { localStorage.setItem(KEY, v); } catch {}
+    if (v !== lang) setLang(v);
+    box.classList.add('out');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(() => box.remove(), 220);
+  };
+  const onKey = e => { if (e.key === 'Escape') close('en'); };
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-pick]');
+    if (b) close(b.dataset.pick);
+    else if (e.target === box) close('en');
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(box);
+  box.querySelector(".langpop-card").focus({ preventScroll: true });
 }
