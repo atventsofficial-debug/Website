@@ -314,7 +314,7 @@ function renderCalendar() {
     const stack = rest.length ? `<span class="cal-avs">${shown.map(av).join('')}${rest.length > 2 ? `<span class="cal-av cal-av-more">+${rest.length - 2}</span>` : ''}</span>` : '';
     const past = pastDay(key);
     grid += `<button class="cal-cell has-ev${past ? ' is-past' : ''}${key === cal.day ? ' is-sel' : ''}" type="button" data-day="${key}" aria-pressed="${key === cal.day}">
-      <span class="cal-bg">${coverThumb(evs[0])}</span><span class="cal-n">${d.getUTCDate()}</span>${stack}${past ? '<span class="cal-past">Past event</span>' : ''}
+      <span class="cal-bg">${coverThumb(evs[0], 'cover-thumb', { tall: '(max-width: 760px) 52px, 112px' })}</span><span class="cal-n">${d.getUTCDate()}</span>${stack}${past ? '<span class="cal-past">Past event</span>' : ''}
       <span class="cal-name"><span>${esc(evs[0].title)}</span>${evs.length > 1 ? `<em>+${evs.length - 1}</em>` : ''}</span>
       <span class="sr-only">${evs.map(e => esc(e.title)).join(', ')}</span></button>`;
   }

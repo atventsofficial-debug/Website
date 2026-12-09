@@ -324,14 +324,16 @@ Past concerts drop off the lists (Events, My seat 3D, the home page and its venu
 
 ## Keeping it light
 
-- Pages render first. three.js (the minified build) and the 3D viewer load only when a venue needs them; the concert page fetches them ahead, once the page has loaded and the browser is idle.
-- The concert page hero is a still picture of the venue in 3D, not a live scene: baked per show by `scripts/bake-heroes.mjs` (`npm run build:site && node scripts/bake-heroes.mjs`, with Playwright and Chrome) into `assets/hero/events/` at 1280, 1920 and about 2500 px, listed in `js/herostills.js`. A head script (built into the intro file) asks for the right file before the page's scripts run. A show with no baked still gets one drawn once in the browser after the page has loaded, and the scene is freed straight after. Re-bake when a show is added or its poster, stage or venue changes.
+- Pages render first. three.js (the minified build) and the 3D viewer load only when a venue needs them; the concert page fetches them ahead once the page has loaded and the visitor starts using it (the first scroll, touch, key or mouse move), so a visitor who only reads the page never downloads them.
+- The concert page hero is a still picture of the venue in 3D, not a live scene: baked per show by `scripts/bake-heroes.mjs` (`npm run build:site && node scripts/bake-heroes.mjs`, with Playwright and Chrome) into `assets/hero/events/` at 1280, 1920 and about 2500 px, listed in `js/herostills.js`. A head script (built into the intro file) asks for the right file before the page's scripts run, and on the home page for the first hero slide's poster (the build lists which show leads until when). A show with no baked still gets one drawn once in the browser after the page has loaded, and the scene is freed straight after. Re-bake when a show is added or its poster, stage or venue changes.
 - Shaders compile in the background where the browser supports it, so the page never freezes on the first 3D frame.
 - The home hero builds its arena once, at medium quality at most and 30 fps, and pauses while scrolled out of view. A new slide only redraws the screens' artwork and frees the last one from the GPU. Visitors with Save-Data on see the show's poster instead, over a blurred copy of itself.
 - The 3D venue caps at 60 fps and 1.5x pixel density, and steps its quality down when frames run 30% over budget.
 - The cinema's area-light tables (about 300 KB) load only when a cinema opens.
 - Cards use 640 px renders; the 1280 px files are only for page backdrops. Concert artwork is about 100 KB in all.
 - The menu, dropdowns and hero slides animate with CSS transitions (opacity and transform only), and stand still for visitors who ask for reduced motion.
+- The opening logo animation plays once per tab and lasts about 1.4 s (2.6 s until December 2026), so a first visit on a phone is not held behind it.
+- The home calendar's day pictures use the 160 px thumbnail copy on a phone (`coverThumb`, `tall`).
 
 ## Tests
 
