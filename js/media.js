@@ -153,11 +153,17 @@ export function posterImg(e) {
 const TALL = new Set(['jkt48-15th', 'hunger-games-sunrise', 'godzilla-minus-zero', 'ramayana-directors-cut', 'gak-ada-matinya', 'seporsi-mie-ayam', 'blue-lock', 'laut-bercerita', 'hamka-awal-mula', 'people-pleaser']);
 // `small`: shown at most about 56 px across (a round avatar), so the half-size copy
 // (<name>-sm.webp, beside each thumbnail) is enough up to 3x screens.
-export function coverThumb(e, cls = 'cover-thumb', { small = false } = {}) {
+// `tall`: the height it fills, as a `sizes` list (a calendar day: 52 px on a phone, 112 px
+// wider up). The browser then takes the half-size copy where it is enough: the full one on a
+// phone's calendar was about 25 KB a day for a 52 px square. The thumbnails fill their frame
+// by height, so the widths given are the files' heights (320 px, and 160 px for the copy;
+// the few taller ones only make the copy a little sharper than asked for).
+export function coverThumb(e, cls = 'cover-thumb', { small = false, tall = '' } = {}) {
   if (!e?.image || !Object.hasOwn(IMAGES, e.image)) return '';
   const pos = TALL.has(e.image) ? '50% 30%' : IMAGES[e.image].pos || '50% 50%';
   const f = `assets/events/thumb/${e.image}`;
-  return `<img class="${cls}" src="${small ? `${f}-sm` : f}.webp" style="object-position:${pos}" alt="" loading="lazy" decoding="async">`;
+  const set = tall && !small ? ` srcset="${f}-sm.webp 160w, ${f}.webp 320w" sizes="${tall}"` : '';
+  return `<img class="${cls}" src="${small ? `${f}-sm` : f}.webp"${set} style="object-position:${pos}" alt="" loading="lazy" decoding="async">`;
 }
 
 // The artwork itself, sharp and uncropped, with its credit: on the event page.

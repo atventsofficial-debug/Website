@@ -253,13 +253,22 @@ async function route() {
 }
 
 // The 3D code (about half a megabyte) is the likely next step from a concert page, so it is
-// fetched ahead, but only once the page has loaded and the browser is idle: fetched with the
-// page, it competed with the hero picture and the fonts, and parsing it held up a phone's first
-// taps. Not for visitors saving data; they fetch it when they open the 3D.
+// fetched ahead, but only once the page has loaded and the visitor has started using it: the
+// first scroll, touch, key or mouse move. Fetched with the page, or the moment it had loaded,
+// it still shared a phone's connection with the hero picture, and visitors who only read the
+// page paid for it in data. Not for visitors saving data; they fetch it when they open the 3D.
+const WARM_ON = ['scroll', 'pointerdown', 'pointermove', 'keydown', 'touchstart'];
+let warming = false;
 function warm3d() {
-  if (navigator.connection?.saveData) return;
-  const go = () => (window.requestIdleCallback || setTimeout)(() => loadScene3d().catch(() => {}), { timeout: 4000 });
-  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+  if (warming || navigator.connection?.saveData) return;
+  warming = true;
+  const fetch3d = () => (window.requestIdleCallback || setTimeout)(() => loadScene3d().catch(() => {}), { timeout: 2000 });
+  const onUse = () => {
+    WARM_ON.forEach(t => removeEventListener(t, onUse, true));
+    fetch3d();
+  };
+  const listen = () => WARM_ON.forEach(t => addEventListener(t, onUse, { capture: true, passive: true }));
+  if (document.readyState === 'complete') listen(); else addEventListener('load', listen, { once: true });
 }
 
 window.atvents = state;   // for the browser console

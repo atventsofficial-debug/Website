@@ -38,16 +38,37 @@ for (const name of ['favicon.ico', 'site.webmanifest', 'robots.txt', 'sitemap.xm
 // baked 3D still on a wider screen (js/herostills.js), the cover on a phone. Its addresses
 // are the ones the page then uses (js/pages.js heroStillPic, js/media.js coverImg), so the
 // browser uses what it already has.
+//
+// The home page's hero is drawn by the scripts too, so its first slide's poster (js/hero.js,
+// build) was asked for only once they had all arrived: on a phone, about three seconds in.
+// Which show leads depends only on the time (the featured show, or the next concert, until it
+// is over), so the build writes down which one leads from when (homeHero), and the hint asks
+// for that one's poster with the same files and sizes as the slide's picture.
 async function heroHint() {
-  const { EVENTS } = await import('../js/events.js');
-  const { cover } = await import('../js/media.js');
+  const { EVENTS, typeOf } = await import('../js/events.js');
+  const { cover, srcsetOf } = await import('../js/media.js');
   const { HERO_STILLS, HERO_STILL_W } = await import('../js/herostills.js');
   const map = {};
   for (const e of EVENTS) {
     const c = cover(e.image || e.photo, e.venue), v = HERO_STILLS[e.id];
     map[e.id] = v ? [c.src, v] : [c.src];
   }
+  const home = [];
+  for (const [from, e] of await homeHero(EVENTS, typeOf)) {
+    const c = cover(e.image || e.photo, e.venue);
+    if (c.src !== home.at(-1)?.[1]) home.push([from, c.src, srcsetOf(c)]);
+  }
   return `(function () {
+  var h = location.hash.split('?')[0], s = ${JSON.stringify(home)}, i = 0, l;
+  if (/^#?(home|top|about|how|tour|venues|news|news-form)?$/.test(h)) {
+    while (i + 1 < s.length && s[i + 1][0] <= Date.now()) i++;
+    l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'image'; l.setAttribute('fetchpriority', 'high');
+    l.href = s[i][1];
+    if (s[i][2]) { l.setAttribute('imagesrcset', s[i][2]); l.setAttribute('imagesizes', 'min(600px, 76vw)'); }
+    document.head.appendChild(l);
+    return;
+  }
   var m = /^#event-([\\w-]+)/.exec(location.hash), d = m && ${JSON.stringify(map)}[m[1]];
   if (!d) return;
   var l = document.createElement('link'), f = 'assets/hero/events/' + m[1];
@@ -59,6 +80,25 @@ async function heroHint() {
   document.head.appendChild(l);
 })();
 `;
+}
+
+// The home hero's first slide (js/hero.js, shows: the featured show if it is a concert still
+// to come, otherwise the next concert) from the build on, as [from, event] pairs: it changes
+// only when a show is over (js/when.js, endOf), so it is worked out at each of those moments.
+async function homeHero(EVENTS, typeOf) {
+  const { startOf, endOf } = await import('../js/when.js');
+  const lead = now => {
+    const up = e => endOf(e) > now;
+    const onSale = EVENTS.filter(up).sort((a, b) => startOf(a) - startOf(b));
+    const featured = EVENTS.find(e => e.featured && up(e)) || onSale[0] || EVENTS[0];
+    const concerts = onSale.filter(e => typeOf(e) === 'concert');
+    return typeOf(featured) === 'concert' && up(featured) ? featured : concerts[0] || featured;
+  };
+  const now = Date.now();
+  const ends = [...new Set(EVENTS.map(endOf).filter(t => t > now))].sort((a, b) => a - b);
+  const list = [[0, lead(now)]];
+  for (const t of ends) { const e = lead(t); if (e !== list.at(-1)[1]) list.push([t, e]); }
+  return list;
 }
 
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
