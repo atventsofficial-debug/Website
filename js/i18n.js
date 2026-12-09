@@ -175,8 +175,11 @@ export function startI18n() {
 // cleared. Asked once per device: the answer (or a tap on the EN / IN toggle) is kept under
 // the same key as the toggle, so the question never comes back. Closing it keeps English.
 function askLang() {
+  // `?language` in the address asks again, even after a language was picked (for checking it).
+  const forced = new URLSearchParams(location.search).has('language');
   let chosen = false;
   try { chosen = localStorage.getItem(KEY) !== null; } catch { return; }
+  if (forced) chosen = false;
   if (chosen || !matchMedia?.('(max-width: 760px)').matches) return;
   const intro = document.getElementById('atv-intro');
   const playing = intro && !document.documentElement.classList.contains('atv-seen');
@@ -189,15 +192,16 @@ function askLang() {
 }
 
 function openLangPop() {
-  try { if (localStorage.getItem(KEY) !== null) return; } catch {}
+  const forced = new URLSearchParams(location.search).has('language');
+  try { if (!forced && localStorage.getItem(KEY) !== null) return; } catch {}
   const box = document.createElement('div');
   box.className = 'langpop';
   box.setAttribute('data-no-i18n', '');
   box.innerHTML = `<div class="langpop-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="langpop-t">
     <h2 id="langpop-t">Choose your language</h2>
-    <div class="langpop-seg" data-cur="en" role="radiogroup" aria-label="Language">
-      <button type="button" role="radio" data-pick="en" aria-checked="true">English</button>
-      <button type="button" role="radio" data-pick="id" aria-checked="false">Bahasa Indonesia</button>
+    <div class="langpop-seg" data-cur="${lang}" role="radiogroup" aria-label="Language">
+      <button type="button" role="radio" data-pick="en" aria-checked="${lang === 'en'}">English</button>
+      <button type="button" role="radio" data-pick="id" aria-checked="${lang === 'id'}">Bahasa Indonesia</button>
     </div>
     <small>You can change it any time under More.</small>
   </div>`;
