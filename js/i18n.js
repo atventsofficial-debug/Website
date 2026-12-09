@@ -196,11 +196,12 @@ function openLangPop() {
   box.innerHTML = `<div class="langpop-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="langpop-t">
     <h2 id="langpop-t">Choose your language</h2>
     <p>Pilih bahasa</p>
-    <div class="langpop-opts">
-      <button type="button" data-pick="en"><b>EN</b><span>English</span></button>
-      <button type="button" data-pick="id"><b>ID</b><span>Bahasa Indonesia</span></button>
+    <div class="langpop-seg" data-cur="en" role="radiogroup" aria-label="Language">
+      <button type="button" role="radio" data-pick="en" aria-checked="true">English</button>
+      <button type="button" role="radio" data-pick="id" aria-checked="false">Bahasa Indonesia</button>
     </div>
-    <small>You can change it any time under More.<br>Bisa diganti kapan saja lewat menu Lainnya.</small>
+    <button type="button" class="langpop-go">Continue · Lanjut</button>
+    <small>Change it any time under More<br>Bisa diganti lewat menu Lainnya</small>
   </div>`;
   const close = v => {
     try { localStorage.setItem(KEY, v); } catch {}
@@ -210,9 +211,15 @@ function openLangPop() {
     setTimeout(() => box.remove(), 220);
   };
   const onKey = e => { if (e.key === 'Escape') close('en'); };
+  // The toggle picks, Continue confirms. Tapping outside or Esc keeps English.
+  let pick = 'en';
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-pick]');
-    if (b) close(b.dataset.pick);
+    if (b) {
+      pick = b.dataset.pick;
+      box.querySelector('.langpop-seg').dataset.cur = pick;
+      box.querySelectorAll('[data-pick]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    } else if (e.target.closest('.langpop-go')) close(pick);
     else if (e.target === box) close('en');
   });
   document.addEventListener('keydown', onKey);
