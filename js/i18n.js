@@ -200,7 +200,6 @@ function openLangPop() {
       <button type="button" role="radio" data-pick="en" aria-checked="true">English</button>
       <button type="button" role="radio" data-pick="id" aria-checked="false">Bahasa Indonesia</button>
     </div>
-    <button type="button" class="langpop-go">Continue · Lanjut</button>
     <small>Change it any time under More<br>Bisa diganti lewat menu Lainnya</small>
   </div>`;
   const close = v => {
@@ -211,15 +210,18 @@ function openLangPop() {
     setTimeout(() => box.remove(), 220);
   };
   const onKey = e => { if (e.key === 'Escape') close('en'); };
-  // The toggle picks, Continue confirms. Tapping outside or Esc keeps English.
-  let pick = 'en';
+  // A tap on either side of the toggle slides the light across and closes with that language.
+  // Tapping outside or Esc keeps English.
+  let picked = false;
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-pick]');
     if (b) {
-      pick = b.dataset.pick;
-      box.querySelector('.langpop-seg').dataset.cur = pick;
+      if (picked) return;
+      picked = true;
+      box.querySelector('.langpop-seg').dataset.cur = b.dataset.pick;
       box.querySelectorAll('[data-pick]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-    } else if (e.target.closest('.langpop-go')) close(pick);
+      setTimeout(() => close(b.dataset.pick), 320);
+    }
     else if (e.target === box) close('en');
   });
   document.addEventListener('keydown', onKey);
