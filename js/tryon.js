@@ -7,7 +7,9 @@
 //
 // Pieces with a 3D model (`model` in js/outfits.js) go on live instead, on the fan's own device:
 // the model follows the body in the camera picture (js/tryon3d.js), with no server and no AI
-// to pay for. The other pieces use Anywear.
+// to pay for. Its "AI photo" button then has the free AI (js/tryon-free.js) dress the camera
+// picture in the real piece: a photo, cloth worn on the body, in about half a minute. The other
+// pieces use Anywear.
 //
 // Until the Worker has a paid AI key it answers { demo: true }. The page then uses the free
 // open-source model on Hugging Face straight from the browser (js/tryon-free.js). When that is
@@ -124,6 +126,7 @@ ${LOCKED ? `<div class="to-soon">
         <div class="to-tools" id="to-tools">
           <button type="button" class="to-tool" id="to-reset">${icon('i-back')}<span>Back to camera</span></button>
           <button type="button" class="to-tool" id="to-hold" aria-label="Hold to see the photo before">${icon('i-compare')}<span>Hold: before</span></button>
+          <button type="button" class="to-tool to-tool-ai" id="to-real">${icon('i-camera')}<span>AI photo</span></button>
           <button type="button" class="to-tool" id="to-save">${icon('i-download')}<span>Save</span></button>
         </div>
         <span class="to-badge" id="to-badge" hidden>Preview · the AI picture is not ready, try again in a moment</span>
@@ -211,6 +214,7 @@ function bind(root) {
   el('to-file')?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) usePhoto(f); e.target.value = ''; });
   el('to-reset').addEventListener('click', backToCamera);
   el('to-save').addEventListener('click', save);
+  el('to-real').addEventListener('click', liveReal);
   const hold = el('to-hold');
   const before = on => { if (cam.mode !== 'result') return; el('to-shot').src = on ? cam.first : cam.result; el('to-stage').classList.toggle('is-before', on); el('to-ghosts').hidden = on || !cam.ghosts.length; };
   hold.addEventListener('pointerdown', () => before(true));
@@ -621,4 +625,38 @@ function liveShot() {
   g.translate(c.width, 0); g.scale(-1, 1);
   g.drawImage(src, 0, 0);
   return c.toDataURL('image/jpeg', 0.9);
+}
+
+// The live 3D piece shows how it moves; the AI photo shows it truly worn. The camera picture
+// (without the 3D piece) and the shop's picture of the piece go to the free AI from the fan's
+// own browser; the answer is shown as the result, like the other try-ons.
+async function liveReal() {
+  const o = outfit(cam.worn[0]);
+  const v = el('to-video');
+  if (!live.on || !o || cam.busy || !v.videoWidth) return;
+  const space = freeSpace();
+  if (!space || !freeFits(o)) { toast('The AI photo is not available for this piece.'); return; }
+  const base = toJpeg(v, true);
+  cam.base = base;
+  cam.busy = true;
+  el('to-busy-img').src = imgOf(o);
+  paintStage();
+  const t0 = Date.now();
+  const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); el('to-busy-t').textContent = s < 3 ? 'Hold still' : `${s}s · free AI, up to a minute`; }, 500);
+  try {
+    const image = await freeTryOn({ photo: base, cat: o.cat, garment: new URL(imgOf(o, true), location.href).href, flat: !o.img || !!o.flat, space });
+    liveOff();
+    cam.first = base;
+    cam.result = image;
+    cam.ghosts = [];
+    cam.mode = 'result';
+  } catch (e) {
+    toast(e instanceof FreeError && e.kind === 'quota' ? 'The free AI is used up for today on this device. The live 3D stays on.'
+      : e instanceof FreeError && e.kind === 'busy' ? 'The free AI is busy right now. Try again in a moment.'
+      : 'The AI photo could not be made. Try again.');
+  } finally {
+    clearInterval(tick);
+    cam.busy = false;
+    paintStage();
+  }
 }
