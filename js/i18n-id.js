@@ -614,6 +614,8 @@ export const EXACT = {
 "See it on you, live": "Lihat langsung di badanmu",
 "Trying pieces on with your camera opens soon. Leave your email and we write once, when it does.": "Coba baju dengan kamera segera hadir. Tinggalkan emailmu dan kami kabari sekali, saat sudah dibuka.",
 "Your pick": "Pilihanmu",
+"Tap a piece to try it on": "Ketuk baju untuk mencobanya",
+"The try-on is still loading. Check your connection and tap the piece again.": "Try-on masih dimuat. Periksa koneksimu lalu ketuk bajunya lagi.",
 "Hear first when it opens": "Jadi yang pertama tahu saat dibuka",
 "How can I pay?": "Bagaimana cara bayarnya?",
 "How do I get the view from my seat?": "Bagaimana cara melihat tampilan dari kursiku?",

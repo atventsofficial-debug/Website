@@ -16,6 +16,8 @@ import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
 // The live try-on is locked (coming soon) until Anywear's queue or a paid key works. The rack
 // and the shop links stay open: tapping a piece shows it under the box with its Shop button.
 const LOCKED = false;
+// false: only Anywear does the try-on; the old camera and free AI path stay off.
+const LIVE_FALLBACK = false;
 
 const G_KEY = 'atv-outfit-g';
 const CLICKS = 'atv-outfit-clicks';
@@ -106,11 +108,10 @@ ${LOCKED ? `<div class="to-soon">
           <p class="to-err" id="to-err" role="alert" hidden></p>` : `<b>See it on you</b>
           <p>Pick a piece from the rack, then turn on your camera.</p>
           <button class="btn btn-coral" type="button" id="to-start">Turn on camera</button>
-          <label class="to-upload">or <span>use a photo</span><input type="file" id="to-file" accept="image/*" hidden></label>
           <p class="to-err" id="to-err" role="alert" hidden></p>`}
         </div>
         <div class="to-drop" aria-hidden="true"><span>Drop it on you</span></div>
-        <p class="to-hint" id="to-hint">Drag a piece onto yourself, or tap it</p>
+        <p class="to-hint" id="to-hint">Tap a piece to try it on</p>
         <div class="to-busy" id="to-busy" role="status" aria-live="polite">
           <img id="to-busy-img" alt="">
           <b>Changing your outfit…</b>
@@ -202,7 +203,7 @@ function bind(root) {
     if (item && !drag.moved) tryItem(item.dataset.item);
   });
   if (LOCKED) bindSubscribe(el('tryon-form'), { kind: 'tryon', done: 'You’re on the list. We write once, when try-on opens.' }, el('tryon-msg'));
-  el('to-start')?.addEventListener('click', () => { if (awReady()) { const first = document.querySelector('.to-item[data-item]'); if (first) return awOpen(first.dataset.item); } startCamera(); });
+  el('to-start')?.addEventListener('click', () => { const first = document.querySelector('.to-item[data-item]'); if (first) tryItem(first.dataset.item); });
   el('to-file')?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) usePhoto(f); e.target.value = ''; });
   el('to-reset').addEventListener('click', backToCamera);
   el('to-save').addEventListener('click', save);
@@ -334,6 +335,13 @@ async function tryItem(id) {
   if (LOCKED) { cam.worn = [id]; paintStage(); el('to-wear')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const o = outfit(id);
   if (!o || cam.busy) return;
+  // The live try-on is Anywear's. Never fall back to the old free AI (it no longer answers):
+  // wait for Anywear to load, and say so if it does not.
+  if (!LIVE_FALLBACK) {
+    if (await awWait() && awOpen(id)) return;
+    showErr('The try-on is still loading. Check your connection and tap the piece again.');
+    return;
+  }
   if (awReady() && awOpen(id)) return;
   if (cam.mode === 'off') {
     toast('Turn on your camera first, or use a photo.');
@@ -473,6 +481,13 @@ function awSend(id) {
   return true;
 }
 
+async function awWait(ms = 8000) {
+  anywear();
+  const t0 = Date.now();
+  while (!awReady() && Date.now() - t0 < ms) await new Promise(r => setTimeout(r, 200));
+  return awReady();
+}
+
 function awOpen(id) {
   const btn = awButton(id);
   if (!btn && !awFrame() && !document.getElementById('__decart-pill-btn')) return false;
@@ -481,6 +496,7 @@ function awOpen(id) {
   cam.stream = null;
   if (btn) btn.click();
   else if (!awSend(id)) return false;
+  const err = el('to-err'); if (err) err.hidden = true;
   document.documentElement.setAttribute('data-aw-open', '');
   aw.open = true;
   cam.worn = [id];
