@@ -15,7 +15,7 @@ import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
 
 // The live try-on is locked (coming soon) until Anywear's queue or a paid key works. The rack
 // and the shop links stay open: tapping a piece shows it under the box with its Shop button.
-const LOCKED = true;
+const LOCKED = false;
 
 const G_KEY = 'atv-outfit-g';
 const CLICKS = 'atv-outfit-clicks';
