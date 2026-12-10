@@ -5,6 +5,10 @@
 // the last picture, so a cap and a jacket can be worn together; "Back to camera" starts again.
 // Each piece has a Shop button: the shop's page through its affiliate link (js/outfits.js).
 //
+// Pieces with a 3D model (`model` in js/outfits.js) go on live instead, on the fan's own device:
+// the model follows the body in the camera picture (js/tryon3d.js), with no server and no AI
+// to pay for. The other pieces use Anywear.
+//
 // Until the Worker has a paid AI key it answers { demo: true }. The page then uses the free
 // open-source model on Hugging Face straight from the browser (js/tryon-free.js). When that is
 // out of free time, busy, or the piece is a hat, the page lays the drawing over the photo
@@ -136,7 +140,7 @@ function paintShop() {
   catsEdge();
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
       <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="${LOCKED ? 'Pick' : 'Try on'}: ${esc([o.brand, o.name].filter(Boolean).join(' '))}, ${esc(o.color)}">
-        <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer"></span>
+        <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer">${o.model ? '<span class="to-3dtag">Live 3D</span>' : ''}</span>
         <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small>${o.price ? `<span class="to-price">Rp${Number(o.price).toLocaleString('id-ID')}</span>` : ''}</span>
       </button>
     </li>`).join('');
@@ -277,6 +281,7 @@ function showErr(msg) { const err = el('to-err'); err.textContent = msg; err.hid
 
 export function stopTryOn() {
   awClose();
+  liveOff();
   cam.stream?.getTracks().forEach(t => t.stop());
   cam.stream = null;
   const v = el('to-video');
@@ -311,6 +316,7 @@ function toJpeg(source, mirror) {
 }
 
 function backToCamera() {
+  if (live.on) { liveOff(); cam.worn = []; paintStage(); return; }
   if (aw.open) { awClose(); cam.worn = []; cam.mode = cam.stream || cam.photo ? 'live' : 'off'; paintStage(); return; }
   cam.worn = [];
   cam.ghosts = [];
@@ -322,9 +328,10 @@ function backToCamera() {
 }
 
 function save() {
-  if (!cam.result) return;
+  const href = live.on ? liveShot() : cam.result;
+  if (!href) return;
   const a = document.createElement('a');
-  a.href = cam.result;
+  a.href = href;
   a.download = `atvents-outfit-${cam.worn.join('-') || 'look'}.jpg`;
   document.body.append(a); a.click(); a.remove();
 }
@@ -335,6 +342,8 @@ async function tryItem(id) {
   if (LOCKED) { cam.worn = [id]; paintStage(); el('to-wear')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const o = outfit(id);
   if (!o || cam.busy) return;
+  if (o.model) return tryLive(o);
+  if (live.on) { liveOff(); cam.worn = []; paintStage(); }
   // The live try-on is Anywear's. Never fall back to the old free AI (it no longer answers):
   // wait for Anywear to load, and say so if it does not.
   if (!LIVE_FALLBACK) {
@@ -538,4 +547,78 @@ function awPlace() {
     set('right', 'auto'); set('bottom', 'auto');
   }
   aw.raf = requestAnimationFrame(awPlace);
+}
+
+// ---------------------------------------------------------------- live 3D
+
+// The 3D try-on (js/tryon3d.js) draws the camera picture and the piece on its own canvas over
+// the stage; the video element stays underneath, hidden, as its source.
+const live = { eng: null, loading: null, stream: null, on: false };
+
+async function tryLive(o) {
+  if (aw.open) awClose();
+  if (!cam.stream) {
+    await startCamera();
+    if (!cam.stream) return;
+  }
+  const stage = el('to-stage');
+  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  cam.worn = [o.id];
+  cam.mode = 'live';
+  live.on = true;
+  stage.classList.add('is-3d');
+  paintStage();
+  liveHint('loading');
+  try {
+    live.loading ||= import('./tryon3d.js').then(async ({ Live3D }) => {
+      const eng = new Live3D(stage, { onState: liveHint });
+      await eng.load();
+      return eng;
+    });
+    live.eng = await live.loading;
+    const v = el('to-video');
+    if (!v.videoWidth) await new Promise(r => v.addEventListener('loadeddata', r, { once: true }));
+    if (live.stream !== cam.stream) { live.eng.setVideo(v); live.stream = cam.stream; }
+    await live.eng.wear({ ...o.model, src: new URL(o.model.src, location.href).href });
+    if (!live.on || !cam.worn.includes(o.id)) return;
+    live.eng.start();
+    liveHint(live.eng.tracked ? 'tracking' : 'searching');
+  } catch {
+    live.loading = null;
+    live.eng = null;
+    liveOff();
+    cam.worn = [];
+    paintStage();
+    showErr('The live 3D try-on could not start on this device. Try another browser.');
+  }
+}
+
+function liveOff() {
+  live.on = false;
+  live.eng?.stop();
+  live.eng?.takeOff();
+  el('to-stage')?.classList.remove('is-3d');
+  const h = el('to-hint');
+  if (h) h.textContent = 'Tap a piece to try it on';
+}
+
+function liveHint(state) {
+  const h = el('to-hint');
+  if (!h || !live.on) return;
+  h.textContent = state === 'loading' ? 'Loading the 3D try-on…'
+    : state === 'searching' ? 'Step back so your shoulders and arms are in the picture'
+    : 'Move, turn around: it moves with you';
+}
+
+// The picture as the fan sees it: mirrored, like the stage.
+function liveShot() {
+  const src = live.eng?.canvas;
+  if (!src) return null;
+  live.eng.snapshot();
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  g.translate(c.width, 0); g.scale(-1, 1);
+  g.drawImage(src, 0, 0);
+  return c.toDataURL('image/jpeg', 0.9);
 }

@@ -227,3 +227,34 @@ test('the limiter, the method and the body are checked', async () => {
   assert.equal(bad.status, 400);
   assert.equal(calls.length, 0);
 });
+
+// ---------------------------------------------------------------- live 3D
+
+test('the 3D pieces point at a model that is in the build', () => {
+  const with3d = OUTFITS.filter(o => o.model);
+  assert.ok(with3d.length >= 1);
+  for (const o of with3d) {
+    assert.ok(fs.existsSync(path.join(root, o.model.src)), `${o.id}: ${o.model.src}`);
+    assert.equal(o.cat, 'outer');
+    for (const k of ['body', 'sleeve', 'rib']) if (o.model[k]) assert.match(o.model[k], /^#[0-9a-f]{6}$/i, `${o.id}.${k}`);
+  }
+  const glb = fs.readFileSync(path.join(root, 'assets/tryon/varsity.glb'));
+  assert.equal(glb.toString('latin1', 0, 4), 'glTF');
+  const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+  const bones = json.nodes.map(n => n.name);
+  for (const b of ['Hips', 'Spine', 'Spine1', 'Spine2', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand']) assert.ok(bones.includes(b), b);
+});
+
+test('the live 3D try-on may load MediaPipe, at the pinned version only', async () => {
+  const { MEDIAPIPE } = await import('../scripts/security-headers.mjs');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.devDependencies['@mediapipe/tasks-vision'], MEDIAPIPE);
+  const src = fs.readFileSync(path.join(root, 'js/tryon3d.js'), 'utf8');
+  assert.ok(src.includes(`const MP_VERSION = '${MEDIAPIPE}'`));
+  const csp = securityHeaders(root, true)['content-security-policy'];
+  const dir = d => csp.split('; ').find(x => x.startsWith(d + ' '));
+  assert.ok(dir('script-src').includes("'wasm-unsafe-eval'"));
+  assert.ok(!dir('script-src').includes("'unsafe-eval'"));
+  assert.ok(dir('script-src').includes(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE}/wasm/`));
+  assert.ok(dir('connect-src').includes('https://storage.googleapis.com/mediapipe-models/'));
+});

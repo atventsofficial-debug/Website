@@ -3737,6 +3737,15 @@ html.lang-swap body { opacity: .35; }
 .to-tool svg { width: 16px; height: 16px; }
 .to-tool:hover { background: rgba(12, 10, 10, 0.9); }
 .to-stage.is-before .to-tools .to-tool:not(#to-hold) { opacity: .4; }
+/* Live 3D (js/tryon3d.js): its canvas draws the camera and the piece; the video is its source. */
+.to-3d { position: absolute; inset: 0; z-index: 1; display: none; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.to-stage.is-3d .to-3d { display: block; }
+.to-stage.is-3d video { opacity: 0 !important; }
+.to-stage.is-3d .to-hint { top: 14px; bottom: auto; }
+.to-stage.is-3d[data-mode="live"] .to-tools { opacity: 1; pointer-events: auto; }
+.to-stage.is-3d #to-hold { display: none; }
+.to-pic { position: relative; }
+.to-3dtag { position: absolute; top: 6px; left: 6px; padding: 4px 7px; border-radius: 999px; background: var(--coral); color: #fff; font: 700 10px/1 var(--font); letter-spacing: .02em; }
 .to-badge { position: absolute; top: 12px; left: 12px; z-index: 5; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--ink); font: 600 12px/1 var(--font); }
 .to-ghosts { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .to-ghosts[hidden] { display: none; }

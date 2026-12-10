@@ -14,6 +14,7 @@
     "dev": "wrangler dev"
   },
   "devDependencies": {
+    "@mediapipe/tasks-vision": "1.3.0",
     "esbuild": "^0.28.2",
     "three": "0.160.0",
     "wrangler": "4.156.2"

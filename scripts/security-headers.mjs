@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+// MediaPipe Tasks Vision, as pinned in package.json (js/tryon3d.js loads the same version).
+export const MEDIAPIPE = '1.3.0';
+
 export function securityHeaders(root, isHttps, { midtrans = false, analytics = false } = {}) {
   // Hash the inline import map so the CSP can stay free of 'unsafe-inline' for scripts, and
   // allow only the folders it maps to (three.js at its exact version), not the whole CDN.
@@ -32,9 +35,17 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
   // beacon to the page it serves, and the beacon reports to cloudflareinsights.com. Cookieless.
   const cf = analytics ? ' https://static.cloudflareinsights.com' : '';
   const cfReport = analytics ? ' https://cloudflareinsights.com' : '';
+  // The live 3D try-on (js/tryon3d.js) runs MediaPipe on the fan's device: its WebAssembly
+  // and loader from jsDelivr at the exact version in package.json, its models from Google's
+  // own bucket. 'wasm-unsafe-eval' lets the page compile WebAssembly (it allows no eval). The
+  // piece's 3D model carries its textures inside it: the loader reads them through blob: URLs
+  // of the page's own making. MediaPipe also posts usage logs to Google (odml.pa.googleapis.com):
+  // not allowed, on purpose; the try-on works without them.
+  const mp = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE}/wasm/`;
+  const mpModels = 'https://storage.googleapis.com/mediapipe-models/';
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf} https://*.decart.ai`,
+    `script-src 'self' 'wasm-unsafe-eval' ${mapHash} ${cdn} ${mp}${pay ? ` ${pay}` : ''}${gt}${cf} https://*.decart.ai`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     `img-src 'self' data: blob: https://*.decart.ai https://www.static-src.com https://static-id.zacdn.com${qr}${gaImg}`,
@@ -42,7 +53,7 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
     // the setlist's song previews play straight from Apple or Deezer (worker/preview.mjs).
     "media-src 'self' blob: https://*.decart.ai https://*.apple.com https://*.dzcdn.net",
     // The free outfit try-on calls the model's Hugging Face demo from the page (js/tryon-free.js).
-    `connect-src 'self' https://*.hf.space https://*.decart.ai wss://*.decart.ai${ga}${cfReport}`,
+    `connect-src 'self' blob: https://*.hf.space https://*.decart.ai wss://*.decart.ai ${mp} ${mpModels}${ga}${cfReport}`,
     `frame-src ${pay ? pay + ' ' : ''}https://*.decart.ai`,
     "object-src 'none'",
     "base-uri 'self'",
