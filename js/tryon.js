@@ -17,17 +17,21 @@ import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
 // and the shop links stay open: tapping a piece shows it under the box with its Shop button.
 const LOCKED = false;
 // false: only Anywear does the try-on; the old camera and free AI path stay off.
-const LIVE_FALLBACK = false;
+// true: the AI photo try-on (camera or photo, then FASHN) and Anywear is not loaded, as its
+// live queue at Decart did not start for fans (December 2026).
+const LIVE_FALLBACK = true;
 
 const G_KEY = 'atv-outfit-g';
 const CLICKS = 'atv-outfit-clicks';
 const MAX_SIDE = 1024;
 
 const ui = { g: 'm', cat: 'all', bound: false };
-const cam = { stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', freeFails: 0, busy: false, t: 0 };
+const cam = { pick: '', counting: false, stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', freeFails: 0, busy: false, t: 0 };
 // via: '' ask the Worker first · 'free' the Hugging Face model · 'preview' drawings only
 
 const el = id => document.getElementById(id);
+// Seconds on the timer before the camera takes the picture for the AI try-on.
+const COUNTDOWN = 5;
 
 // ---------------------------------------------------------------- render
 
@@ -61,7 +65,7 @@ function bindCats() {
 export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
-  if (!LOCKED) anywear();
+  if (!LOCKED && !LIVE_FALLBACK) anywear();
   root.toggleAttribute('data-locked', LOCKED);
   queueMicrotask(() => { bindCats(); catsEdge(); });
   if (!ui.bound) {
@@ -92,6 +96,7 @@ function shell() {
         <video id="to-video" playsinline muted autoplay></video>
         <img class="to-shot" id="to-shot" alt="">
         <div class="to-ghosts" id="to-ghosts" aria-hidden="true"></div>
+        <div class="to-count" id="to-count" role="status" aria-live="assertive" hidden><b id="to-count-n"></b><small>Get into position: stand back so your top half fits, face the camera</small></div>
         <div class="to-scan" aria-hidden="true"></div>
         <div class="to-off" id="to-off">
           <span class="to-off-ic">${icon('i-camera')}</span>
@@ -108,6 +113,7 @@ ${LOCKED ? `<div class="to-soon">
           <p class="to-err" id="to-err" role="alert" hidden></p>` : `<b>See it on you</b>
           <p>Pick a piece from the rack, then turn on your camera.</p>
           <button class="btn btn-coral" type="button" id="to-start">Turn on camera</button>
+          ${LIVE_FALLBACK ? `<label class="btn btn-line btn-sm to-filebtn">Use a photo<input type="file" id="to-file" accept="image/*" hidden></label>` : ''}
           <p class="to-err" id="to-err" role="alert" hidden></p>`}
         </div>
         <div class="to-drop" aria-hidden="true"><span>Drop it on you</span></div>
@@ -203,7 +209,10 @@ function bind(root) {
     if (item && !drag.moved) tryItem(item.dataset.item);
   });
   if (LOCKED) bindSubscribe(el('tryon-form'), { kind: 'tryon', done: 'You’re on the list. We write once, when try-on opens.' }, el('tryon-msg'));
-  el('to-start')?.addEventListener('click', () => { const first = document.querySelector('.to-item[data-item]'); if (first) tryItem(first.dataset.item); });
+  el('to-start')?.addEventListener('click', () => {
+    if (LIVE_FALLBACK) { startCamera().then(() => { if (cam.pick && cam.stream) tryItem(cam.pick); }); return; }
+    const first = document.querySelector('.to-item[data-item]'); if (first) tryItem(first.dataset.item);
+  });
   el('to-file')?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) usePhoto(f); e.target.value = ''; });
   el('to-reset').addEventListener('click', backToCamera);
   el('to-save').addEventListener('click', save);
@@ -272,6 +281,33 @@ async function startCamera() {
   cam.photo = null;
   cam.mode = 'live';
   paintStage();
+}
+// The timer over the camera: big numbers counting down. False when the camera went off meanwhile.
+async function countdown(n) {
+  const box = el('to-count'), num = el('to-count-n');
+  if (!box) return true;
+  cam.counting = true;
+  el('to-stage')?.classList.add('is-counting');
+  box.hidden = false;
+  try {
+    for (let i = n; i > 0; i--) {
+      num.textContent = String(i);
+      num.classList.remove('is-tick'); void num.offsetWidth; num.classList.add('is-tick');
+      await new Promise(r => setTimeout(r, 1000));
+      if (!cam.stream) return false;
+    }
+    return true;
+  } finally {
+    cam.counting = false;
+    box.hidden = true;
+    el('to-stage')?.classList.remove('is-counting');
+  }
+}
+function flash() {
+  const s = el('to-stage');
+  if (!s) return;
+  s.classList.remove('is-flash'); void s.offsetWidth; s.classList.add('is-flash');
+  setTimeout(() => s.classList.remove('is-flash'), 400);
 }
 function showErr(msg) { const err = el('to-err'); err.textContent = msg; err.hidden = false; }
 
@@ -342,20 +378,27 @@ async function tryItem(id) {
     showErr('The try-on is still loading. Check your connection and tap the piece again.');
     return;
   }
-  if (awReady() && awOpen(id)) return;
+  if (cam.counting) return;
   if (cam.mode === 'off') {
-    toast('Turn on your camera first, or use a photo.');
-    el('to-start')?.focus();
-    return;
+    // The piece waits while the camera turns on, then goes on after the timer.
+    cam.pick = id;
+    cam.worn = [id];
+    paintStage();
+    await startCamera();
+    if (!cam.stream) return;
   }
+  cam.pick = '';
   // On top of the picture already made, or a new one from the camera.
   let base;
   if (cam.mode === 'result' && cam.result) {
     base = toJpeg(await loadImage(cam.result), false);
   } else if (cam.stream) {
     const v = el('to-video');
+    // A few seconds to step back and pose before the picture is taken.
+    if (!(await countdown(COUNTDOWN))) return;
     if (!v.videoWidth) return;
     base = toJpeg(v, true);
+    flash();
   } else {
     base = cam.photo;
   }
