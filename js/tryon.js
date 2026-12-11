@@ -414,7 +414,7 @@ async function tryItem(id) {
   el('to-busy-img').src = imgOf(o);
   paintStage();
   const t0 = Date.now();
-  const slow = () => cam.via === 'free' ? 'free AI · can take up to a minute' : 'usually under 15s';
+  const slow = () => 'the AI can take up to a minute';
   const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); el('to-busy-t').textContent = s < 3 ? 'Hold still' : `${s}s · ${slow()}`; }, 500);
   try {
     let image = null;

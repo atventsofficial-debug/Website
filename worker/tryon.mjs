@@ -9,7 +9,10 @@
 //   GEMINI_API_KEY  Google's Gemini image model (TRYON_MODEL, default below). Tops, layers, hats.
 //   FASHN_API_KEY   FASHN, made for try-on. Tops, layers and dresses, so hats go to Gemini if it is
 //                   set too, and are refused if not.
-// With neither, the answer is 503 with { demo: true }, and the page shows its own preview.
+//   TRYON_SELF_URL  our own try-on server (tryon-server/: the open FASHN VTON 1.5 model on a
+//   TRYON_SELF_KEY  computer with a GPU, behind a Cloudflare Tunnel). Free per photo, so it comes
+//                   first. Tops, layers and dresses. When it is off, the page gets 503 { demo }.
+// With none, the answer is 503 with { demo: true }, and the page shows its own preview.
 //
 // Costs money per photo, so: TRYON_LIMIT (wrangler.jsonc) per visitor per minute, and a cap per
 // day for the whole site (TRYON_DAILY, default 300), counted in the order book.
@@ -28,10 +31,12 @@ export function providerOf(env, cat = 'top') {
   const has = k => !!String(env?.[k] || '').trim();
   const pick = String(env?.TRYON_PROVIDER || '').trim().toLowerCase();
   const gemini = has('GEMINI_API_KEY'), fashn = has('FASHN_API_KEY');
+  const self = has('TRYON_SELF_URL') && has('TRYON_SELF_KEY');
   if (cat === 'hat') return gemini ? 'gemini' : '';
+  if (pick === 'self' && self) return 'self';
   if (pick === 'fashn' && fashn) return 'fashn';
   if (pick === 'gemini' && gemini) return 'gemini';
-  return gemini ? 'gemini' : fashn ? 'fashn' : '';
+  return self ? 'self' : gemini ? 'gemini' : fashn ? 'fashn' : '';
 }
 
 export const tryOnOn = env => !!providerOf(env);
@@ -104,6 +109,33 @@ async function withGemini(env, o, person) {
   return `data:${data.mimeType || data.mime_type || 'image/png'};base64,${data.data}`;
 }
 
+// Our own server (tryon-server/server.py). Up to 3 minutes: a Mac takes longer than a big GPU.
+export class SelfDown extends Error {}
+export async function withSelf(env, o, person, fetchFn = fetch) {
+  const base = String(env.TRYON_SELF_URL).trim().replace(/\/+$/, '');
+  let res;
+  try {
+    res = await fetchFn(`${base}/tryon`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${String(env.TRYON_SELF_KEY).trim()}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        person: `data:${person.mime};base64,${person.data}`,
+        garment: `data:${person.garment.mime};base64,${person.garment.data}`,
+        category: o.cat === 'dress' ? 'one-pieces' : 'tops',
+        flat: !o.img || !!o.flat,
+      }),
+      signal: AbortSignal.timeout(180_000),
+    });
+  } catch (err) {
+    throw new SelfDown(`try-on server unreachable: ${err?.message || err}`);
+  }
+  const out = await res.json().catch(() => ({}));
+  // Cloudflare answers 502/530 for a tunnel whose computer is off; 503 is the server's full queue.
+  if (res.status >= 502 && res.status <= 530) throw new SelfDown(`try-on server ${res.status}: ${out?.error || 'down'}`);
+  if (!res.ok || !String(out.image || '').startsWith('data:image/')) throw new TryOnError(`try-on server ${res.status}: ${out?.error || 'no picture'}`);
+  return out.image;
+}
+
 async function withFashn(env, o, person, wait = ms => new Promise(r => setTimeout(r, ms))) {
   const auth = { authorization: `Bearer ${String(env.FASHN_API_KEY).trim()}`, 'content-type': 'application/json' };
   const run = await fetch(`${FASHN}/run`, {
@@ -141,9 +173,14 @@ export async function tryOn(env, url, body, { json, fail }) {
   const person = { mime: c.mime, data: c.data, garment: await garment(env, url.origin, c.item) };
   const t0 = Date.now();
   try {
-    const image = provider === 'fashn' ? await withFashn(env, c.item, person) : await withGemini(env, c.item, person);
+    const image = provider === 'self' ? await withSelf(env, c.item, person)
+      : provider === 'fashn' ? await withFashn(env, c.item, person) : await withGemini(env, c.item, person);
     return json(200, { image, ms: Date.now() - t0, provider });
   } catch (err) {
+    if (err instanceof SelfDown) {
+      console.error(`tryon ${c.item.id}: ${err.message}`);
+      return fail(503, 'The try-on AI is resting right now. Showing a preview instead.', { demo: true });
+    }
     console.error(`tryon ${c.item.id}: ${err?.message || err}`);
     return fail(502, 'The AI could not change the outfit on this photo. Try again, facing the camera in good light.');
   }
