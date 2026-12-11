@@ -443,7 +443,7 @@ const order = o => ({ top: 0, outer: 1, hat: 2 }[o.cat] ?? 0);
 // tapped or dragged on, and its panel is laid exactly over our camera box, without its title bar
 // (css/styles.css, html[data-aw-open]). Its camera runs inside its own frame, so ours stays off.
 
-const aw = { open: false, raf: 0 };
+const aw = { open: false, raf: 0, pending: null, since: 0, retry: 0 };
 const awRoot = () => document.getElementById('__decart-tryon-widget');
 const awButton = id => document.querySelector(`.to-item[data-item="${CSS.escape(id)}"] .vton-btn`);
 const awFrame = () => awRoot()?.querySelector('iframe');
@@ -471,15 +471,36 @@ function awFrameReady() {
   });
 }
 
+const AW_ORIGIN = 'https://anywear.decart.ai';
+
 function awSend(id) {
   const img = document.querySelector(`.to-item[data-item="${CSS.escape(id)}"] img`);
   const url = img && (img.currentSrc || img.src);
   if (!url || !/^https?:/.test(url)) return false;
-  awFrameReady().then(f => f?.contentWindow?.postMessage({
-    type: 'DECART_IMAGE_BTN_CLICK', url, imgNaturalW: img.naturalWidth, imgNaturalH: img.naturalHeight,
-  }, 'https://anywear.decart.ai'));
+  aw.pending = { type: 'DECART_IMAGE_BTN_CLICK', url, imgNaturalW: img.naturalWidth, imgNaturalH: img.naturalHeight };
+  aw.since = Date.now();
+  awFrameReady().then(awPost);
   return true;
 }
+
+function awPost(f = awFrame()) {
+  clearTimeout(aw.retry);
+  if (aw.pending) f?.contentWindow?.postMessage(aw.pending, AW_ORIGIN);
+}
+
+// Anywear's frame answers each picture with an ACK. Until the fan has pressed its "Enable camera"
+// and its live session is up, it answers "ignored" and drops the picture, so the session would
+// start with nothing to wear and wait there. The picture is sent again until it is taken.
+addEventListener('message', e => {
+  if (e.origin !== AW_ORIGIN || e.data?.type !== 'DECART_IMAGE_BTN_ACK') return;
+  if (!aw.pending || e.data.url !== aw.pending.url) return;
+  if (e.data.action === 'ignored' && aw.open && Date.now() - aw.since < 5 * 60e3) {
+    clearTimeout(aw.retry);
+    aw.retry = setTimeout(awPost, 1200);
+  } else if (e.data.action !== 'ignored') {
+    aw.pending = null;
+  }
+});
 
 async function awWait(ms = 8000) {
   anywear();
@@ -511,6 +532,8 @@ function awOpen(id) {
 function awClose() {
   if (!aw.open) return;
   aw.open = false;
+  aw.pending = null;
+  clearTimeout(aw.retry);
   cancelAnimationFrame(aw.raf);
   aw.raf = 0;
   document.documentElement.removeAttribute('data-aw-open');
