@@ -48,24 +48,27 @@ export function readStream(text) {
 }
 
 // Puts the garment on the photo. Resolves to the new picture as a data URL.
-export async function freeTryOn({ photo, garment, cat = 'top', flat = true, space = FREE_SPACE, fetchFn = fetch, seed }) {
+export async function freeTryOn({ photo, garment, cat = 'top', flat = true, space = FREE_SPACE, fetchFn = fetch, seed, token = '', timeout = TIMEOUT }) {
   const base = space.replace(/\/+$/, '') + '/gradio_api';
+  // With a Hugging Face token (the Worker's HF_TOKEN) the GPU time counts on that account's free
+  // daily allowance instead of the visitor's, which Hugging Face no longer gives without an account.
+  const auth = token ? { authorization: `Bearer ${token}` } : {};
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), TIMEOUT);
+  const timer = setTimeout(() => ctl.abort(), timeout);
   try {
     let r;
     try {
       r = await fetchFn(base + '/call/try_on', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
+        method: 'POST', headers: { 'content-type': 'application/json', ...auth },
         body: JSON.stringify(freeBody(photo, garment, seed, cat, flat)), signal: ctl.signal,
       });
     } catch { throw new FreeError('failed', 'The free AI could not be reached.'); }
     if (r.status === 503 || r.status === 429) throw new FreeError('busy', 'The free AI is busy.');
     const start = await r.json().catch(() => ({}));
     if (!r.ok || !start.event_id) throw new FreeError('failed', 'The free AI did not take the photo.');
-    const s = await fetchFn(`${base}/call/try_on/${encodeURIComponent(start.event_id)}`, { signal: ctl.signal });
+    const s = await fetchFn(`${base}/call/try_on/${encodeURIComponent(start.event_id)}`, { headers: auth, signal: ctl.signal });
     const url = readStream(await s.text());
-    const img = await fetchFn(url, { signal: ctl.signal });
+    const img = await fetchFn(url, { headers: auth, signal: ctl.signal });
     if (!img.ok) throw new FreeError('failed', 'The picture could not be fetched.');
     return await blobToDataUrl(await img.blob());
   } catch (e) {
