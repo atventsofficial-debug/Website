@@ -22,7 +22,7 @@ export const freeFits = o => !!o && o.cat !== 'hat';
 // picture shows the piece on its own (else worn by a model).
 export function freeBody(photo, garment, seed = 42, cat = 'top', flat = true) {
   const img = url => ({ url, meta: { _type: 'gradio.FileData' } });
-  return { data: [img(photo), img(garment), cat === 'dress' ? 'one-pieces' : 'tops', flat ? 'flat-lay' : 'model', 30, 1.5, seed, true] };
+  return { data: [img(photo), img(garment), cat === 'dress' ? 'one-pieces' : 'tops', flat ? 'flat-lay' : 'model', 50, 1.5, seed, true] };
 }
 
 // Gradio's answer stream: "event: complete" with the outputs, or "event: error".

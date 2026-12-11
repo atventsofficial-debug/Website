@@ -3816,3 +3816,18 @@ html:not([data-aw-open]) .aw-close { display: none; }
 @keyframes lp-in { from { opacity: 0; } }
 @keyframes lp-up { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .langpop, .langpop-card { animation: none; } .langpop-seg::before { transition: none; } }
+
+/* AI photo try-on: the timer before the camera takes the picture, and the flash. */
+.to-count { position: absolute; inset: 0; z-index: 7; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: rgba(0, 0, 0, 0.18); pointer-events: none; }
+.to-count[hidden] { display: none; }
+.to-count b { font-size: clamp(96px, 18vw, 180px); line-height: 1; font-weight: 700; color: #fff; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.55); }
+.to-count b.is-tick { animation: to-tick 1s ease-out; }
+.to-count small { max-width: 30ch; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 14px; }
+@keyframes to-tick { from { transform: scale(1.35); opacity: 0; } 25% { transform: scale(1); opacity: 1; } to { opacity: .85; } }
+.to-stage.is-counting .to-hint { display: none; }
+.to-stage::after { content: ''; position: absolute; inset: 0; z-index: 8; background: #fff; opacity: 0; pointer-events: none; }
+.to-stage.is-flash::after { animation: to-flash .4s ease-out; }
+@keyframes to-flash { from { opacity: .85; } to { opacity: 0; } }
+.to-filebtn { margin-top: 8px; cursor: pointer; }
+.to-off .to-filebtn { display: inline-flex; }
+@media (prefers-reduced-motion: reduce) { .to-count b.is-tick, .to-stage.is-flash::after { animation: none; } }

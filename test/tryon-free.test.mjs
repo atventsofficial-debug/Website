@@ -9,7 +9,7 @@ test('free try-on body follows the demo API', () => {
   assert.equal(b.data.length, 8);
   assert.equal(b.data[0].url, 'data:image/jpeg;base64,AAA');
   assert.equal(b.data[1].url, 'https://x.test/a.jpg');
-  assert.deepEqual(b.data.slice(2), ['tops', 'flat-lay', 30, 1.5, 7, true]);
+  assert.deepEqual(b.data.slice(2), ['tops', 'flat-lay', 50, 1.5, 7, true]);
   assert.ok(FREE_SPACE.startsWith('https://') && FREE_SPACE.endsWith('.hf.space'));
 });
 
