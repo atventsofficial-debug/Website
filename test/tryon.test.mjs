@@ -15,7 +15,7 @@ import { securityHeaders } from '../scripts/security-headers.mjs';
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 writeWorkerCatalog(root);
 const { default: worker } = await import('../worker/index.mjs');
-const { checkTryOn, providerOf, MAX_PHOTO, DEFAULT_MODEL } = await import('../worker/tryon.mjs');
+const { checkTryOn, providerOf, MAX_PHOTO, DEFAULT_MODEL, withSelf, SelfDown } = await import('../worker/tryon.mjs');
 
 const ORIGIN = 'https://atvents.com';
 const PHOTO = `data:image/jpeg;base64,${'A'.repeat(4000)}`;
@@ -226,4 +226,24 @@ test('the limiter, the method and the body are checked', async () => {
   const bad = await post({ item: 'nope', photo: PHOTO }, env({ GEMINI_API_KEY: 'g' }));
   assert.equal(bad.status, 400);
   assert.equal(calls.length, 0);
+});
+
+test('our own try-on server comes first, never for hats, and says when it is off', async () => {
+  const env = { TRYON_SELF_URL: 'https://tryon.example.com/', TRYON_SELF_KEY: 'k', FASHN_API_KEY: 'f' };
+  assert.equal(providerOf(env), 'self');
+  assert.equal(providerOf(env, 'hat'), '');
+  assert.equal(providerOf({ TRYON_SELF_URL: 'https://x' }), '');           // no key: not used
+  assert.equal(providerOf({ ...env, TRYON_PROVIDER: 'fashn' }), 'fashn');
+  const person = { mime: 'image/jpeg', data: 'AAAA', garment: { mime: 'image/png', data: 'BBBB' } };
+  const o = { cat: 'outer', img: 'https://shop/x.jpg', flat: true };
+  let seen;
+  const ok = async (url, init) => { seen = { url, init, body: JSON.parse(init.body) }; return new Response(JSON.stringify({ image: 'data:image/jpeg;base64,ZZZ', ms: 9 }), { status: 200 }); };
+  assert.equal(await withSelf(env, o, person, ok), 'data:image/jpeg;base64,ZZZ');
+  assert.equal(seen.url, 'https://tryon.example.com/tryon');
+  assert.equal(seen.init.headers.authorization, 'Bearer k');
+  assert.deepEqual([seen.body.category, seen.body.flat, seen.body.person.slice(0, 23), seen.body.garment.slice(0, 22)],
+    ['tops', true, 'data:image/jpeg;base64,', 'data:image/png;base64,']);
+  await assert.rejects(withSelf(env, o, person, async () => new Response('', { status: 530 })), SelfDown);
+  await assert.rejects(withSelf(env, o, person, async () => { throw new TypeError('fetch failed'); }), SelfDown);
+  await assert.rejects(withSelf(env, o, person, async () => new Response('{"error":"Wrong key."}', { status: 401 })), e => !(e instanceof SelfDown));
 });
