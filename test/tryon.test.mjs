@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUTFITS, CATS, SHOPS, buyLink, shopPage, imgOf, outfit } from '../js/outfits.js';
-import { LOOKS, STYLES, RUNWAY, styleOf, photoOf, piecesOf, genderOf, totalOf, looksFor, stylesFor } from '../js/looks.js';
+import { LOOKS, STYLES, RUNWAY, styleOf, photoOf, piecesOf, genderOf, totalOf, looksFor, stylesFor, hijabOf } from '../js/looks.js';
 import { EVENTS } from '../js/events.js';
 import { securityHeaders } from '../scripts/security-headers.mjs';
 
@@ -93,16 +93,16 @@ test('more looks than the runway holds, each a cut-out photo of the size the pag
 });
 
 test('every piece the person wears is a dot on the photo, from the top down, and the list matches', () => {
-  const below = { outer: 0, top: 0, bottom: 1, acc: 1, shoes: 2 };
+  const below = { hijab: -1, hat: -1, outer: 0, top: 0, dress: 0, bottom: 1, acc: 1, shoes: 2 };
   for (const look of LOOKS) {
-    // At least the top, the bottom and the shoes.
-    assert.ok(look.pins.length >= 3, look.id);
+    const cats = look.pins.map(p => outfit(p.item)?.cat);
+    // At least the top, the bottom and the shoes; a dress or gamis is both top and bottom.
+    assert.ok(look.pins.length >= (cats.includes('dress') ? 2 : 3), look.id);
     for (const p of look.pins) {
       assert.ok(outfit(p.item), `${look.id}: ${p.item}`);
       assert.ok(p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1, `${look.id}: ${p.item} on the photo`);
     }
-    const cats = look.pins.map(p => outfit(p.item).cat);
-    assert.ok(cats.includes('bottom') && cats.includes('shoes'), `${look.id}: bottoms and shoes`);
+    assert.ok((cats.includes('bottom') || cats.includes('dress')) && cats.includes('shoes'), `${look.id}: bottoms and shoes`);
     assert.equal(cats.at(-1), 'shoes', `${look.id}: the shoes come last`);
     // From the top down: the list never goes back up the body.
     cats.forEach((c, i) => i && assert.ok(below[c] >= below[cats[i - 1]], `${look.id}: ${look.pins[i].item} after ${look.pins[i - 1].item}`));
@@ -120,13 +120,13 @@ test('every piece the person wears is a dot on the photo, from the top down, and
 
 // ---------------------------------------------------------------- kinds of show
 
-test('every look is for a kind of show, and every kind of show has a look', () => {
+test('every look is for a kind of show, and every kind of show has a few looks', () => {
   const ids = STYLES.map(s => s.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const look of LOOKS) assert.ok(styleOf(look.style), `${look.id}: style ${look.style}`);
   assert.equal(styleOf('nope'), null);
-  // A style with no look would be a chip that shows nothing.
-  for (const s of STYLES.filter(s => s.id !== 'classical')) assert.ok(looksFor('all', s.id).length, s.id);
+  // A style with no look would be a row of the setlist that shows nothing; one look is no choice.
+  for (const s of STYLES) assert.ok(looksFor('all', s.id).length >= 3, s.id);
 });
 
 test('every concert names a kind of show; films and fights do not', () => {
@@ -143,7 +143,13 @@ test('the filters pick looks by who and kind of show, and offer only kinds that 
   const men = looksFor('m');
   assert.ok(men.length && men.every(l => genderOf(l) === 'm'));
   assert.deepEqual(looksFor('m', 'rock'), rock.filter(l => genderOf(l) === 'm'));
-  for (const g of ['all', 'f', 'm']) {
+  // Muslimah looks are the ones with a hijab, and they are women's looks too.
+  const hijab = looksFor('hijab');
+  assert.ok(hijab.length >= 3 && hijab.every(hijabOf));
+  assert.deepEqual(hijab, LOOKS.filter(hijabOf));
+  assert.ok(hijab.every(l => genderOf(l) === 'f' && looksFor('f').includes(l)));
+  assert.ok(new Set(hijab.map(l => l.style)).size >= 3, 'Muslimah looks for several kinds of show');
+  for (const g of ['all', 'f', 'hijab', 'm']) {
     const offered = stylesFor(g);
     assert.ok(offered.every(s => looksFor(g, s.id).length), g);
     assert.deepEqual(offered.map(s => s.id), STYLES.map(s => s.id).filter(id => looksFor(g, id).length), g);

@@ -3697,17 +3697,31 @@ html.lang-swap body { opacity: .35; }
 /* ---------- the page's title, and in its place the open look's number and name ---------- */
 .tl-head, .tl-lookhead { position: absolute; z-index: 20; top: 40px; left: 40px; transition: opacity .3s; }
 .tl-head h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1.02 var(--font); letter-spacing: -.03em; color: var(--text); }
-.tl-head p { max-width: 34ch; margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--tl-soft); }
+.tl-head > p { max-width: 34ch; margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--tl-soft); }
 /* Who and the kind of show: the runway takes the looks for both. */
-.tl-filters { display: grid; justify-items: start; gap: 12px; margin-top: 24px; }
-.tl-who { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--tl-line); border-radius: 12px; background: rgba(12, 10, 10, .6); }
-.tl-who button, .tl-chips button { height: 32px; padding: 0 12px; border-radius: 8px; font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
-.tl-who button { border: 0; background: none; color: var(--tl-soft); }
-.tl-chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: 420px; }
-.tl-chips button { border: 1px solid rgba(255, 255, 255, .16); background: rgba(12, 10, 10, .5); color: var(--text); }
-.tl-who button:hover { color: var(--text); }
-.tl-chips button:hover { border-color: rgba(255, 255, 255, .4); }
-.tl-who button[aria-pressed="true"], .tl-chips button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: #111; }
+.tl-filters { display: grid; justify-items: start; gap: 24px; margin-top: 28px; }
+/* Who: a line of words, the chosen one lit and underlined. */
+.tl-for { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; font-size: 15px; }
+.tl-for span { margin-right: 2px; font: 500 12px/1 var(--mono); color: var(--tl-mute); }
+.tl-for button { padding: 4px 0; border: 0; background: none; font: 400 15px/1.2 var(--font); color: var(--tl-soft); text-decoration: underline transparent; text-underline-offset: 6px; text-decoration-thickness: 1px; cursor: pointer; transition: color .15s, text-decoration-color .15s; }
+.tl-for button:hover { color: var(--text); }
+.tl-for button[aria-pressed="true"] { color: var(--text); text-decoration-color: var(--coral); }
+/* The kinds of show, as the night's setlist: a number, the name, how many looks. */
+.tl-set { width: min(280px, 100%); }
+.tl-set-cap { display: flex; justify-content: space-between; margin: 0 0 4px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, .16); font: 500 11px/1 var(--mono); color: var(--tl-mute); }
+.tl-setlist { margin: 0; padding: 0; list-style: none; }
+.tl-setlist li + li { border-top: 1px dashed rgba(255, 255, 255, .08); }
+.tl-setlist button { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; width: 100%; height: 36px; padding: 0; border: 0; background: none; text-align: left; color: var(--tl-soft); cursor: pointer; transition: color .15s; }
+.tl-setlist i { font: 400 11px/1 var(--mono); font-style: normal; color: var(--tl-mute); }
+.tl-setlist span { font: 400 16px/1 var(--font); }
+.tl-setlist b { font: 400 12px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--tl-mute); }
+.tl-setlist button:hover { color: var(--text); }
+.tl-setlist button[aria-pressed="true"] { color: var(--text); }
+.tl-setlist button[aria-pressed="true"] span { font-weight: 500; }
+/* The one playing now: its number becomes a lit dot. */
+.tl-setlist button[aria-pressed="true"] i { font-size: 0; }
+.tl-setlist button[aria-pressed="true"] i::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 3px rgba(236, 84, 70, .2); }
+.tl-setlist button[aria-pressed="true"] b { color: var(--text); }
 .tl-lookhead { opacity: 0; pointer-events: none; transition-delay: .1s; }
 .tl-kicker { margin: 0; font: 400 12px/1 var(--mono); color: var(--tl-mute); }
 .tl-lookhead h2 { margin: 8px 0 0; font: 400 28px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
@@ -3830,10 +3844,20 @@ html.lang-swap body { opacity: .35; }
 .tl-all-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 32px; }
 .tl-all-head h2 { margin: 0; font: 400 32px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
 .tl-all-head p { margin: 0; font-size: 13px; color: var(--tl-soft); }
-.tl-style + .tl-style { margin-top: 40px; }
-.tl-style h3 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; font: 500 16px/1.2 var(--font); color: var(--text); }
-.tl-style h3 span { font: 400 12px/1 var(--mono); color: var(--tl-mute); }
-.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.tl-style { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2.6fr); gap: 16px 24px; }
+.tl-style.is-flip { grid-template-columns: minmax(0, 2.6fr) minmax(240px, 1fr); }
+.tl-style.is-flip > .tl-card { order: 2; }
+.tl-style + .tl-style { margin-top: 64px; }
+/* Beside the lead: the kind of show on top, its other looks along the bottom. */
+.tl-style-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+/* The other looks sit at the foot, next to the lead, at most 200px a card. */
+.tl-style .tl-grid { display: flex; margin-top: auto; }
+.tl-style .tl-grid > li { flex: 0 1 200px; min-width: 0; }
+.tl-style.is-flip .tl-grid { justify-content: flex-end; }
+.tl-style h3 { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--tl-line); font: 400 28px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
+.tl-style-note { max-width: 44ch; margin: -12px 0 0; font-size: 14px; line-height: 1.5; color: var(--tl-soft); }
+.tl-style h3 i, .tl-style h3 small { font: 400 12px/1 var(--mono); font-style: normal; letter-spacing: 0; color: var(--tl-mute); }
+.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .tl-card { display: grid; width: 100%; padding: 0; border: 1px solid var(--tl-line); border-radius: 14px; overflow: hidden; background: #0e0e10; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
 .tl-card:hover { border-color: rgba(255, 255, 255, .24); background: #141416; }
 .tl-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -3843,6 +3867,12 @@ html.lang-swap body { opacity: .35; }
 .tl-card-tx { display: grid; gap: 4px; padding: 12px 14px 14px; border-top: 1px solid var(--tl-line); }
 .tl-card-tx b { font: 500 14px/1.3 var(--font); }
 .tl-card-tx small { font-size: 12px; color: var(--tl-soft); font-variant-numeric: tabular-nums; }
+/* The lead look: the big card, with the labels its pieces come from. */
+.tl-card.is-lead { grid-template-rows: minmax(0, 1fr) auto; }
+.tl-card.is-lead .tl-card-pic { aspect-ratio: auto; height: 440px; padding-top: 24px; }
+.tl-card.is-lead .tl-card-tx { padding: 16px 20px 18px; }
+.tl-card.is-lead .tl-card-tx b { font-size: 18px; }
+.tl-card-tx em { font: 400 12px/1.4 var(--mono); font-style: normal; color: var(--tl-mute); }
 
 @media (max-width: 900px) {
   /* On a phone the stage fills the screen; the list of the look's pieces comes up under it when
@@ -3855,11 +3885,20 @@ html.lang-swap body { opacity: .35; }
   .tl-sticky:has(.tl-stage.is-open) .tl-side { visibility: visible; transition-delay: 0s; }
   .tl-head, .tl-lookhead { top: 24px; left: 20px; right: 76px; }
   .tl-head h1 { font-size: 32px; }
-  .tl-head p { font-size: 13px; }
-  .tl-filters { margin-top: 16px; gap: 8px; }
+  .tl-head > p { font-size: 13px; }
+  .tl-filters { margin-top: 16px; gap: 12px; }
   .tl-all { padding: 48px 20px 120px; }
   .tl-all-head h2 { font-size: 26px; }
   .tl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  /* On a phone: the kind of show, its lead look across the width, then the rest two by two. */
+  .tl-style, .tl-style.is-flip { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tl-style + .tl-style { margin-top: 48px; }
+  .tl-style-side { display: contents; }
+  .tl-style .tl-grid { display: grid; margin-top: 0; }
+  .tl-style h3 { order: -1; font-size: 24px; }
+  .tl-style.is-flip > .tl-card { order: 0; }
+  .tl-card.is-lead .tl-card-pic { aspect-ratio: 1 / 1; height: auto; }
+  .tl-style-note { order: -1; margin: -4px 0 4px; }
   .tl-x { top: 20px; right: 16px; width: 44px; height: 44px; }
   .tl-look { bottom: 7%; height: 66%; }
   .tl-prog { left: 12px; right: 12px; bottom: 16px; gap: 4px; }
@@ -3881,9 +3920,21 @@ html.lang-swap body { opacity: .35; }
   .tl-side-head { padding-top: 16px; }
   /* Room for the chips over the look: the line under the title goes, and the kinds of show
      scroll sideways in one row. */
-  .tl-head p { display: none; }
+  .tl-head > p { display: none; }
   .tl-head { right: 20px; }
-  .tl-chips { flex-wrap: nowrap; max-width: none; margin-right: -20px; padding-right: 20px; overflow-x: auto; scrollbar-width: none; }
+  /* On a phone the setlist runs sideways over the stage: the names, each with its count. */
+  .tl-for { font-size: 14px; gap: 2px 12px; }
+  .tl-for button { font-size: 14px; }
+  .tl-set { width: auto; max-width: none; margin-right: -20px; }
+  .tl-set-cap { display: none; }
+  .tl-setlist { display: flex; gap: 20px; padding-right: 20px; overflow-x: auto; scrollbar-width: none; }
+  .tl-setlist::-webkit-scrollbar { display: none; }
+  .tl-setlist li + li { border: 0; }
+  .tl-setlist button { display: flex; align-items: flex-start; gap: 3px; width: auto; height: 32px; white-space: nowrap; }
+  .tl-setlist i { display: none; }
+  .tl-setlist span { font-size: 17px; }
+  .tl-setlist b { font-size: 10px; }
+  .tl-setlist button[aria-pressed="true"] span { box-shadow: inset 0 -2px var(--coral); padding-bottom: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: none; }

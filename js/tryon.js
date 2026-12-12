@@ -20,7 +20,8 @@ import { esc, icon, state, campaign } from './ui.js';
 const BODY_KEY = 'atv-outfit-body';
 const CLICKS = 'atv-outfit-clicks';
 
-const WHO = [['all', 'All'], ['f', 'Women'], ['m', 'Men']];
+// Who the looks are for: everyone, women (Muslimah looks too), Muslimah looks only, men.
+const WHO = [['all', 'everyone'], ['f', 'women'], ['hijab', 'muslimah'], ['m', 'men']];
 const ui = { at: 0, open: false, piece: '', fitFor: '', g: 'all', style: 'all', chosen: false, body: { height: '', weight: '', fit: 'regular' }, bound: false };
 // The looks on the runway now, for the choice of who and kind of show.
 let run = LOOKS.slice(0, RUNWAY);
@@ -83,8 +84,11 @@ function shell() {
         <h1>Dress for the show</h1>
         <p>Looks for each kind of show, put together from Zalora and Blibli and worn by real people. Scroll to bring the next one forward, tap one to see every piece.</p>
         <div class="tl-filters">
-          <div class="tl-who" id="tl-who" role="group" aria-label="Who">${WHO.map(([g, label]) => `<button type="button" data-g="${g}">${label}</button>`).join('')}</div>
-          <div class="tl-chips" id="tl-chips" role="group" aria-label="Kind of show"></div>
+          <p class="tl-for" id="tl-who" role="group" aria-label="Who"><span>For</span>${WHO.map(([g, label]) => `<button type="button" data-g="${g}">${label}</button>`).join('')}</p>
+          <div class="tl-set">
+            <p class="tl-set-cap"><span>Setlist</span><span>looks</span></p>
+            <ol class="tl-setlist" id="tl-chips" aria-label="Kind of show"></ol>
+          </div>
         </div>
       </div>
       <div class="tl-lookhead" aria-live="polite">
@@ -123,26 +127,37 @@ function runHtml() {
     </li>`).join('');
 }
 
-// The chips: who, and the kinds of show that have a look for them.
+// Who, as a line of words, and the kinds of show as a setlist: numbered like the songs of the
+// night, each with how many looks it has for that choice of who.
 function paintFilters() {
-  el('tl-who').querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === ui.g)));
-  el('tl-chips').innerHTML = [{ id: 'all', label: 'All styles' }, ...stylesFor(ui.g)].map(s => `<button type="button" data-style="${s.id}" aria-pressed="${s.id === ui.style}">${esc(s.label)}</button>`).join('');
+  el('tl-who').querySelectorAll('[data-g]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.g === ui.g)); b.hidden = !looksFor(b.dataset.g).length; });
+  const rows = [{ id: 'all', label: 'Every show', n: looksFor(ui.g).length }, ...stylesFor(ui.g).map(s => ({ ...s, n: looksFor(ui.g, s.id).length }))];
+  el('tl-chips').innerHTML = rows.map((s, i) => `<li><button type="button" data-style="${s.id}" aria-pressed="${s.id === ui.style}"><i>${two(i)}</i><span>${esc(s.label)}</span><b>${s.n}</b></button></li>`).join('');
 }
 
-// All looks, under the runway: every look for the choice of who, by kind of show.
+// All looks, under the runway: every look for the choice of who, by kind of show. Like a line-up
+// poster, each kind of show leads with one look, big, and the rest sit beside it; the lead
+// changes sides from one kind of show to the next.
+const brandsOf = l => [...new Set(piecesOf(l).map(p => p.o.brand))].join(' · ');
+const cardHtml = (l, lead = false) => `<button type="button" class="tl-card${lead ? ' is-lead' : ''}" data-card="${esc(l.id)}">
+  <span class="tl-card-pic"><img src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" loading="lazy" decoding="async"></span>
+  <span class="tl-card-tx"><b>${esc(l.name)}</b><small>${l.pins.length} pieces · ${rp(totalOf(l))}</small>${lead ? `<em>${esc(brandsOf(l))}</em>` : ''}</span>
+</button>`;
+
 function paintAll() {
   const box = el('tl-all');
   if (!box) return;
   const n = looksFor(ui.g).length;
   box.innerHTML = `<div class="tl-all-head"><h2>All looks</h2><p>${n} looks · tap one to see it on the runway</p></div>
-    ${stylesFor(ui.g).map(s => {
-      const list = looksFor(ui.g, s.id);
-      return `<section class="tl-style" aria-label="${esc(s.label)}">
-        <h3>${esc(s.label)}<span>${list.length} ${list.length === 1 ? 'look' : 'looks'}</span></h3>
-        <ul class="tl-grid">${list.map(l => `<li><button type="button" class="tl-card" data-card="${esc(l.id)}">
-          <span class="tl-card-pic"><img src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" loading="lazy" decoding="async"></span>
-          <span class="tl-card-tx"><b>${esc(l.name)}</b><small>${l.pins.length} pieces · ${rp(totalOf(l))}</small></span>
-        </button></li>`).join('')}</ul>
+    ${stylesFor(ui.g).map((s, k) => {
+      const [lead, ...rest] = looksFor(ui.g, s.id), count = rest.length + 1;
+      return `<section class="tl-style${k % 2 ? ' is-flip' : ''}" aria-label="${esc(s.label)}">
+        ${cardHtml(lead, true)}
+        <div class="tl-style-side">
+          <h3><i>${two(k + 1)}</i><span>${esc(s.label)}</span><small>${count} ${count === 1 ? 'look' : 'looks'}</small></h3>
+          <p class="tl-style-note">${esc(s.note)}</p>
+          ${rest.length ? `<ul class="tl-grid">${rest.map(l => `<li>${cardHtml(l)}</li>`).join('')}</ul>` : ''}
+        </div>
       </section>`;
     }).join('')}`;
 }
@@ -151,7 +166,7 @@ function paintAll() {
 function showLook(id) {
   const l = LOOKS.find(x => x.id === id);
   if (!l) return;
-  choose({ g: ui.g === 'all' || genderOf(l) === ui.g ? ui.g : 'all', style: l.style });
+  choose({ g: looksFor(ui.g).includes(l) ? ui.g : 'all', style: l.style });
   if (!run.includes(l)) {
     run = [l, ...run.filter(x => x !== l)].slice(0, RUNWAY);
     el('tl-run').innerHTML = runHtml();
