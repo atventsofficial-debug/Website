@@ -21,10 +21,6 @@
 //   POST /api/team/session      { idToken } from Google: a member of the team (ADMIN_EMAILS)
 //                               gets a team key (team.mjs)
 //   GET  /api/team/me           who the team key (header x-team-key) belongs to
-//   POST /api/tryon            { item, photo }: the fan's camera photo with a catalog garment on,
-//                               from an image AI (tryon.mjs); 503 { demo: true } until a key is set
-//   POST /api/tryon             { item, photo }: the fan's camera photo with a catalog garment on,
-//                               from an image AI (tryon.mjs); 503 { demo: true } until a key is set
 //   POST /api/team/passes       a pass for a member, paid at 0: a Plus pass, with every 3D
 //                               view, seat mates and the story open as for a fan who paid
 //
@@ -50,7 +46,6 @@ import { mailerOf, passEmail, codeEmail, signInEmail } from './mail.mjs';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
 import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
-import { tryOn, MAX_PHOTO } from './tryon.mjs';
 import { ChatRoom, cleanName, signTicket, readTicket, shardOf, roomName } from './chat.mjs';
 
 // The live chat's rooms (wrangler.jsonc, durable_objects).
@@ -108,7 +103,6 @@ export default {
       if (path === '/api/me/code') return method === 'POST' ? await meCode(request, env, url) : notAllowed('POST');
       if (path === '/api/me/session') return method === 'POST' ? await meSession(request, env, url) : notAllowed('POST');
       if (path === '/api/me/passes') return method === 'GET' ? await mePasses(request, env) : notAllowed('GET');
-      if (path === '/api/tryon') return method === 'POST' ? await tryOnRoute(request, env, url) : notAllowed('POST');
       if (path === '/api/preview') return method === 'GET' ? await songPreview(url, ctx, json) : notAllowed('GET');
       if (path.startsWith('/api/')) return fail(404, 'Not found');
     } catch (err) {
@@ -193,14 +187,6 @@ async function readJson(request, max = MAX_BODY) {
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
   } catch { /* below */ }
   return fail(400, 'Invalid JSON.');
-}
-
-// The try-on photo is a data URL of up to MAX_PHOTO characters, so it has its own body limit.
-async function tryOnRoute(request, env, url) {
-  if (await tooMany(env, 'TRYON_LIMIT', request)) return slowDown();
-  const body = await readJson(request, MAX_PHOTO + 1024);
-  if (body instanceof Response) return body;
-  return tryOn(env, url, body, { json, fail });
 }
 
 // Work that may finish after the answer has gone (the email), kept alive by the runtime.

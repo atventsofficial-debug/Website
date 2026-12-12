@@ -100,7 +100,6 @@ function posedArm(p, pose, side = 'R') {
   const e = p.clone().sub(E).applyMatrix4(new THREE.Matrix4().makeRotationX(pose.e)).add(E);
   return e.sub(S).applyMatrix4(rotXYZ(pose.a)).add(S);
 }
-const unposeRight = (points, pose) => unposeArm(points, pose, 'R');
 const posedRight = (p, pose) => posedArm(p, pose, 'R');
 const wristL = () => v3([-J.M.wristR[0], J.M.wristR[1], J.M.wristR[2]]);
 
