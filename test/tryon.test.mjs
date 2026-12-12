@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUTFITS, CATS, SHOPS, catsFor, outfitsFor, buyLink, shopPage, imgOf, outfit } from '../js/outfits.js';
-import { LOOKS, photoOf, piecesOf, genderOf } from '../js/looks.js';
+import { LOOKS, photoOf, turnOf, piecesOf, genderOf } from '../js/looks.js';
 import { securityHeaders } from '../scripts/security-headers.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
@@ -85,6 +85,22 @@ test('six looks, each a cut-out photo of the size the page reserves for it', () 
     assert.ok(fs.existsSync(file), photoOf(look));
     assert.ok(fs.statSync(file).size < 120 * 1024, `${look.id} stays small`);
     assert.deepEqual(webpSize(file), look.size, `${look.id}: size on the page matches the file`);
+  }
+});
+
+test('Turn around: each look with a turn has a front and a back photo, all one size', () => {
+  const turning = LOOKS.filter(l => l.turn);
+  assert.ok(turning.length >= 5, 'most looks can turn');
+  for (const look of turning) {
+    const { size, sides } = look.turn;
+    assert.equal(sides[0], 'front', `${look.id}: starts from the front`);
+    assert.ok(sides.includes('back'), `${look.id}: has a back photo`);
+    for (const side of sides) {
+      assert.ok(['front', 'side', 'back'].includes(side), `${look.id}: ${side}`);
+      const file = path.join(root, turnOf(look, side));
+      assert.ok(fs.existsSync(file), `${look.id}: ${side} photo is there`);
+      assert.deepEqual(webpSize(file), size, `${look.id}: ${side} photo is ${size.join('×')}`);
+    }
   }
 });
 

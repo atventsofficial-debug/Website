@@ -6,18 +6,24 @@
 //
 // Only pieces whose shop has a full-length photo of a person wearing them (head to feet, on a
 // plain background) can lead a look.
+//
+// `turn`: the shop's own photos of the same person in the same look from the other sides
+// (front, side, back), for Turn around. The shops shoot those from the thigh up, so they are cut
+// out at that framing, lined up on one canvas (`size`, in pixels) and saved as
+// assets/looks/turn/<id>-<side>.webp. A look whose shop has no back photo has no `turn`.
 import { outfit } from './outfits.js';
 
 export const LOOKS = [
-  { id: 'backstage', size: [305, 969], name: 'Backstage', pins: [{ item: 'mango-quilted-leather', x: 0.3, y: 0.3 }], with: ['cardinal-oversize-black', 'boss-derrel-cap'] },
+  { id: 'backstage', size: [305, 969], name: 'Backstage', pins: [{ item: 'mango-quilted-leather', x: 0.3, y: 0.3 }], with: ['cardinal-oversize-black', 'boss-derrel-cap'], turn: { size: [552, 1059], sides: ['front', 'side', 'back'] } },
   { id: 'front-row', size: [270, 1100], name: 'Front Row', pins: [{ item: 'adidas-satin-sst', x: 0.3, y: 0.22 }], with: ['deus-box-baby-tee', 'newera-dodgers-9seventy'] },
-  { id: 'golden-circle', size: [294, 1055], name: 'Golden Circle', pins: [{ item: 'gap-denim-corset', x: 0.48, y: 0.24 }], with: ['levis-trucker-women', 'tommy-script-bucket'] },
-  { id: 'soundcheck', size: [351, 1100], name: 'Soundcheck', pins: [{ item: 'adidas-sst-baby-tee', x: 0.5, y: 0.2 }], with: ['mlb-yankees-varsity', 'on-merino-beanie'] },
-  { id: 'encore', size: [304, 1030], name: 'Encore', pins: [{ item: 'mango-corset-straps', x: 0.5, y: 0.25 }], with: ['mango-frogging-crop', 'newera-yankees-red'] },
-  { id: 'afterparty', size: [364, 1016], name: 'Afterparty', pins: [{ item: 'mango-satin-lace', x: 0.5, y: 0.3 }], with: ['levis-relaxed-trucker-light', 'newera-yankees-camel'] },
+  { id: 'golden-circle', size: [294, 1055], name: 'Golden Circle', pins: [{ item: 'gap-denim-corset', x: 0.48, y: 0.24 }], with: ['levis-trucker-women', 'tommy-script-bucket'], turn: { size: [549, 1091], sides: ['front', 'back'] } },
+  { id: 'soundcheck', size: [351, 1100], name: 'Soundcheck', pins: [{ item: 'adidas-sst-baby-tee', x: 0.5, y: 0.2 }], with: ['mlb-yankees-varsity', 'on-merino-beanie'], turn: { size: [499, 1100], sides: ['front', 'back'] } },
+  { id: 'encore', size: [304, 1030], name: 'Encore', pins: [{ item: 'mango-corset-straps', x: 0.5, y: 0.25 }], with: ['mango-frogging-crop', 'newera-yankees-red'], turn: { size: [438, 1100], sides: ['front', 'back'] } },
+  { id: 'afterparty', size: [364, 1016], name: 'Afterparty', pins: [{ item: 'mango-satin-lace', x: 0.5, y: 0.3 }], with: ['levis-relaxed-trucker-light', 'newera-yankees-camel'], turn: { size: [671, 1100], sides: ['front', 'back'] } },
 ];
 
 export const photoOf = look => `assets/looks/${look.id}.webp`;
+export const turnOf = (look, side) => `assets/looks/turn/${look.id}-${side}.webp`;
 
 // Who the look is for: the piece it leads with decides (a piece for both counts as women's
 // only when it leads a woman's look, so its suggestions are hers).
