@@ -3722,6 +3722,42 @@ html.lang-swap body { opacity: .35; }
 .tl-setlist button[aria-pressed="true"] i { font-size: 0; }
 .tl-setlist button[aria-pressed="true"] i::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 3px rgba(236, 84, 70, .2); }
 .tl-setlist button[aria-pressed="true"] b { color: var(--text); }
+
+/* Design options for the kinds of show (js/tryon.js, DESIGN), to pick from on the preview. */
+.tl-set:not([data-v="a"]) .tl-set-cap { display: none; }
+/* b: ticket stubs, a notch at each end of the tear line; the chosen one is on paper. */
+.tl-set[data-v="b"] { width: min(380px, 100%); }
+.tl-stubs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tl-stub { --tear: 36px; display: grid; grid-template-columns: auto var(--tear); align-items: center; height: 44px; padding: 0; border: 0; border-radius: 6px; background: #151517; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); color: var(--tl-soft); cursor: pointer; transition: background .15s, color .15s;
+  -webkit-mask: radial-gradient(circle 5px at calc(100% - var(--tear)) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--tear)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 5px at calc(100% - var(--tear)) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--tear)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
+.tl-stub span { padding: 0 14px; font: 400 15px/1 var(--font); white-space: nowrap; }
+.tl-stub b { align-self: stretch; display: grid; place-items: center; border-left: 1px dashed rgba(255, 255, 255, .18); font: 400 12px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--tl-mute); }
+.tl-stub:hover { color: var(--text); background: #1c1c1f; }
+.tl-stub[aria-pressed="true"] { background: #efe9e1; box-shadow: none; color: #161514; }
+.tl-stub[aria-pressed="true"] span { font-weight: 500; }
+.tl-stub[aria-pressed="true"] b { border-left-color: rgba(22, 21, 20, .3); color: #161514; }
+/* c: the line-up, set like a festival poster: the more looks, the bigger the name. */
+.tl-set[data-v="c"] { width: min(400px, 100%); }
+.tl-bill { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 0; padding: 0; list-style: none; }
+.tl-bill li:first-child { flex-basis: 100%; }
+.tl-bill button { display: inline-flex; align-items: flex-start; gap: 3px; padding: 0; border: 0; background: none; font: 400 calc(18px + var(--n) * 2.2px)/1.15 var(--font); letter-spacing: -.02em; color: #6a6260; cursor: pointer; transition: color .15s; }
+.tl-bill li:first-child button { font: 500 13px/1 var(--mono); letter-spacing: 0; margin-bottom: 8px; }
+.tl-bill sup { margin-top: .2em; font: 400 11px/1 var(--mono); letter-spacing: 0; color: var(--tl-mute); }
+.tl-bill button:hover { color: var(--tl-soft); }
+.tl-bill button[aria-pressed="true"] { color: var(--text); }
+.tl-bill button[aria-pressed="true"] sup { color: var(--coral); }
+/* d: a round photo of each kind of show's first look, like story highlights. */
+.tl-set[data-v="d"] { width: min(440px, 100%); }
+.tl-faces { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tl-faces button { display: grid; justify-items: center; align-content: start; gap: 6px; width: 64px; padding: 0; border: 0; background: none; color: var(--tl-soft); text-align: center; cursor: pointer; transition: color .15s; }
+.tl-faces button > span:not(.tl-face) { font: 400 12px/1.25 var(--font); }
+.tl-faces small { margin-top: -4px; font: 400 11px/1 var(--mono); color: var(--tl-mute); }
+.tl-face { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--photo, none) 50% 2% / auto 380% no-repeat, radial-gradient(circle at 50% 30%, #2a2a2e, #141416 70%); box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); transition: box-shadow .15s; }
+.tl-face b { font: 400 18px/1 var(--font); color: var(--text); }
+.tl-faces button:hover { color: var(--text); }
+.tl-faces button[aria-pressed="true"] { color: var(--text); }
+.tl-faces button[aria-pressed="true"] .tl-face { box-shadow: 0 0 0 2px #0a0a0a, 0 0 0 4px var(--coral); }
 .tl-lookhead { opacity: 0; pointer-events: none; transition-delay: .1s; }
 .tl-kicker { margin: 0; font: 400 12px/1 var(--mono); color: var(--tl-mute); }
 .tl-lookhead h2 { margin: 8px 0 0; font: 400 28px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
@@ -3839,41 +3875,6 @@ html.lang-swap body { opacity: .35; }
 .tl-aff { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-mute); }
 .tl-aff a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
-/* ---------- All looks: every look for the choice of who, by kind of show, under the runway ---------- */
-.tl-all { --tl-line: rgba(255, 255, 255, .08); --tl-mute: #8f8682; --tl-soft: #aca39f; --tl-spot: 226, 233, 255; padding: 64px 40px 96px; border-top: 1px solid var(--tl-line); }
-.tl-all-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 32px; }
-.tl-all-head h2 { margin: 0; font: 400 32px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
-.tl-all-head p { margin: 0; font-size: 13px; color: var(--tl-soft); }
-.tl-style { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2.6fr); gap: 16px 24px; }
-.tl-style.is-flip { grid-template-columns: minmax(0, 2.6fr) minmax(240px, 1fr); }
-.tl-style.is-flip > .tl-card { order: 2; }
-.tl-style + .tl-style { margin-top: 64px; }
-/* Beside the lead: the kind of show on top, its other looks along the bottom. */
-.tl-style-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-/* The other looks sit at the foot, next to the lead, at most 200px a card. */
-.tl-style .tl-grid { display: flex; margin-top: auto; }
-.tl-style .tl-grid > li { flex: 0 1 200px; min-width: 0; }
-.tl-style.is-flip .tl-grid { justify-content: flex-end; }
-.tl-style h3 { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--tl-line); font: 400 28px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
-.tl-style-note { max-width: 44ch; margin: -12px 0 0; font-size: 14px; line-height: 1.5; color: var(--tl-soft); }
-.tl-style h3 i, .tl-style h3 small { font: 400 12px/1 var(--mono); font-style: normal; letter-spacing: 0; color: var(--tl-mute); }
-.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.tl-card { display: grid; width: 100%; padding: 0; border: 1px solid var(--tl-line); border-radius: 14px; overflow: hidden; background: #0e0e10; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
-.tl-card:hover { border-color: rgba(255, 255, 255, .24); background: #141416; }
-.tl-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-/* Each look stands in its own small pool of light, like on the runway. */
-.tl-card-pic { position: relative; display: flex; justify-content: center; align-items: flex-end; aspect-ratio: 3 / 4; padding-top: 16px; background: radial-gradient(60% 18% at 50% 96%, rgba(var(--tl-spot), .16), rgba(var(--tl-spot), 0) 70%), radial-gradient(70% 60% at 50% 40%, rgba(var(--tl-spot), .06), rgba(var(--tl-spot), 0) 70%); }
-.tl-card-pic img { height: 92%; width: auto; max-width: 92%; object-fit: contain; object-position: 50% 100%; }
-.tl-card-tx { display: grid; gap: 4px; padding: 12px 14px 14px; border-top: 1px solid var(--tl-line); }
-.tl-card-tx b { font: 500 14px/1.3 var(--font); }
-.tl-card-tx small { font-size: 12px; color: var(--tl-soft); font-variant-numeric: tabular-nums; }
-/* The lead look: the big card, with the labels its pieces come from. */
-.tl-card.is-lead { grid-template-rows: minmax(0, 1fr) auto; }
-.tl-card.is-lead .tl-card-pic { aspect-ratio: auto; height: 440px; padding-top: 24px; }
-.tl-card.is-lead .tl-card-tx { padding: 16px 20px 18px; }
-.tl-card.is-lead .tl-card-tx b { font-size: 18px; }
-.tl-card-tx em { font: 400 12px/1.4 var(--mono); font-style: normal; color: var(--tl-mute); }
-
 @media (max-width: 900px) {
   /* On a phone the stage fills the screen; the list of the look's pieces comes up under it when
      a look is open. */
@@ -3887,18 +3888,6 @@ html.lang-swap body { opacity: .35; }
   .tl-head h1 { font-size: 32px; }
   .tl-head > p { font-size: 13px; }
   .tl-filters { margin-top: 16px; gap: 12px; }
-  .tl-all { padding: 48px 20px 120px; }
-  .tl-all-head h2 { font-size: 26px; }
-  .tl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  /* On a phone: the kind of show, its lead look across the width, then the rest two by two. */
-  .tl-style, .tl-style.is-flip { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .tl-style + .tl-style { margin-top: 48px; }
-  .tl-style-side { display: contents; }
-  .tl-style .tl-grid { display: grid; margin-top: 0; }
-  .tl-style h3 { order: -1; font-size: 24px; }
-  .tl-style.is-flip > .tl-card { order: 0; }
-  .tl-card.is-lead .tl-card-pic { aspect-ratio: 1 / 1; height: auto; }
-  .tl-style-note { order: -1; margin: -4px 0 4px; }
   .tl-x { top: 20px; right: 16px; width: 44px; height: 44px; }
   .tl-look { bottom: 7%; height: 66%; }
   .tl-prog { left: 12px; right: 12px; bottom: 16px; gap: 4px; }
@@ -3935,6 +3924,19 @@ html.lang-swap body { opacity: .35; }
   .tl-setlist span { font-size: 17px; }
   .tl-setlist b { font-size: 10px; }
   .tl-setlist button[aria-pressed="true"] span { box-shadow: inset 0 -2px var(--coral); padding-bottom: 6px; }
+  /* The design options run sideways too. */
+  .tl-stubs, .tl-bill, .tl-faces { flex-wrap: nowrap; padding-right: 20px; overflow-x: auto; scrollbar-width: none; }
+  .tl-stubs::-webkit-scrollbar, .tl-bill::-webkit-scrollbar, .tl-faces::-webkit-scrollbar { display: none; }
+  .tl-stub { height: 40px; flex: none; }
+  .tl-bill { align-items: baseline; gap: 14px; }
+  .tl-bill li { flex: none; }
+  .tl-bill li:first-child { flex-basis: auto; }
+  .tl-bill li:first-child button { margin: 0; font-size: 12px; }
+  .tl-bill button { font-size: calc(16px + var(--n) * 1.6px); white-space: nowrap; }
+  .tl-faces { gap: 8px; padding-top: 4px; }
+  .tl-faces li { flex: none; }
+  .tl-face { width: 48px; height: 48px; }
+  .tl-faces button { width: 58px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: none; }

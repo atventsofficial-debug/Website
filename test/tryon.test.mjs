@@ -79,7 +79,9 @@ function webpSize(file) {
 }
 
 test('more looks than the runway holds, each a cut-out photo of the size the page reserves for it', () => {
-  assert.ok(LOOKS.length > RUNWAY, 'the grid under the runway has more to show');
+  assert.ok(LOOKS.length > RUNWAY, 'more looks than one runway');
+  // Each kind of show fits on the runway, so picking it walks every one of its looks.
+  for (const s of STYLES) assert.ok(looksFor('all', s.id).length <= RUNWAY, `${s.id}: more looks than the runway holds`);
   const ids = new Set();
   for (const look of LOOKS) {
     assert.ok(!ids.has(look.id), `${look.id} twice`); ids.add(look.id);

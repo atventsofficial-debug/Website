@@ -15,17 +15,17 @@
 // (`style` in js/events.js), and its page links to the looks for it (#tryon-<style>).
 import { outfit } from './outfits.js';
 
-// `note`: what the looks for that kind of show have in common, in a line.
 export const STYLES = [
-  { id: 'rock', label: 'Rock', note: 'Leather, dark denim and boots you can stand in all night' },
-  { id: 'kpop', label: 'K-pop & idol', note: 'Pleats, cropped jackets and a touch of uniform, like the stage outfits' },
-  { id: 'pop', label: 'Pop', note: 'Denim, easy sneakers and something light for the singalong' },
-  { id: 'rnb', label: 'R&B', note: 'Satin, black and slow, dressed for a late set' },
-  { id: 'classical', label: 'Classical', note: 'Suits, long dresses and gamis for a seated hall' },
+  { id: 'rock', label: 'Rock' },
+  { id: 'kpop', label: 'K-pop & idol' },
+  { id: 'pop', label: 'Pop' },
+  { id: 'rnb', label: 'R&B' },
+  { id: 'classical', label: 'Classical' },
 ];
 export const styleOf = id => STYLES.find(s => s.id === id) || null;
-// The runway shows this many looks at a time; the rest wait in the grid under it. With every
-// style on, it shows the first ones in LOOKS, so the list keeps the kinds of show mixed.
+// The runway shows this many looks at a time. A kind of show has no more than that, so picking it
+// walks all its looks; with every kind on, the runway shows the first ones in LOOKS, so the list
+// keeps the kinds of show mixed.
 export const RUNWAY = 6;
 
 export const LOOKS = [
