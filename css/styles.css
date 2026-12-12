@@ -3876,3 +3876,51 @@ html:not([data-aw-open]) .aw-close { display: none; }
 .to-filebtn { margin-top: 8px; cursor: pointer; }
 .to-off .to-filebtn { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) { .to-count b.is-tick, .to-stage.is-flash::after { animation: none; } }
+
+/* =====================================================================
+   Try-on, lit studio. The rest of the site stays near-black; this one page is the brand's
+   white card made big: the dark frame, the nav and the footer stay as they are, and inside them
+   the lights come on, so the pieces (and later the people wearing them) stand on a bright
+   photo-studio floor. One accent, the same orange; the same type.
+   ===================================================================== */
+#view-tryon {
+  --text: #0e0e0e; --muted: #6b6b6b; --dim: #9a9a9a;
+  --line: rgba(14, 14, 14, 0.09); --line-2: rgba(14, 14, 14, 0.18);
+  --panel: #ffffff; --panel-2: #f7f6f4;
+  --studio: #f4f3f1; --dimtext: #a39d98;
+  position: relative; isolation: isolate;
+  margin: 0 var(--s4) var(--s8); padding-bottom: var(--s7);
+  border-radius: 26px; background: var(--studio); color: var(--text);
+}
+/* The lights come on when the page opens: a dark veil that flickers once and lifts. */
+#view-tryon::before { content: ""; position: absolute; inset: 0; z-index: 20; border-radius: inherit; background: var(--frame); pointer-events: none; animation: to-lights .9s cubic-bezier(.3, 0, .2, 1) .05s both; }
+@keyframes to-lights { 0% { opacity: 1; } 22% { opacity: .55; } 30% { opacity: .9; } 46% { opacity: .25; } 100% { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { #view-tryon::before { animation-duration: .01s; } }
+#view-tryon .page-top { padding-top: var(--s6); }
+#view-tryon .sec-head { border-top: 0; padding-top: 0; }
+#view-tryon .big .fade { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text); }
+#view-tryon .sec-side p { color: #4a4a4a; }
+/* Filters */
+#view-tryon .to-seg { background: rgba(14, 14, 14, 0.05); }
+#view-tryon .to-seg button[aria-pressed="true"], #view-tryon .to-cat[aria-pressed="true"] { background: #0e0e0e; color: #fff; border-color: #0e0e0e; }
+#view-tryon .to-more { background: var(--studio); color: var(--text); }
+/* The rack: white tags on a chrome rail, soft shadows as on a lit floor. */
+#view-tryon .to-grid li { filter: drop-shadow(0 10px 14px rgba(40, 30, 20, .10)); }
+#view-tryon .to-grid li::before { background: linear-gradient(#d9d6d2, #9b9590 70%); box-shadow: 0 1px 0 rgba(255, 255, 255, .8); }
+#view-tryon .to-grid li::after { border-color: #a8a29d; border-bottom-color: transparent; }
+#view-tryon .to-grid li:has(.is-on)::after { border-color: var(--coral); border-bottom-color: transparent; }
+#view-tryon .to-item { background: #fff; }
+#view-tryon .to-pic { background: var(--studio); }
+/* The stage: a white cyclorama, brighter in the middle, the floor a touch darker. */
+#view-tryon .to-stage { border-color: var(--line); background:
+  radial-gradient(70% 55% at 50% 42%, #ffffff 0%, rgba(255, 255, 255, 0) 70%),
+  linear-gradient(180deg, #f6f5f3 0%, #eeece9 62%, #e3e0dc 100%); }
+#view-tryon .to-photo { box-shadow: 0 24px 48px -28px rgba(40, 30, 20, .35); }
+/* Panels and fields */
+#view-tryon .to-size input, #view-tryon .to-size select { background: var(--panel-2); }
+#view-tryon .to-size-out b { background: #0e0e0e; color: #fff; }
+#view-tryon .btn-line, #view-tryon .btn-coral { background: #0e0e0e; color: #fff; border-color: #0e0e0e; }
+#view-tryon .btn-line:hover, #view-tryon .btn-coral:hover { background: #2a2a2a; border-color: #2a2a2a; }
+@media (max-width: 900px) {
+  #view-tryon { margin: 0 8px var(--s7); border-radius: 20px; }
+}
