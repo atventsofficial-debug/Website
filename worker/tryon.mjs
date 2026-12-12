@@ -9,6 +9,9 @@
 //   GEMINI_API_KEY  Google's Gemini image model (TRYON_MODEL, default below). Tops, layers, hats.
 //   FASHN_API_KEY   FASHN, made for try-on. Tops, layers and dresses, so hats go to Gemini if it is
 //                   set too, and are refused if not.
+//   HF_TOKEN        a free Hugging Face account's token: the open FASHN VTON 1.5 demo on Hugging
+//                   Face, on that account's free daily GPU allowance (small: a few photos a day).
+//                   Free, so it comes after our own server and before the paid APIs.
 //   TRYON_SELF_URL  our own try-on server (tryon-server/: the open FASHN VTON 1.5 model on a
 //   TRYON_SELF_KEY  computer with a GPU, behind a Cloudflare Tunnel). Free per photo, so it comes
 //                   first. Tops, layers and dresses. When it is off, the page gets 503 { demo }.
@@ -18,6 +21,7 @@
 // day for the whole site (TRYON_DAILY, default 300), counted in the order book.
 import { outfit, tryOnPrompt, imgOf } from '../js/outfits.js';
 import { db } from './orders.mjs';
+import { FREE_SPACE, FreeError, freeTryOn } from '../js/tryon-free.js';
 
 export const MAX_PHOTO = 2_400_000;        // characters of the data URL (about 1.8 MB of JPEG)
 // The cheapest of Google's image models (US$0.039 an image, Dec 2026); TRYON_MODEL = 'gemini-3.1-flash-image'
@@ -31,12 +35,13 @@ export function providerOf(env, cat = 'top') {
   const has = k => !!String(env?.[k] || '').trim();
   const pick = String(env?.TRYON_PROVIDER || '').trim().toLowerCase();
   const gemini = has('GEMINI_API_KEY'), fashn = has('FASHN_API_KEY');
-  const self = has('TRYON_SELF_URL') && has('TRYON_SELF_KEY');
+  const self = has('TRYON_SELF_URL') && has('TRYON_SELF_KEY'), hf = has('HF_TOKEN');
   if (cat === 'hat') return gemini ? 'gemini' : '';
   if (pick === 'self' && self) return 'self';
+  if (pick === 'hf' && hf) return 'hf';
   if (pick === 'fashn' && fashn) return 'fashn';
   if (pick === 'gemini' && gemini) return 'gemini';
-  return self ? 'self' : gemini ? 'gemini' : fashn ? 'fashn' : '';
+  return self ? 'self' : hf ? 'hf' : gemini ? 'gemini' : fashn ? 'fashn' : '';
 }
 
 export const tryOnOn = env => !!providerOf(env);
@@ -109,6 +114,16 @@ async function withGemini(env, o, person) {
   return `data:${data.mimeType || data.mime_type || 'image/png'};base64,${data.data}`;
 }
 
+// FASHN VTON 1.5 on Hugging Face, with the account's token. The garment goes as a data URL too.
+export async function withHf(env, o, person, fetchFn = fetch) {
+  return freeTryOn({
+    photo: `data:${person.mime};base64,${person.data}`,
+    garment: `data:${person.garment.mime};base64,${person.garment.data}`,
+    cat: o.cat, flat: !o.img || !!o.flat, space: String(env.TRYON_HF_SPACE || FREE_SPACE).trim(),
+    token: String(env.HF_TOKEN).trim(), fetchFn, timeout: 120_000,
+  });
+}
+
 // Our own server (tryon-server/server.py). Up to 3 minutes: a Mac takes longer than a big GPU.
 export class SelfDown extends Error {}
 export async function withSelf(env, o, person, fetchFn = fetch) {
@@ -174,9 +189,15 @@ export async function tryOn(env, url, body, { json, fail }) {
   const t0 = Date.now();
   try {
     const image = provider === 'self' ? await withSelf(env, c.item, person)
+      : provider === 'hf' ? await withHf(env, c.item, person)
       : provider === 'fashn' ? await withFashn(env, c.item, person) : await withGemini(env, c.item, person);
     return json(200, { image, ms: Date.now() - t0, provider });
   } catch (err) {
+    if (err instanceof FreeError) {
+      // The account's free GPU time is used up (or the demo is down): the page shows its preview.
+      console.error(`tryon ${c.item.id}: hf ${err.kind}: ${err.message}`);
+      return fail(503, err.kind === 'quota' ? 'The free AI is used up for today. Showing a preview instead.' : 'The AI is busy right now. Showing a preview instead.', { demo: true, used: true, quota: err.kind === 'quota' });
+    }
     if (err instanceof SelfDown) {
       console.error(`tryon ${c.item.id}: ${err.message}`);
       return fail(503, 'The try-on AI is resting right now. Showing a preview instead.', { demo: true });

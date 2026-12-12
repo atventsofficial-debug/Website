@@ -247,3 +247,25 @@ test('our own try-on server comes first, never for hats, and says when it is off
   await assert.rejects(withSelf(env, o, person, async () => { throw new TypeError('fetch failed'); }), SelfDown);
   await assert.rejects(withSelf(env, o, person, async () => new Response('{"error":"Wrong key."}', { status: 401 })), e => !(e instanceof SelfDown));
 });
+
+test('a free Hugging Face token runs FASHN 1.5 on that account, with the token on every call', async () => {
+  const { withHf } = await import('../worker/tryon.mjs');
+  const { FreeError } = await import('../js/tryon-free.js');
+  assert.equal(providerOf({ HF_TOKEN: 'hf_x', FASHN_API_KEY: 'f' }), 'hf');
+  assert.equal(providerOf({ HF_TOKEN: 'hf_x', TRYON_SELF_URL: 'https://s', TRYON_SELF_KEY: 'k' }), 'self');
+  assert.equal(providerOf({ HF_TOKEN: 'hf_x' }, 'hat'), '');
+  const person = { mime: 'image/jpeg', data: 'AAAA', garment: { mime: 'image/png', data: 'BBBB' } };
+  const calls = [];
+  const fetchFn = async (url, init = {}) => {
+    calls.push({ url, auth: init.headers?.authorization, body: init.body && JSON.parse(init.body) });
+    if (url.endsWith('/call/try_on')) return new Response(JSON.stringify({ event_id: 'e1' }));
+    if (url.endsWith('/call/try_on/e1')) return new Response('event: complete\ndata: [{"url":"https://space/file=o.png"}]\n');
+    return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } });
+  };
+  const img = await withHf({ HF_TOKEN: ' hf_x ' }, { cat: 'outer', img: 'x', flat: true }, person, fetchFn);
+  assert.equal(img, 'data:image/png;base64,AQID');
+  assert.deepEqual(calls.map(c => c.auth), ['Bearer hf_x', 'Bearer hf_x', 'Bearer hf_x']);
+  assert.equal(calls[0].body.data[1].url, 'data:image/png;base64,BBBB');
+  const quota = async url => url.endsWith('/call/try_on') ? new Response('{"event_id":"e2"}') : new Response('event: error\ndata: "You have exceeded your GPU quota"\n');
+  await assert.rejects(withHf({ HF_TOKEN: 'hf_x' }, { cat: 'top' }, person, quota), e => e instanceof FreeError && e.kind === 'quota');
+});

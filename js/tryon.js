@@ -423,6 +423,9 @@ async function tryItem(id) {
       const data = await r.json().catch(() => ({}));
       const noAi = (r.status === 503 && data.demo) || r.status === 404 || r.status === 405 || !(r.headers.get('content-type') || '').includes('json');   // 404/405: static hosting, no Worker
       if (r.ok && data.image) image = data.image;
+      // used: the site's own free AI answered and is used up or busy; asking the free demo from
+      // this browser would only fail again.
+      else if (noAi && data.used) { if (data.quota) cam.via = 'preview'; toast(data.error || 'The AI is busy right now. Showing a preview instead.'); }
       else if (noAi) cam.via = freeSpace() ? 'free' : 'preview';
       else throw new Error(data.error || 'The outfit could not be changed. Try again.');
     }
