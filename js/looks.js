@@ -15,7 +15,7 @@ import { outfit } from './outfits.js';
 
 export const LOOKS = [
   { id: 'backstage', size: [305, 969], name: 'Backstage', pins: [{ item: 'mango-quilted-leather', x: 0.3, y: 0.3 }], with: ['cardinal-oversize-black', 'boss-derrel-cap'], turn: { size: [552, 1059], sides: ['front', 'side', 'back'] } },
-  { id: 'front-row', size: [270, 1100], name: 'Front Row', pins: [{ item: 'adidas-satin-sst', x: 0.3, y: 0.22 }], with: ['deus-box-baby-tee', 'newera-dodgers-9seventy'] },
+  { id: 'front-row', size: [270, 1100], name: 'Front Row', pins: [{ item: 'adidas-satin-sst', x: 0.3, y: 0.22 }], with: ['deus-box-baby-tee', 'newera-dodgers-9seventy'], turn: { size: [547, 1100], sides: ['front', 'back'] } },
   { id: 'golden-circle', size: [294, 1055], name: 'Golden Circle', pins: [{ item: 'gap-denim-corset', x: 0.48, y: 0.24 }], with: ['levis-trucker-women', 'tommy-script-bucket'], turn: { size: [549, 1091], sides: ['front', 'back'] } },
   { id: 'soundcheck', size: [351, 1100], name: 'Soundcheck', pins: [{ item: 'adidas-sst-baby-tee', x: 0.5, y: 0.2 }], with: ['mlb-yankees-varsity', 'on-merino-beanie'], turn: { size: [499, 1100], sides: ['front', 'back'] } },
   { id: 'encore', size: [304, 1030], name: 'Encore', pins: [{ item: 'mango-corset-straps', x: 0.5, y: 0.25 }], with: ['mango-frogging-crop', 'newera-yankees-red'], turn: { size: [438, 1100], sides: ['front', 'back'] } },
