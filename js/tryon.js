@@ -1,13 +1,14 @@
 // #tryon: the outfit rack. The catalog is on the left (Men / Women, then Tops, Outerwear,
 // Dresses, Hats); on the right the piece picked, in 3D, turning on its own: drag to see it from
-// every side, and switch between its poses (js/outfit-3d.js, js/outfit-viewer.js). Until a
-// piece has its model, its shop picture shows instead. Under it: the size to take, from the
+// every side, and switch between its poses (js/outfit-3d.js, js/outfit-viewer.js). The shop's
+// own photos of a model wearing it are poses too (js/outfits.js, `on`); a piece with neither
+// shows its shop picture. Under it: the size to take, from the
 // fan's height, weight and fit, and the pieces from the rack that go with it (js/outfit-fit.js).
 // Each piece has a Shop button: the shop's page through its affiliate link (js/outfits.js).
 //
 // It replaced the camera try-on (December 2026): the AI pictures from a fan's camera were not
 // good enough to sell from.
-import { CATS, SHOPS, OUTFITS, catsFor, outfit, outfitsFor, buyLink, imgOf } from './outfits.js';
+import { CATS, SHOPS, OUTFITS, catsFor, outfit, outfitsFor, buyLink, imgOf, modelShots } from './outfits.js';
 import { esc, icon, state, toast, campaign } from './ui.js';
 import { POSES, posesOf, modelUrl } from './outfit-3d.js';
 import { sizeFor, stylingFor } from './outfit-fit.js';
@@ -104,32 +105,45 @@ function paintShop() {
   catsEdge();
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
       <button type="button" class="to-item${o.id === ui.item ? ' is-on' : ''}" data-item="${o.id}" aria-pressed="${o.id === ui.item}" aria-label="See in 3D: ${esc(title(o))}, ${esc(o.color)}">
-        <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer">${posesOf(o.id).length ? '<span class="to-3dtag">3D</span>' : ''}</span>
+        <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer">${posesOf(o.id).length ? '<span class="to-3dtag">3D</span>' : modelShots(o).length ? '<span class="to-3dtag">Model</span>' : ''}</span>
         <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small>${o.price ? `<span class="to-price">${rp(o.price)}</span>` : ''}</span>
       </button>
     </li>`).join('');
 }
 
-// The piece picked, in 3D when it has a model, else its picture.
+// What the box can show for a piece, in order: its 3D model in each pose, the shop's photos of
+// a model wearing it, and the piece on its own.
+function viewsOf(o) {
+  if (!o) return [];
+  const shots = modelShots(o);
+  return [
+    ...posesOf(o.id).map(p => ({ key: `3d:${p}`, label: `3D · ${POSES[p] || p}`, url: modelUrl(o.id, p) })),
+    ...shots.map((src, i) => ({ key: `on:${i}`, label: shots.length > 1 ? `Model ${i + 1}` : 'On a model', src })),
+    { key: 'item', label: 'Product', src: imgOf(o, true), item: true },
+  ];
+}
+
+// The piece picked: in 3D when it has a model, on a model, or its own picture.
 function paintStage() {
   const o = outfit(ui.item);
   document.querySelectorAll('.to-item').forEach(b => { const on = b.dataset.item === ui.item; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
-  const poses = o ? posesOf(o.id) : [];
-  if (!poses.includes(ui.pose)) ui.pose = poses[0] || '';
-  const has3d = !!poses.length;
+  const views = viewsOf(o);
+  if (!views.some(v => v.key === ui.pose)) ui.pose = views[0]?.key || '';
+  const view = views.find(v => v.key === ui.pose);
+  const is3d = !!view?.url;
   const photo = el('to-photo');
-  photo.hidden = has3d || !o;
-  if (o && !has3d && photo.getAttribute('src') !== imgOf(o, true)) photo.src = imgOf(o, true);
-  el('to-canvas').hidden = !has3d;
-  el('to-hint').hidden = !has3d;
+  photo.hidden = is3d || !view;
+  photo.classList.toggle('is-model', !!view && !view.url && !view.item);
+  if (view && !is3d && photo.getAttribute('src') !== view.src) photo.src = view.src;
+  el('to-canvas').hidden = !is3d;
+  el('to-hint').hidden = !is3d;
   const chip = el('to-chip');
-  chip.hidden = !o;
-  chip.textContent = has3d ? '360°' : '3D model coming soon';
-  chip.classList.toggle('is-soon', !has3d);
+  chip.hidden = !is3d;
+  chip.textContent = '360°';
   const pz = el('to-poses');
-  pz.hidden = poses.length < 2;
-  pz.innerHTML = poses.map(p => `<button type="button" data-pose="${esc(p)}" aria-pressed="${p === ui.pose}">${esc(POSES[p] || p)}</button>`).join('');
-  if (has3d) show3d(modelUrl(o.id, ui.pose));
+  pz.hidden = views.length < 2;
+  pz.innerHTML = views.map(v => `<button type="button" data-pose="${esc(v.key)}" aria-pressed="${v.key === ui.pose}">${esc(v.label)}</button>`).join('');
+  if (is3d) show3d(view.url);
   else viewer?.clear();
   paintWear(o);
   paintSize(o);
@@ -148,7 +162,7 @@ async function show3d(url) {
   } catch {
     toast('The 3D model did not load. Showing the picture instead.');
     const o = outfit(ui.item);
-    if (o) { el('to-canvas').hidden = true; el('to-hint').hidden = true; const p = el('to-photo'); p.src = imgOf(o, true); p.hidden = false; }
+    if (o) { el('to-canvas').hidden = true; el('to-hint').hidden = true; const p = el('to-photo'); p.src = modelShots(o)[0] || imgOf(o, true); p.hidden = false; }
   } finally {
     load.hidden = true;
   }
@@ -203,6 +217,7 @@ function recordShop(id, href) {
 
 function pick(id) {
   if (!outfit(id)) return;
+  if (ui.item !== id) ui.pose = '';
   ui.item = id;
   if (!visible(id)) { ui.cat = 'all'; paintShop(); }
   paintStage();

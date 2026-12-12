@@ -1197,6 +1197,8 @@ export const EXACT = {
 "Standing": "Berdiri",
 "Walking": "Jalan",
 "Side": "Samping",
+"Product": "Produk",
+"On a model": "Dipakai model",
 "Add your height and weight to see the size to take.": "Isi tinggi dan berat badan untuk melihat ukuran yang pas.",
 "Check the size chart on the shop page before you buy.": "Cek tabel ukuran di halaman toko sebelum membeli.",
 "Adjustable at the back.": "Bisa diatur di belakang.",
