@@ -129,7 +129,11 @@ function runHtml() {
 //   b  tickets: a ticket stub per kind of show, the chosen one on paper
 //   c  line-up: the names set like a festival poster, bigger the more looks they have
 //   d  faces: a round photo of each kind's first look, like story highlights
-const DESIGN = (() => { try { return /^[abcd]$/.test(new URLSearchParams(location.search).get('f') || '') ? new URLSearchParams(location.search).get('f') : 'a'; } catch { return 'a'; } })();
+//   e  wristbands: a festival wristband per kind of show, the chosen one in colour
+//   f  mixer: a fader per kind of show, set to how many looks it has; the chosen one lit
+//   g  stage screen: one LED panel naming the kind of show, arrows and dots to change it
+//   h  vinyl: a record sleeve per kind of show with its first look; the chosen record slides out
+const DESIGN = (() => { try { const f = new URLSearchParams(location.search).get('f') || ''; return /^[a-h]$/.test(f) ? f : 'a'; } catch { return 'a'; } })();
 const absUrl = path => new URL(path, document.baseURI).href;
 
 // Who, as a line of words, and the kinds of show, each with how many looks it has for that
@@ -146,9 +150,24 @@ function paintFilters() {
     b: s => `<button type="button" class="tl-stub" ${on(s)}><span>${esc(s.label)}</span><b>${s.n}</b></button>`,
     c: s => `<button type="button" ${on(s)} style="--n:${s.id === 'all' ? 0 : s.n}"><span>${esc(s.label)}</span><sup>${s.n}</sup></button>`,
     d: s => `<button type="button" ${on(s)}><span class="tl-face"${s.lead ? ` style="--photo:url('${absUrl(photoOf(s.lead))}')"` : ''}>${s.lead ? '' : `<b>${s.n}</b>`}</span><span>${esc(s.label)}</span>${s.lead ? `<small>${s.n}</small>` : ''}</button>`,
+    e: s => `<button type="button" class="tl-band" ${on(s)}><span>${esc(s.label)}</span><b>${s.n}</b></button>`,
+    f: s => `<button type="button" class="tl-ch" ${on(s)} style="--lv:${s.id === 'all' ? 1 : Math.min(1, s.n / RUNWAY)}"><b>${two(s.n)}</b><span class="tl-ch-track"><i></i></span><span>${esc(s.label)}</span></button>`,
+    h: s => `<button type="button" class="tl-vinyl" ${on(s)}><span class="tl-disc"></span><span class="tl-sleeve"${s.lead ? ` style="--photo:url('${absUrl(photoOf(s.lead))}')"` : ''}>${s.lead ? '' : `<b>${s.n}</b>`}</span><span class="tl-vlabel">${esc(s.label)}</span>${s.lead ? `<small>${s.n}</small>` : ''}</button>`,
   }[DESIGN];
   const box = el('tl-chips');
-  box.className = { a: 'tl-setlist', b: 'tl-stubs', c: 'tl-bill', d: 'tl-faces' }[DESIGN];
+  box.className = { a: 'tl-setlist', b: 'tl-stubs', c: 'tl-bill', d: 'tl-faces', e: 'tl-bands', f: 'tl-mixer', g: 'tl-led', h: 'tl-vinyls' }[DESIGN];
+  if (DESIGN === 'g') {
+    // One panel: the chosen kind of show in lights, arrows to the one before and after, a dot each.
+    const i = Math.max(0, rows.findIndex(s => s.id === ui.style)), cur = rows[i];
+    const prev = rows[(i - 1 + rows.length) % rows.length], next = rows[(i + 1) % rows.length];
+    box.innerHTML = `<li class="tl-led-panel">
+        <button type="button" class="tl-led-go" data-style="${prev.id}" aria-label="${esc(prev.label)}">${icon('i-back')}</button>
+        <p class="tl-led-now"><small>Now showing</small><b>${esc(cur.label)}</b><span>${cur.n} ${cur.n === 1 ? 'look' : 'looks'}</span></p>
+        <button type="button" class="tl-led-go is-next" data-style="${next.id}" aria-label="${esc(next.label)}">${icon('i-back')}</button>
+      </li>
+      <li class="tl-led-dots">${rows.map(s => `<button type="button" ${on(s)} aria-label="${esc(s.label)}"></button>`).join('')}</li>`;
+    return;
+  }
   box.innerHTML = rows.map((s, i) => `<li>${item(s, i)}</li>`).join('');
 }
 
