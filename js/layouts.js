@@ -635,10 +635,6 @@ function mulberry32(a) {
   };
 }
 
-export function formatRp(n) {
-  return 'Rp ' + Math.round(n).toLocaleString('en-US');
-}
-
 // Short form for tight spots: Rp 1.58B, Rp 3.5M, Rp 650K.
 export function formatRpShort(n) {
   if (n >= 1e9) return `Rp ${+(n / 1e9).toFixed(2)}B`;

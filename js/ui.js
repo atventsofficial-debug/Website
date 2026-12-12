@@ -37,7 +37,6 @@ export function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 3600);
 }
 
-export const shortSec = name => name.replace(/^Section /, '').replace(/^(R|C)\w+side /, '$1S ').replace(/ Stand/, '').replace(/^Studio \d+$/, 'S3');
 // Row and seat of a spot. On a standing floor there is no seat: the spot is where the view is from.
 export const spotStats = s => (s.standing ? [['Entry', 'Standing'], ['Spot', `${s.row}${s.num}`]] : [['Row', s.row], ['Seat', s.num]]);
 

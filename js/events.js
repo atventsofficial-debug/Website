@@ -746,4 +746,3 @@ export function minPrice(id) {
 }
 
 export const soldOut = (e, catId) => !!e.soldOut?.includes(catId);
-export const allSoldOut = e => getEvent(e.id).categories.every(c => soldOut(e, c.id));

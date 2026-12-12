@@ -6,17 +6,11 @@ export { PLUS_FEE, UPGRADE_FEE, planOf, feeOf } from './order.js';
 
 export { ACCESS_FEE, PAYMENT_ID, EMAIL, formatFee };
 
-// Tickets a fan can unlock on one booking. tiket.com caps most shows at four per account.
-export const MAX_QTY = 8;
-
 // Our click id, sent to tiket.com in the affiliate link and back in the network's report.
 export const CLICK_ID = /^[a-z0-9]{12}$/;
 export const PHONE = /^\+?[0-9 ()-]{6,24}$/;
 
-// A tiket.com order id as the fan types it: spaces and dots dropped, upper case.
-export const normalRef = v => String(v ?? '').toUpperCase().replace(/[\s.]/g, '').slice(0, 40);
-export const isOrderRef = v => /^[A-Z0-9-]{6,24}$/.test(v);
-// What the page shows of it later: the last four characters.
+// A tiket.com order id as the page shows it later: the last four characters.
 export const maskRef = v => `••••${String(v).slice(-4)}`;
 export const maskEmail = e => String(e).replace(/^(.)[^@]*(@.*)$/, '$1***$2');
 
@@ -108,7 +102,6 @@ export function checkClick(d) {
 // A 3D pass bought on this site: the concert, the seat, the buyer's name and email, and the
 // paid order of the access fee. Payment is the only way in: one paid order opens one pass,
 // for one seat, straight away. The ticket itself is bought from the official seller.
-export const MAX_CLICKS = 40;
 export const TAKEN = 'This payment has already opened a 3D pass. Open it from My 3D passes, or contact us.';
 export function checkClaim(d = {}) {
   const eventId = line(d.eventId), v = isConcert(eventId) ? getEvent(eventId) : null;
@@ -126,22 +119,11 @@ export function checkClaim(d = {}) {
   return { claim: { eventId, cat, qty: 1, ...buyer, clicks, route: 'paid', seat, payment } };
 }
 
-// The e-ticket a fan sends with a claim, checked by a person before the 3D view opens.
-// The page sends its name, type and size, with the file itself as a data URL in the demo.
-export const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-export const MAX_PROOF = 4 * 1024 * 1024;
-export function checkProof(f) {
-  const type = line(f.type), size = Number(f.size), name = line(f.name).slice(0, 120);
-  if (!PROOF_TYPES.includes(type) || !Number.isFinite(size) || size <= 0 || size > MAX_PROOF) return null;
-  const data = typeof f.data === 'string' && f.data.startsWith(`data:${type};base64,`) ? f.data : '';
-  return { name, type, size, data };
-}
-
 // The news list, or alerts for one concert.
 export function checkSubscription(d = {}) {
   const mail = email(d.email), kind = line(d.kind), eventId = kind === 'alerts' ? line(d.eventId) : '';
   if (!isEmail(mail)) return no('email', 'Please enter a valid email address.');
-  if (!['newsletter', 'alerts', 'footage', 'tryon'].includes(kind)) return no('kind', 'Unknown list.');
+  if (!['newsletter', 'alerts', 'footage'].includes(kind)) return no('kind', 'Unknown list.');
   if (kind === 'alerts' && !isConcert(eventId)) return no('eventId', 'Choose a concert.');
   return { subscription: { email: mail, kind, eventId } };
 }

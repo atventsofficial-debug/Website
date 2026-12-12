@@ -23,11 +23,6 @@ export const CONFIG = {
   // shop's affiliate program, by shop key (zalora, lazada, tokopedia, shopee, blibli), once it is
   // approved. {url} is the shop page, {sub} the click id, {src} the campaign, {item} the piece.
   // Empty: the button goes straight to the shop and earns nothing.
-  // The free outfit try-on (js/tryon-free.js): the Hugging Face demo of the open-source FASHN
-  // VTON v1.5 model the browser uses while the Worker has no paid AI key. A copy of the demo in
-  // your own Hugging Face account (Duplicate this Space) has its own queue: put its address
-  // here, like 'https://your-name-fashn-vton-1-5.hf.space'. '' turns the free AI off.
-  tryonSpace: 'https://fashn-ai-fashn-vton-1-5.hf.space',
   shopLinks: {
     zalora: '',
     lazada: '',

@@ -224,7 +224,7 @@ async function route() {
   if (r.view !== 'home') stopHero();
   if (r.view !== 'event') stopEventHero();
   if (!inApp) closeViewer();
-  // The try-on page's camera goes off as soon as the fan leaves it.
+  // The try-on page's runway and 3D view stop as soon as the fan leaves it.
   if (r.view !== 'tryon' && prev === 'tryon') import('./tryon.js').then(m => m.stopTryOn()).catch(() => {});
 
   switch (r.view) {

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { sizeFor, stylingFor, checkBody, isNeutral } from '../js/outfit-fit.js';
-import { OUTFITS, outfit } from '../js/outfits.js';
-import { MODELS, posesOf, modelUrl } from '../js/outfit-3d.js';
+import { sizeFor, sizesOf, checkBody } from '../js/outfit-fit.js';
+import { outfit } from '../js/outfits.js';
+import { MODELS, has3d, modelUrl } from '../js/outfit-3d.js';
 import { securityHeaders } from '../scripts/security-headers.mjs';
 
 const tee = { id: 't', cat: 'top', name: 'Tee' };
@@ -22,36 +22,32 @@ test('size: by weight, then height, then fit', () => {
   assert.equal(checkBody({ height: 170, weight: 10 }).field, 'weight');
 });
 
-test('styling: one piece of each other kind, for the fan, never the piece itself', () => {
-  for (const o of OUTFITS) {
-    for (const g of ['m', 'f']) {
-      const list = stylingFor(o, OUTFITS, { g });
-      assert.ok(list.length <= 3);
-      assert.ok(!list.some(p => p.id === o.id));
-      assert.ok(list.every(p => p.g === 'u' || p.g === g));
-      assert.ok(list.every(p => p.cat !== o.cat));
-    }
+test('the size chips: the ladder for the person, one size for hats, and the finder’s answer is on it', () => {
+  assert.deepEqual(sizesOf({ cat: 'hat' }), ['One size']);
+  const men = sizesOf(tee, 'm'), women = sizesOf(tee, 'f');
+  assert.ok(men.length >= 4 && women.length >= 4);
+  assert.ok(women.includes('XS'));
+  for (const [g, body] of [['m', { height: 170, weight: 64 }], ['f', { height: 150, weight: 40 }], ['m', { height: 175, weight: 140, fit: 'loose' }]]) {
+    assert.ok(sizesOf(tee, g).includes(sizeFor(tee, { g, ...body }).size), `${g} ${JSON.stringify(body)}`);
   }
-  const jacket = OUTFITS.find(o => o.cat === 'outer' && o.g !== 'f');
-  const kinds = stylingFor(jacket, OUTFITS, { g: 'm' }).map(p => p.cat);
-  assert.ok(kinds.includes('top') && kinds.includes('hat'));
-  assert.equal(isNeutral({ color: 'Black / white' }), true);
 });
 
-test('3D models: only catalog pieces, files named by pose, every file there', () => {
-  for (const id of Object.keys(MODELS)) {
+test('3D models: only catalog pieces, every file there and packed', () => {
+  assert.ok(MODELS.size > 0);
+  for (const id of MODELS) {
     assert.ok(outfit(id), id);
-    for (const pose of posesOf(id)) {
-      const file = new URL(`../${modelUrl(id, pose)}`, import.meta.url);
-      assert.ok(fs.existsSync(file), `${id} ${pose}`);
-      assert.ok(fs.statSync(file).size < 600 * 1024, `${id} ${pose} is packed`);
-    }
+    assert.ok(has3d(id), id);
+    const file = new URL(`../${modelUrl(id)}`, import.meta.url);
+    assert.ok(fs.existsSync(file), id);
+    assert.ok(fs.statSync(file).size < 600 * 1024, `${id} is packed`);
   }
   assert.equal(modelUrl('adidas-satin-sst'), 'assets/outfit3d/adidas-satin-sst.glb');
   assert.equal(modelUrl('nope'), '');
-  assert.deepEqual(posesOf('nope'), []);
+  assert.equal(has3d('nope'), false);
+  // No model file left behind that the page never asks for.
+  const files = fs.readdirSync(new URL('../assets/outfit3d/', import.meta.url)).filter(f => f.endsWith('.glb'));
+  assert.deepEqual(files.map(f => f.slice(0, -4)).sort(), [...MODELS].sort());
 });
-
 
 test('the CSP lets the 3D viewer decode its models, and still no eval', () => {
   const csp = securityHeaders('.', true)['content-security-policy'];

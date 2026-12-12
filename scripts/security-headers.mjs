@@ -37,16 +37,15 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
   // eval of JavaScript). Their textures are read from blob: addresses made from the file.
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf} https://*.decart.ai`,
+    `script-src 'self' 'wasm-unsafe-eval' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    `img-src 'self' data: blob: https://*.decart.ai https://www.static-src.com https://static-id.zacdn.com${qr}${gaImg}`,
+    `img-src 'self' data: blob: https://www.static-src.com https://static-id.zacdn.com${qr}${gaImg}`,
     // The story video plays in its sheet straight from the recording in memory (js/story.js);
     // the setlist's song previews play straight from Apple or Deezer (worker/preview.mjs).
-    "media-src 'self' blob: https://*.decart.ai https://*.apple.com https://*.dzcdn.net",
-    // The free outfit try-on calls the model's Hugging Face demo from the page (js/tryon-free.js).
-    `connect-src 'self' blob: https://*.hf.space https://*.decart.ai wss://*.decart.ai${ga}${cfReport}`,
-    `frame-src ${pay ? pay + ' ' : ''}https://*.decart.ai`,
+    "media-src 'self' blob: https://*.apple.com https://*.dzcdn.net",
+    `connect-src 'self' blob:${ga}${cfReport}`,
+    `frame-src ${pay || "'none'"}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -57,8 +56,7 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
     'x-frame-options': 'DENY',
-    // The camera for the outfit try-on (#tryon, js/tryon.js), on this site only.
-    'permissions-policy': 'camera=(self "https://anywear.decart.ai"), microphone=(), geolocation=(), payment=()',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
     'cross-origin-opener-policy': 'same-origin',
     'cross-origin-resource-policy': 'same-origin',
     ...(isHttps ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),
