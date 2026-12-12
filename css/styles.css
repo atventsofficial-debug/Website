@@ -3667,10 +3667,8 @@ html.lang-swap body { opacity: .35; }
 
 /* =====================================================================
    Try the look (#tryon, js/tryon.js): six real people from the shops' own photos walk a
-   fashion-show runway in a dark hall. The one in front is lit at the end of the runway, the next
-   ones wait up it, smaller and dimmer. Three finishes for the runway while we pick one
-   (.tl[data-runway]): garis, light lines along its edges; kaca, a glass floor that mirrors the
-   looks; putih, a white runway. The open look comes forward with a numbered dot on each piece;
+   fashion-show runway in a dark hall, a strip of light along each edge. The one in front is lit
+   at the near end, the next ones wait up the runway, smaller and dimmer. The open look comes forward with a numbered dot on each piece;
    Turn around shows the shop's own photos of it from the side and the back; In this look lists
    the pieces, each with a button to its shop.
    ===================================================================== */
@@ -3682,26 +3680,15 @@ html.lang-swap body { opacity: .35; }
 .tl-stage { position: relative; min-width: 0; overflow: hidden; overflow: clip; outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 
 /* ---------- the runway ----------
-   Drawn in js/tryon.js (runway): a soft light at the far end, the runway, a sheen down its
-   middle, and its two edges with a glow. Each finish fills them its own way. */
+   Drawn in js/tryon.js (runway): a soft light at the far end, the runway, and a strip of light
+   along each edge with a soft glow round it. */
 .tl-scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .tl-walk { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The front of the runway falls into the dark, so the controls along the bottom sit on black. */
 .tl-scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18%; background: linear-gradient(0deg, var(--frame) 12%, transparent); }
-.tl-walk .walk { fill: url(#tl-wk-dark); }
-.tl-walk .sheen, .tl-walk .glow { display: none; }
 .tl-walk :is(.edge, .glow) { fill: none; vector-effect: non-scaling-stroke; }
-/* Light lines: a strip of light along each edge, brightest at the front. */
-.tl[data-runway="garis"] .tl-walk .edge { stroke: url(#tl-wk-led); stroke-width: 2; }
-.tl[data-runway="garis"] .tl-walk .glow { display: inline; stroke: url(#tl-wk-led); stroke-width: 10; opacity: .22; filter: blur(5px); }
-/* Glass floor: a dark glossy runway with a sheen down the middle, mirroring the looks. */
-.tl[data-runway="kaca"] .tl-walk .walk { fill: url(#tl-wk-glass); }
-.tl[data-runway="kaca"] .tl-walk .sheen { display: inline; }
-.tl[data-runway="kaca"] .tl-walk .edge { stroke: rgba(255, 255, 255, .14); stroke-width: 1; }
-/* White runway: lit from the front, matte, each look with its own shadow. */
-.tl[data-runway="putih"] { --tl-low: 168, 170, 178; }
-.tl[data-runway="putih"] .tl-walk .walk { fill: url(#tl-wk-white); }
-.tl[data-runway="putih"] .tl-walk .edge { stroke: rgba(0, 0, 0, .35); stroke-width: 1.5; }
+.tl-walk .edge { stroke-width: 2; }
+.tl-walk .glow { stroke-width: 10; opacity: .22; filter: blur(5px); }
 
 /* ---------- the page's title, and in its place the open look's number and name ---------- */
 .tl-head, .tl-lookhead { position: absolute; z-index: 20; top: 40px; left: 40px; transition: opacity .3s; }
@@ -3742,11 +3729,6 @@ html.lang-swap body { opacity: .35; }
 /* The look reflected in the runway under its feet, fading fast. */
 .tl-mirror { position: absolute; left: 0; top: 100%; width: 100%; height: 100%; transform: scaleY(-1); opacity: .16; filter: blur(1.5px); pointer-events: none;
   -webkit-mask-image: linear-gradient(0deg, #000 0%, transparent 24%); mask-image: linear-gradient(0deg, #000 0%, transparent 24%); }
-.tl[data-runway="kaca"] .tl-mirror { opacity: .36; filter: blur(.6px); }
-.tl[data-runway="putih"] .tl-mirror { display: none; }
-/* On the white runway the looks waiting up it stay lit, and each stands in its own shadow. */
-.tl[data-runway="putih"] .tl-look { filter: blur(var(--b, 0)) brightness(calc(.55 + var(--l, 1) * .45)); }
-.tl[data-runway="putih"] .tl-look::after { background: radial-gradient(22% 30% at 50% 50%, rgba(0, 0, 0, .55), rgba(0, 0, 0, 0) 80%), radial-gradient(48% 46% at 50% 50%, rgba(0, 0, 0, .22), rgba(0, 0, 0, 0) 75%); }
 .tl-look.is-front .tl-fig { cursor: zoom-in; }
 .tl-stage.is-open .tl-fig { cursor: default; }
 .tl-fig:focus-visible { outline: 2px solid var(--text); outline-offset: 6px; border-radius: 8px; }
@@ -3872,14 +3854,6 @@ html.lang-swap body { opacity: .35; }
 .tl-aff { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-mute); }
 .tl-aff a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
-/* ---------- picking a runway (only while we choose one) ---------- */
-.tl-switch { position: absolute; z-index: 60; top: 16px; right: calc(360px + 20px); display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; background: rgba(18, 15, 14, .94); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
-.tl-switch button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; font: 500 13px/1 var(--font); color: var(--tl-soft); cursor: pointer; transition: background .15s, color .15s; }
-.tl-switch button b { font: 400 12px/1 var(--mono); color: var(--tl-mute); }
-.tl-switch button:hover { color: var(--text); }
-.tl-switch button[aria-pressed="true"] { background: var(--text); color: #111; }
-.tl-switch button[aria-pressed="true"] b { color: #6b625c; }
-
 @media (max-width: 900px) {
   .tl { grid-template-columns: minmax(0, 1fr); height: auto; }
   .tl-stage { height: min(80svh, 660px); }
@@ -3903,8 +3877,6 @@ html.lang-swap body { opacity: .35; }
   .tl-row { grid-template-columns: 72px minmax(0, 1fr) 22px; gap: 12px; }
   .tl-pic { width: 72px; height: 72px; }
   .tl-foot { padding: 16px 20px 24px; }
-  .tl-switch { position: static; order: -1; justify-self: center; margin: 4px 0 12px; box-shadow: none; }
-  .tl-switch button { padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: none; }

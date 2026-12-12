@@ -1,9 +1,7 @@
 // #tryon: Try the look. Six looks, real people from the shops' own photos (js/looks.js), walk a
 // fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
-// two wait up it, smaller and dimmer, and the line moves on to the next look by itself. Three
-// finishes for the runway, picked with the switch at the top while we choose one (RUNWAYS):
-// light lines along its edges, a glass floor that mirrors the looks, or a white runway. Tap the
-// look in front to open it: it comes forward with a numbered dot on each piece in the photo, and
+// two wait up it, smaller and dimmer, and the line moves on to the next look by itself. A strip
+// of light runs along each edge of the runway, brightest at the front. Tap the look in front to open it: it comes forward with a numbered dot on each piece in the photo, and
 // Turn around shows the shop's own photos of the same person from the side and the back
 // (js/looks.js, turn). On the right, In this look: its pieces (js/outfits.js), each with the
 // sizes the shop sells (and the one to take from the fan's height and weight, js/outfit-fit.js),
@@ -22,10 +20,8 @@ const CLICKS = 'atv-outfit-clicks';
 // the fan touched it.
 const STEP = 5000, IDLE = 12000;
 
-const RUNWAYS = [['garis', 'Light lines'], ['kaca', 'Glass floor'], ['putih', 'White runway']];
-const RUNWAY_KEY = 'atv-tl-runway';
 const SIDES = { front: 'Front view', side: 'Side view', back: 'Back view' };
-const ui = { at: 0, open: false, turn: -1, piece: '', fitFor: '', runway: 'garis', body: { height: '', weight: '', fit: 'regular' }, bound: false };
+const ui = { at: 0, open: false, turn: -1, piece: '', fitFor: '', body: { height: '', weight: '', fit: 'regular' }, bound: false };
 let timer = 0, viewer = null, viewerLoading = null, toastTimer = 0, swiped = false;
 
 const el = id => document.getElementById(id);
@@ -43,12 +39,6 @@ export function renderTryOn() {
   if (!root) return;
   if (!ui.bound) {
     try { Object.assign(ui.body, JSON.parse(localStorage.getItem(BODY_KEY) || '{}')); } catch { /* ignore */ }
-    const asked = new URLSearchParams(location.search).get('runway');
-    let kept = '';
-    try { kept = localStorage.getItem(RUNWAY_KEY) || ''; } catch { /* ignore */ }
-    const known = k => RUNWAYS.some(([r]) => r === k);
-    ui.runway = known(asked) ? asked : known(kept) ? kept : 'garis';
-    root.dataset.runway = ui.runway;
     root.innerHTML = shell();
     bind(root);
     ui.bound = true;
@@ -74,7 +64,7 @@ function shell() {
       </div>
       <button type="button" class="tl-x" id="tl-close" aria-label="Back to the runway">${icon('i-x')}</button>
       <ul class="tl-run" id="tl-run">${LOOKS.map((l, i) => `<li class="tl-look" data-i="${i}" style="aspect-ratio:${l.size[0]} / ${l.size[1]}">
-          <button type="button" class="tl-fig" data-look="${i}" aria-label="Look ${two(i + 1)}: ${esc(l.name)}" style="--photo:url('${photoOf(l)}')">
+          <button type="button" class="tl-fig" data-look="${i}" aria-label="Look ${two(i + 1)}: ${esc(l.name)}" style="--photo:url('${new URL(photoOf(l), document.baseURI).href}')">
             <img src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" draggable="false" decoding="async">
             <span class="tl-shade"></span>
           </button>
@@ -109,30 +99,25 @@ function shell() {
         <a class="tl-golook" id="tl-golook" target="_blank" rel="sponsored noopener">Shop the piece in the photo ${icon('i-out')}</a>
         <p class="tl-aff">Each piece is bought on its shop’s own page. Some links earn us a commission; the price stays the same. <a href="#disclosure">How we earn</a></p>
       </div>
-    </aside>
-    <nav class="tl-switch" aria-label="Runway">${RUNWAYS.map(([k, name], n) => `<button type="button" data-runway="${k}" aria-pressed="${k === ui.runway}"><b>${n + 1}</b>${name}</button>`).join('')}</nav>`;
+    </aside>`;
 }
 
 // ---------------------------------------------------------------- the runway
 
-// The runway running back to a soft light at the far end, the floor in front lit. Every finish
-// is drawn; the page's runway decides which shows (css: .tl[data-runway]).
+// The runway running back to a soft light at the far end, a strip of light along each edge,
+// brightest at the front, with a soft glow round it.
 function runway() {
   const g = (id, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="1000">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
   return `<svg class="tl-walk" viewBox="0 0 1000 1000" preserveAspectRatio="none">
     <defs>
       <radialGradient id="tl-wk-end"><stop offset="0" stop-color="#dfe6ff" stop-opacity=".3"/><stop offset=".5" stop-color="#dfe6ff" stop-opacity=".08"/><stop offset="1" stop-color="#dfe6ff" stop-opacity="0"/></radialGradient>
-      ${g('tl-wk-dark', [[0, '#1f2026'], [0.45, '#15161a'], [1, '#0f0f12']])}
-      ${g('tl-wk-glass', [[0, '#272931'], [0.5, '#121318'], [1, '#0a0a0c']])}
-      ${g('tl-wk-white', [[0, '#4d4e54'], [0.3, '#8a8b91'], [1, '#d2d2d6']])}
+      ${g('tl-wk-floor', [[0, '#1f2026'], [0.45, '#15161a'], [1, '#0f0f12']])}
       ${g('tl-wk-led', [[0, '#e8eeff', 0.06], [0.5, '#e8eeff', 0.5], [1, '#e8eeff', 0.95]])}
-      ${g('tl-wk-sheen', [[0, '#fff', 0], [0.22, '#fff', 0.08], [0.7, '#fff', 0.02], [1, '#fff', 0]])}
     </defs>
     <ellipse class="end" cx="500" cy="300" rx="260" ry="170" fill="url(#tl-wk-end)"/>
-    <path class="walk" d="M452 300H548L910 1000H90Z"/>
-    <path class="sheen" d="M480 300H520L690 1000H310Z" fill="url(#tl-wk-sheen)"/>
-    <path class="glow" d="M452 300L90 1000M548 300L910 1000"/>
-    <path class="edge" d="M452 300L90 1000M548 300L910 1000"/>
+    <path class="walk" d="M452 300H548L910 1000H90Z" fill="url(#tl-wk-floor)"/>
+    <path class="glow" d="M452 300L90 1000M548 300L910 1000" stroke="url(#tl-wk-led)"/>
+    <path class="edge" d="M452 300L90 1000M548 300L910 1000" stroke="url(#tl-wk-led)"/>
   </svg>`;
 }
 
@@ -350,14 +335,6 @@ function bind(root) {
   root.addEventListener('click', e => {
     if (swiped) { swiped = false; return; }
     const t = e.target;
-    const sw = t.closest('.tl-switch [data-runway]');
-    if (sw) {
-      ui.runway = sw.dataset.runway;
-      root.dataset.runway = ui.runway;
-      try { localStorage.setItem(RUNWAY_KEY, ui.runway); } catch { /* ignore */ }
-      root.querySelectorAll('.tl-switch [data-runway]').forEach(b => b.setAttribute('aria-pressed', String(b === sw)));
-      return;
-    }
     const shop = t.closest('[data-shop]');
     if (shop) { recordShop(shop.dataset.shop, shop.href); return; }
     if (t.closest('#tl-close3d')) { close3d(); return; }

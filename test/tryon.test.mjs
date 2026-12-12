@@ -131,3 +131,18 @@ test('the page asks for no camera, microphone or outside try-on service', () => 
   assert.match(h['permissions-policy'], /microphone=\(\)/);
   assert.doesNotMatch(h['content-security-policy'], /decart|hf\.space|fashn|generativelanguage/);
 });
+
+// ---------------------------------------------------------------- the page script
+
+test('the try-on page calls only functions it declares or imports', () => {
+  const src = fs.readFileSync(path.join(root, 'js/tryon.js'), 'utf8');
+  const known = new Set();
+  for (const [, names] of src.matchAll(/^import \{([^}]+)\}/gm)) names.split(',').forEach(n => known.add(n.trim()));
+  for (const [, n] of src.matchAll(/\bfunction (\w+)\s*\(/g)) known.add(n);
+  for (const [, n] of src.matchAll(/\bconst (\w+) = (?:\([^)]*\)|\w+) =>/g)) known.add(n);
+  // A call standing on its own line, like `paint();`, is one of the page's own steps.
+  const calls = [...src.matchAll(/^\s+(?:return |if \([^)]*\) )?([a-z]\w*)\([^()]*\);/gm)].map(m => m[1]);
+  assert.ok(calls.length > 10);
+  const missing = [...new Set(calls)].filter(n => !known.has(n) && !['clearTimeout', 'setTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia', 'fetch'].includes(n));
+  assert.deepEqual(missing, []);
+});
