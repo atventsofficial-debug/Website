@@ -1,50 +1,29 @@
-// #tryon: try an outfit on in front of the camera. The catalog is on the left (Men / Women,
-// then Tops, Outerwear, Hats), the camera on the right. Drag a piece onto yourself (or tap it):
-// the camera's picture is taken at that moment and goes to the Worker (worker/tryon.mjs), which
-// has an image AI put the garment on and sends the picture back. Another piece goes on top of
-// the last picture, so a cap and a jacket can be worn together; "Back to camera" starts again.
+// #tryon: the outfit rack. The catalog is on the left (Men / Women, then Tops, Outerwear,
+// Dresses, Hats); on the right the piece picked, in 3D, turning on its own: drag to see it from
+// every side, and switch between its poses (js/outfit-3d.js, js/outfit-viewer.js). Until a
+// piece has its model, its shop picture shows instead. Under it: the size to take, from the
+// fan's height, weight and fit, and the pieces from the rack that go with it (js/outfit-fit.js).
 // Each piece has a Shop button: the shop's page through its affiliate link (js/outfits.js).
 //
-// Until the Worker has a paid AI key it answers { demo: true }. The page then uses the free
-// open-source model on Hugging Face straight from the browser (js/tryon-free.js). When that is
-// out of free time, busy, or the piece is a hat, the page lays the drawing over the photo
-// itself, marked as a preview, so the flow still works end to end.
-import { CATS, SHOPS, catsFor, outfit, outfitsFor, buyLink, imgOf } from './outfits.js';
-import { $, esc, icon, state, toast, campaign, bindSubscribe } from './ui.js';
-import { FREE_SPACE, FreeError, freeFits, freeTryOn } from './tryon-free.js';
-
-// The live try-on is locked (coming soon) until Anywear's queue or a paid key works. The rack
-// and the shop links stay open: tapping a piece shows it under the box with its Shop button.
-const LOCKED = false;
-// false: only Anywear does the try-on; the old camera and free AI path stay off.
-// true: the AI photo try-on (camera or photo, then FASHN) and Anywear is not loaded, as its
-// live queue at Decart did not start for fans (December 2026).
-const LIVE_FALLBACK = true;
+// It replaced the camera try-on (December 2026): the AI pictures from a fan's camera were not
+// good enough to sell from.
+import { CATS, SHOPS, OUTFITS, catsFor, outfit, outfitsFor, buyLink, imgOf } from './outfits.js';
+import { esc, icon, state, toast, campaign } from './ui.js';
+import { POSES, posesOf, modelUrl } from './outfit-3d.js';
+import { sizeFor, stylingFor } from './outfit-fit.js';
 
 const G_KEY = 'atv-outfit-g';
+const BODY_KEY = 'atv-outfit-body';
 const CLICKS = 'atv-outfit-clicks';
-const MAX_SIDE = 1024;
 
-const ui = { g: 'm', cat: 'all', bound: false };
-const cam = { pick: '', counting: false, stream: null, mode: 'off', base: null, photo: null, item: null, worn: [], ghosts: [], via: '', freeFails: 0, busy: false, t: 0 };
-// via: '' ask the Worker first · 'free' the Hugging Face model · 'preview' drawings only
+const ui = { g: 'm', cat: 'all', item: '', pose: '', bound: false, body: { height: '', weight: '', fit: 'regular' } };
+let viewer = null, viewerLoading = null;
 
 const el = id => document.getElementById(id);
-// Seconds on the timer before the camera takes the picture for the AI try-on.
-const COUNTDOWN = 5;
+const rp = n => `Rp${Number(n).toLocaleString('id-ID')}`;
+const title = o => [o.brand, o.name].filter(Boolean).join(' ');
 
 // ---------------------------------------------------------------- render
-
-// Anywear (anywear.decart.ai): a live camera try-on that puts a Try-On button on each piece in
-// the rack. Loaded only from this page; the stylesheet hides it on every other page.
-const ANYWEAR = 'https://anywear.decart.ai/widget/latest/anywear.js?domain=atvents.com';
-function anywear() {
-  if (!document.querySelector('script[data-anywear]')) {
-    const s = document.createElement('script');
-    s.src = ANYWEAR; s.async = true; s.dataset.anywear = '';
-    document.body.appendChild(s);
-  }
-}
 
 // The category chips sit on one line; when they don't fit, they scroll sideways and a small
 // arrow on the right shows there is more (a tap on it scrolls on).
@@ -65,20 +44,23 @@ function bindCats() {
 export function renderTryOn() {
   const root = el('to-root');
   if (!root) return;
-  if (!LOCKED && !LIVE_FALLBACK) anywear();
-  root.toggleAttribute('data-locked', LOCKED);
   queueMicrotask(() => { bindCats(); catsEdge(); });
   if (!ui.bound) {
     try { const g = localStorage.getItem(G_KEY); if (g === 'm' || g === 'f') ui.g = g; } catch { /* ignore */ }
+    try { Object.assign(ui.body, JSON.parse(localStorage.getItem(BODY_KEY) || '{}')); } catch { /* ignore */ }
     root.innerHTML = shell();
     bind(root);
     ui.bound = true;
   }
+  if (!ui.item || !visible(ui.item)) ui.item = outfitsFor(ui.g, ui.cat)[0]?.id || '';
   paintShop();
   paintStage();
 }
 
+const visible = id => outfitsFor(ui.g, ui.cat).some(o => o.id === id);
+
 function shell() {
+  const b = ui.body;
   return `<div class="to-shop">
       <div class="to-filters">
         <div class="to-seg" role="group" aria-label="Who it’s for">
@@ -92,45 +74,25 @@ function shell() {
       <ul class="to-grid" id="to-grid"></ul>
     </div>
     <div class="to-side">
-      <div class="to-stage" id="to-stage" data-mode="off">
-        <video id="to-video" playsinline muted autoplay></video>
-        <img class="to-shot" id="to-shot" alt="">
-        <div class="to-ghosts" id="to-ghosts" aria-hidden="true"></div>
-        <div class="to-count" id="to-count" role="status" aria-live="assertive" hidden><b id="to-count-n"></b><small>Get into position: stand back so your top half fits, face the camera</small></div>
-        <div class="to-scan" aria-hidden="true"></div>
-        <div class="to-off" id="to-off">
-          <span class="to-off-ic">${icon('i-camera')}</span>
-${LOCKED ? `<div class="to-soon">
-          <span class="soon-tag">Coming soon</span>
-          <b>See it on you, live</b>
-          <p>Trying pieces on with your camera opens soon. Leave your email and we write once, when it does.</p>
-          <form class="news-field" id="tryon-form" novalidate>
-            <input name="email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email">
-            <button class="btn btn-coral" type="submit">Notify me</button>
-            <p class="form-msg" id="tryon-msg" role="status" hidden></p>
-          </form>
-          </div>
-          <p class="to-err" id="to-err" role="alert" hidden></p>` : `<b>See it on you</b>
-          <p>Pick a piece from the rack, then turn on your camera.</p>
-          <button class="btn btn-coral" type="button" id="to-start">Turn on camera</button>
-          ${LIVE_FALLBACK ? `<label class="btn btn-line btn-sm to-filebtn">Use a photo<input type="file" id="to-file" accept="image/*" hidden></label>` : ''}
-          <p class="to-err" id="to-err" role="alert" hidden></p>`}
-        </div>
-        <div class="to-drop" aria-hidden="true"><span>Drop it on you</span></div>
-        <p class="to-hint" id="to-hint">Tap a piece to try it on</p>
-        <div class="to-busy" id="to-busy" role="status" aria-live="polite">
-          <img id="to-busy-img" alt="">
-          <b>Changing your outfit…</b>
-          <small id="to-busy-t">Hold still</small>
-        </div>
-        <div class="to-tools" id="to-tools">
-          <button type="button" class="to-tool" id="to-reset">${icon('i-back')}<span>Back to camera</span></button>
-          <button type="button" class="to-tool" id="to-hold" aria-label="Hold to see the photo before">${icon('i-compare')}<span>Hold: before</span></button>
-          <button type="button" class="to-tool" id="to-save">${icon('i-download')}<span>Save</span></button>
-        </div>
-        <span class="to-badge" id="to-badge" hidden>Preview · the AI picture is not ready, try again in a moment</span>
+      <div class="to-stage to-3d" id="to-stage">
+        <div class="to-canvas" id="to-canvas" aria-hidden="true"></div>
+        <img class="to-photo" id="to-photo" alt="" referrerpolicy="no-referrer" hidden>
+        <span class="to-chip" id="to-chip" hidden></span>
+        <div class="to-poses" id="to-poses" role="group" aria-label="Pose" hidden></div>
+        <p class="to-hint" id="to-hint" hidden>${icon('i-reset')}<span>Drag to turn it all the way round</span></p>
+        <div class="to-loading" id="to-loading" role="status" hidden><span></span>Loading the 3D model…</div>
       </div>
-      <div class="to-wear" id="to-wear" hidden></div>
+      <div class="to-wear" id="to-wear"></div>
+      <form class="to-size" id="to-size" novalidate>
+        <p class="eyebrow">Find your size</p>
+        <div class="to-size-row">
+          <label><span>Height</span><input name="height" type="number" inputmode="numeric" min="120" max="230" placeholder="170" value="${esc(String(b.height || ''))}"><i>cm</i></label>
+          <label><span>Weight</span><input name="weight" type="number" inputmode="numeric" min="30" max="250" placeholder="65" value="${esc(String(b.weight || ''))}"><i>kg</i></label>
+          <label><span>Fit</span><select name="fit"><option value="regular"${b.fit !== 'loose' ? ' selected' : ''}>Regular</option><option value="loose"${b.fit === 'loose' ? ' selected' : ''}>Oversized</option></select></label>
+        </div>
+        <p class="to-size-out" id="to-size-out" role="status" aria-live="polite"></p>
+      </form>
+      <div class="to-style" id="to-style"></div>
     </div>`;
 }
 
@@ -141,42 +103,84 @@ function paintShop() {
   document.querySelectorAll('.to-cat').forEach(b => { b.hidden = !cats.includes(b.dataset.cat); b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)); });
   catsEdge();
   el('to-grid').innerHTML = outfitsFor(ui.g, ui.cat).map(o => `<li>
-      <button type="button" class="to-item${cam.worn.includes(o.id) ? ' is-on' : ''}" data-item="${o.id}" aria-label="${LOCKED ? 'Pick' : 'Try on'}: ${esc([o.brand, o.name].filter(Boolean).join(' '))}, ${esc(o.color)}">
-        <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer"></span>
-        <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small>${o.price ? `<span class="to-price">Rp${Number(o.price).toLocaleString('id-ID')}</span>` : ''}</span>
+      <button type="button" class="to-item${o.id === ui.item ? ' is-on' : ''}" data-item="${o.id}" aria-pressed="${o.id === ui.item}" aria-label="See in 3D: ${esc(title(o))}, ${esc(o.color)}">
+        <span class="to-pic"><img src="${esc(imgOf(o))}" alt="" loading="lazy" width="320" height="320" draggable="false" referrerpolicy="no-referrer">${posesOf(o.id).length ? '<span class="to-3dtag">3D</span>' : ''}</span>
+        <span class="to-item-tx">${o.brand ? `<em>${esc(o.brand)}</em>` : ''}<b>${esc(o.name)}</b><small>${esc(o.color)} · ${esc(SHOPS[o.shop]?.name || '')}</small>${o.price ? `<span class="to-price">${rp(o.price)}</span>` : ''}</span>
       </button>
     </li>`).join('');
 }
 
+// The piece picked, in 3D when it has a model, else its picture.
 function paintStage() {
-  const s = el('to-stage');
-  if (!s) return;
-  s.dataset.mode = cam.mode;
-  s.classList.toggle('is-busy', cam.busy);
-  s.classList.toggle('is-photo', !cam.stream && !!cam.photo);
-  el('to-badge').hidden = !(cam.ghosts.length && cam.mode === 'result');
-  const shot = el('to-shot');
-  const showShot = cam.mode === 'result' || cam.busy || (!cam.stream && cam.photo);
-  shot.hidden = !showShot;
-  if (showShot) {
-    const src = cam.busy ? cam.base : cam.mode === 'result' ? cam.result : cam.photo;
-    if (src && shot.getAttribute('src') !== src) shot.src = src;
-  }
-  el('to-ghosts').hidden = !(cam.ghosts.length && cam.mode === 'result');
-  paintWear();
-  document.querySelectorAll('.to-item').forEach(b => b.classList.toggle('is-on', cam.worn.includes(b.dataset.item)));
+  const o = outfit(ui.item);
+  document.querySelectorAll('.to-item').forEach(b => { const on = b.dataset.item === ui.item; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  const poses = o ? posesOf(o.id) : [];
+  if (!poses.includes(ui.pose)) ui.pose = poses[0] || '';
+  const has3d = !!poses.length;
+  const photo = el('to-photo');
+  photo.hidden = has3d || !o;
+  if (o && !has3d && photo.getAttribute('src') !== imgOf(o, true)) photo.src = imgOf(o, true);
+  el('to-canvas').hidden = !has3d;
+  el('to-hint').hidden = !has3d;
+  const chip = el('to-chip');
+  chip.hidden = !o;
+  chip.textContent = has3d ? '360°' : '3D model coming soon';
+  chip.classList.toggle('is-soon', !has3d);
+  const pz = el('to-poses');
+  pz.hidden = poses.length < 2;
+  pz.innerHTML = poses.map(p => `<button type="button" data-pose="${esc(p)}" aria-pressed="${p === ui.pose}">${esc(POSES[p] || p)}</button>`).join('');
+  if (has3d) show3d(modelUrl(o.id, ui.pose));
+  else viewer?.clear();
+  paintWear(o);
+  paintSize(o);
+  paintStyle(o);
 }
 
-// Under the camera: what is on, each with its shop button.
-function paintWear() {
+async function show3d(url) {
+  const load = el('to-loading');
+  load.hidden = false;
+  try {
+    if (!viewer) {
+      viewerLoading ||= import('./outfit-viewer.js').then(m => m.createViewer(el('to-canvas')));
+      viewer = await viewerLoading;
+    }
+    await viewer.show(url);
+  } catch {
+    toast('The 3D model did not load. Showing the picture instead.');
+    const o = outfit(ui.item);
+    if (o) { el('to-canvas').hidden = true; el('to-hint').hidden = true; const p = el('to-photo'); p.src = imgOf(o, true); p.hidden = false; }
+  } finally {
+    load.hidden = true;
+  }
+}
+
+function paintWear(o) {
   const box = el('to-wear');
-  const on = cam.worn.map(outfit).filter(Boolean);
-  box.hidden = !on.length;
-  if (!on.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<p class="eyebrow">${LOCKED ? 'Your pick' : 'You’re wearing'}</p><ul>${on.map(o => `<li>
-      <img src="${esc(imgOf(o))}" alt="" width="64" height="64" referrerpolicy="no-referrer">
-      <span class="to-wear-tx"><b>${esc([o.brand, o.name].filter(Boolean).join(' '))}</b><small>${esc(o.color)}${o.price ? ` · Rp${Number(o.price).toLocaleString('id-ID')}` : ''}</small></span>
+  if (!o) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="to-wear-main">
+      <span class="to-wear-tx"><em>${esc(o.brand || '')}</em><b>${esc(o.name)}</b><small>${esc(o.color)}${o.price ? ` · ${rp(o.price)}` : ''}</small></span>
       <a class="btn btn-coral btn-sm" href="${esc(shopHref(o))}" target="_blank" rel="sponsored noopener" data-shop="${o.id}">Shop on ${esc(SHOPS[o.shop]?.name || 'the shop')}</a>
+    </div>`;
+}
+
+function paintSize(o) {
+  const out = el('to-size-out');
+  if (!out) return;
+  const b = ui.body;
+  if (o?.cat === 'hat') { const s = sizeFor(o); out.innerHTML = `<b>${esc(s.size)}</b> <span>${esc(s.note)}</span>`; return; }
+  if (!b.height || !b.weight) { out.innerHTML = '<span>Add your height and weight to see the size to take.</span>'; return; }
+  const s = sizeFor(o, { g: ui.g, ...b });
+  out.innerHTML = s.error ? `<span class="is-err">${esc(s.error)}</span>` : `Take <b>${esc(s.size)}</b> <span>${esc(s.note)}</span>`;
+}
+
+function paintStyle(o) {
+  const box = el('to-style');
+  const list = o ? stylingFor(o, OUTFITS, { g: ui.g }) : [];
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<p class="eyebrow">Wear it with</p><ul>${list.map(p => `<li>
+      <button type="button" class="to-style-pic" data-item="${p.id}" aria-label="See ${esc(title(p))} in 3D"><img src="${esc(imgOf(p))}" alt="" width="96" height="96" loading="lazy" referrerpolicy="no-referrer"></button>
+      <span class="to-wear-tx"><b>${esc(title(p))}</b><small>${esc(p.color)}${p.price ? ` · ${rp(p.price)}` : ''}</small></span>
+      <a class="btn btn-line btn-sm" href="${esc(shopHref(p))}" target="_blank" rel="sponsored noopener" data-shop="${p.id}">Shop</a>
     </li>`).join('')}</ul>`;
 }
 
@@ -184,7 +188,7 @@ function paintWear() {
 
 const clickId = () => [...crypto.getRandomValues(new Uint8Array(9))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 function shopHref(o) {
-  return buyLink(o, { links: state.cfg.shopLinks || {}, sub: `o-${clickId()}`, src: campaign()?.src || 'tryon' });
+  return buyLink(o, { links: state.cfg?.shopLinks || {}, sub: `o-${clickId()}`, src: campaign()?.src || 'tryon' });
 }
 function recordShop(id, href) {
   try {
@@ -197,414 +201,42 @@ function recordShop(id, href) {
 
 // ---------------------------------------------------------------- events
 
+function pick(id) {
+  if (!outfit(id)) return;
+  ui.item = id;
+  if (!visible(id)) { ui.cat = 'all'; paintShop(); }
+  paintStage();
+  const stage = el('to-stage');
+  if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 function bind(root) {
   root.addEventListener('click', e => {
     const g = e.target.closest('[data-g]');
-    if (g) { ui.g = g.dataset.g; try { localStorage.setItem(G_KEY, ui.g); } catch { /* ignore */ } paintShop(); return; }
+    if (g) { ui.g = g.dataset.g; try { localStorage.setItem(G_KEY, ui.g); } catch { /* ignore */ } renderTryOn(); return; }
     const c = e.target.closest('[data-cat]');
-    if (c) { ui.cat = c.dataset.cat; paintShop(); return; }
+    if (c) { ui.cat = c.dataset.cat; renderTryOn(); return; }
     const shop = e.target.closest('[data-shop]');
     if (shop) { recordShop(shop.dataset.shop, shop.href); return; }
-    const item = e.target.closest('.to-item');
-    if (item && !drag.moved) tryItem(item.dataset.item);
+    const pose = e.target.closest('[data-pose]');
+    if (pose) { ui.pose = pose.dataset.pose; paintStage(); return; }
+    const item = e.target.closest('[data-item]');
+    if (item) pick(item.dataset.item);
   });
-  if (LOCKED) bindSubscribe(el('tryon-form'), { kind: 'tryon', done: 'You’re on the list. We write once, when try-on opens.' }, el('tryon-msg'));
-  el('to-start')?.addEventListener('click', () => {
-    if (LIVE_FALLBACK) { startCamera().then(() => { if (cam.pick && cam.stream) tryItem(cam.pick); }); return; }
-    const first = document.querySelector('.to-item[data-item]'); if (first) tryItem(first.dataset.item);
-  });
-  el('to-file')?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) usePhoto(f); e.target.value = ''; });
-  el('to-reset').addEventListener('click', backToCamera);
-  el('to-save').addEventListener('click', save);
-  const hold = el('to-hold');
-  const before = on => { if (cam.mode !== 'result') return; el('to-shot').src = on ? cam.first : cam.result; el('to-stage').classList.toggle('is-before', on); el('to-ghosts').hidden = on || !cam.ghosts.length; };
-  hold.addEventListener('pointerdown', () => before(true));
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => hold.addEventListener(t, () => before(false)));
-  if (!LOCKED) bindDrag(root);
+  const form = el('to-size');
+  const read = () => {
+    const f = new FormData(form);
+    ui.body = { height: String(f.get('height') || ''), weight: String(f.get('weight') || ''), fit: f.get('fit') === 'loose' ? 'loose' : 'regular' };
+    try { localStorage.setItem(BODY_KEY, JSON.stringify(ui.body)); } catch { /* ignore */ }
+    paintSize(outfit(ui.item));
+  };
+  form.addEventListener('input', read);
+  form.addEventListener('submit', e => { e.preventDefault(); read(); });
 }
 
-// Drag with the mouse or a pen: the piece follows the pointer and goes on when it is let go
-// over the camera. On a touch screen the grid has to scroll, so a tap puts it on.
-const drag = { id: '', ghost: null, x: 0, y: 0, moved: false };
-function bindDrag(root) {
-  root.addEventListener('pointerdown', e => {
-    const item = e.target.closest('.to-item');
-    if (!item || e.pointerType === 'touch' || e.button !== 0) return;
-    drag.id = item.dataset.item; drag.x = e.clientX; drag.y = e.clientY; drag.moved = false;
-  });
-  window.addEventListener('pointermove', e => {
-    if (!drag.id) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
-    if (!drag.moved) {
-      drag.moved = true;
-      drag.ghost = document.createElement('img');
-      drag.ghost.className = 'to-flying';
-      drag.ghost.src = imgOf(outfit(drag.id) || { id: drag.id });
-      drag.ghost.alt = '';
-      document.body.append(drag.ghost);
-      document.body.classList.add('to-dragging');
-    }
-    drag.ghost.style.transform = `translate(${e.clientX - 56}px, ${e.clientY - 56}px)`;
-    el('to-stage').classList.toggle('is-over', overStage(e));
-  });
-  window.addEventListener('pointerup', e => {
-    if (!drag.id) return;
-    const id = drag.id, moved = drag.moved, hit = overStage(e);
-    drag.id = '';
-    drag.ghost?.remove(); drag.ghost = null;
-    document.body.classList.remove('to-dragging');
-    el('to-stage')?.classList.remove('is-over');
-    if (moved && hit) tryItem(id);
-    // The click that follows a drag is not a tap.
-    if (moved) setTimeout(() => { drag.moved = false; }, 0);
-  });
-}
-const overStage = e => { const r = el('to-stage').getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
-
-// ---------------------------------------------------------------- camera
-
-async function startCamera() {
-  const err = el('to-err');
-  err.hidden = true;
-  if (!navigator.mediaDevices?.getUserMedia) { showErr('This browser cannot open the camera here. Use a photo instead.'); return; }
-  try {
-    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-  } catch (e) {
-    showErr(e?.name === 'NotAllowedError'
-      ? 'The camera is blocked. Allow it in the address bar, or use a photo instead.'
-      : 'No camera was found. Use a photo instead.');
-    return;
-  }
-  const v = el('to-video');
-  v.srcObject = cam.stream;
-  await v.play().catch(() => {});
-  cam.photo = null;
-  cam.mode = 'live';
-  paintStage();
-}
-// The timer over the camera: big numbers counting down. False when the camera went off meanwhile.
-async function countdown(n) {
-  const box = el('to-count'), num = el('to-count-n');
-  if (!box) return true;
-  cam.counting = true;
-  el('to-stage')?.classList.add('is-counting');
-  box.hidden = false;
-  try {
-    for (let i = n; i > 0; i--) {
-      num.textContent = String(i);
-      num.classList.remove('is-tick'); void num.offsetWidth; num.classList.add('is-tick');
-      await new Promise(r => setTimeout(r, 1000));
-      if (!cam.stream) return false;
-    }
-    return true;
-  } finally {
-    cam.counting = false;
-    box.hidden = true;
-    el('to-stage')?.classList.remove('is-counting');
-  }
-}
-function flash() {
-  const s = el('to-stage');
-  if (!s) return;
-  s.classList.remove('is-flash'); void s.offsetWidth; s.classList.add('is-flash');
-  setTimeout(() => s.classList.remove('is-flash'), 400);
-}
-function showErr(msg) { const err = el('to-err'); err.textContent = msg; err.hidden = false; }
-
+// Leaving the page: the 3D view stops drawing.
 export function stopTryOn() {
-  awClose();
-  cam.stream?.getTracks().forEach(t => t.stop());
-  cam.stream = null;
-  const v = el('to-video');
-  if (v) v.srcObject = null;
-  if (cam.mode === 'live' && !cam.photo) cam.mode = 'off';
-}
-
-// A photo from the device instead of the camera: shown as the "live" picture.
-async function usePhoto(file) {
-  if (!/^image\//.test(file.type)) return showErr('That file is not a photo.');
-  const img = await loadImage(URL.createObjectURL(file)).catch(() => null);
-  if (!img) return showErr('That photo could not be opened.');
-  cam.photo = toJpeg(img, false);
-  cam.mode = 'live';
-  cam.worn = [];
-  cam.ghosts = [];
-  paintStage();
-}
-
-const loadImage = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-
-// The picture as the fan sees it (the camera mirrored, like a mirror), at most MAX_SIDE.
-function toJpeg(source, mirror) {
-  const w = source.videoWidth || source.naturalWidth, h = source.videoHeight || source.naturalHeight;
-  const k = Math.min(1, MAX_SIDE / Math.max(w, h));
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * k); c.height = Math.round(h * k);
-  const g = c.getContext('2d');
-  if (mirror) { g.translate(c.width, 0); g.scale(-1, 1); }
-  g.drawImage(source, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.86);
-}
-
-function backToCamera() {
-  if (aw.open) { awClose(); cam.worn = []; cam.mode = cam.stream || cam.photo ? 'live' : 'off'; paintStage(); return; }
-  cam.worn = [];
-  cam.ghosts = [];
-  cam.result = cam.first = cam.base = null;
-  cam.mode = cam.stream || cam.photo ? 'live' : 'off';
-  el('to-ghosts').innerHTML = '';
-  el('to-stage').classList.remove('is-before');
-  paintStage();
-}
-
-function save() {
-  if (!cam.result) return;
-  const a = document.createElement('a');
-  a.href = cam.result;
-  a.download = `atvents-outfit-${cam.worn.join('-') || 'look'}.jpg`;
-  document.body.append(a); a.click(); a.remove();
-}
-
-// ---------------------------------------------------------------- try on
-
-async function tryItem(id) {
-  if (LOCKED) { cam.worn = [id]; paintStage(); el('to-wear')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-  const o = outfit(id);
-  if (!o || cam.busy) return;
-  // The live try-on is Anywear's. Never fall back to the old free AI (it no longer answers):
-  // wait for Anywear to load, and say so if it does not.
-  if (!LIVE_FALLBACK) {
-    if (await awWait() && awOpen(id)) return;
-    showErr('The try-on is still loading. Check your connection and tap the piece again.');
-    return;
-  }
-  if (cam.counting) return;
-  if (cam.mode === 'off') {
-    // The piece waits while the camera turns on, then goes on after the timer.
-    cam.pick = id;
-    cam.worn = [id];
-    paintStage();
-    await startCamera();
-    if (!cam.stream) return;
-  }
-  cam.pick = '';
-  // On top of the picture already made, or a new one from the camera.
-  let base;
-  if (cam.mode === 'result' && cam.result) {
-    base = toJpeg(await loadImage(cam.result), false);
-  } else if (cam.stream) {
-    const v = el('to-video');
-    // A few seconds to step back and pose before the picture is taken.
-    if (!(await countdown(COUNTDOWN))) return;
-    if (!v.videoWidth) return;
-    base = toJpeg(v, true);
-    flash();
-  } else {
-    base = cam.photo;
-  }
-  if (cam.mode !== 'result') { cam.first = base; cam.worn = []; cam.ghosts = []; el('to-ghosts').innerHTML = ''; }
-  // Same category again: the new piece takes the old one's place.
-  cam.worn = cam.worn.filter(w => outfit(w)?.cat !== o.cat);
-  cam.ghosts = cam.ghosts.filter(w => outfit(w)?.cat !== o.cat);
-  cam.base = base;
-  cam.busy = true;
-  // On a phone the catalog is under the camera: bring the camera back into sight.
-  const stage = el('to-stage');
-  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  el('to-busy-img').src = imgOf(o);
-  paintStage();
-  const t0 = Date.now();
-  const slow = () => 'the AI can take up to a minute';
-  const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); el('to-busy-t').textContent = s < 3 ? 'Hold still' : `${s}s · ${slow()}`; }, 500);
-  try {
-    let image = null;
-    if (!cam.via) {
-      const r = await fetch('api/tryon', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ item: o.id, photo: base }) });
-      const data = await r.json().catch(() => ({}));
-      const noAi = (r.status === 503 && data.demo) || r.status === 404 || r.status === 405 || !(r.headers.get('content-type') || '').includes('json');   // 404/405: static hosting, no Worker
-      if (r.ok && data.image) image = data.image;
-      // used: the site's own free AI answered and is used up or busy; asking the free demo from
-      // this browser would only fail again.
-      else if (noAi && data.used) { if (data.quota) cam.via = 'preview'; toast(data.error || 'The AI is busy right now. Showing a preview instead.'); }
-      else if (noAi) cam.via = freeSpace() ? 'free' : 'preview';
-      else throw new Error(data.error || 'The outfit could not be changed. Try again.');
-    }
-    if (!image && cam.via === 'free' && freeFits(o)) {
-      try {
-        image = await freeTryOn({ photo: base, cat: o.cat, garment: new URL(imgOf(o, true), location.href).href, flat: !o.img || !!o.flat, space: freeSpace() });
-        cam.freeFails = 0;
-      } catch (e) {
-        if (!(e instanceof FreeError)) throw e;
-        if (e.kind === 'quota') { cam.via = 'preview'; toast('The free AI is used up for today. Showing a preview instead.'); }
-        else if (e.kind === 'busy') toast('The free AI is busy right now. Showing a preview instead.');
-        else {
-          // Hugging Face often reports an empty free allowance as a bare error: after two in a
-          // row, stop asking for this visit.
-          if (++cam.freeFails >= 2) cam.via = 'preview';
-          toast('The free AI could not do this one. Showing a preview instead.');
-        }
-      }
-    }
-    if (image) {
-      cam.result = image;
-    } else {
-      // Preview: the drawing over the picture so far.
-      await new Promise(r => setTimeout(r, 600));
-      cam.result = cam.mode === 'result' && cam.result ? cam.result : cam.first;
-      cam.ghosts.push(o.id);
-    }
-    cam.worn.push(o.id);
-    paintGhosts();
-    cam.mode = 'result';
-  } catch (e) {
-    toast(e.message || 'The outfit could not be changed. Try again.');
-  } finally {
-    clearInterval(tick);
-    cam.busy = false;
-    paintStage();
-  }
-}
-
-// The Hugging Face demo to use for free try-ons; '' turns the free route off.
-function freeSpace() {
-  const v = state.cfg?.tryonSpace;
-  return v === undefined ? FREE_SPACE : v;
-}
-
-// The preview without AI: the drawings laid over the photo where the piece would sit.
-function paintGhosts() {
-  el('to-ghosts').innerHTML = cam.ghosts.map(outfit).filter(Boolean).sort((a, b) => order(a) - order(b))
-    .map(o => o.img
-      // A shop product has no drawn cut-out: its picture is pinned to the photo as a small card.
-      ? `<img class="to-pin" src="${esc(imgOf(o))}" alt="" referrerpolicy="no-referrer">`
-      : `<img class="to-ghost to-ghost-${o.cat}" src="assets/outfit/cut/${o.id}.svg" alt="">`).join('');
-  el('to-ghosts').querySelectorAll('img').forEach(i => i.addEventListener('error', () => i.remove(), { once: true }));
-}
-const order = o => ({ top: 0, outer: 1, hat: 2 }[o.cat] ?? 0);
-
-// ---------------------------------------------------------------- Anywear in the camera box
-//
-// Anywear's widget (loaded above) puts its own Try-On button on each card and opens its live
-// camera in a floating panel. Here its buttons are hidden and pressed for the fan when a piece is
-// tapped or dragged on, and its panel is laid exactly over our camera box, without its title bar
-// (css/styles.css, html[data-aw-open]). Its camera runs inside its own frame, so ours stays off.
-
-const aw = { open: false, raf: 0, pending: null, since: 0, retry: 0 };
-const awRoot = () => document.getElementById('__decart-tryon-widget');
-const awButton = id => document.querySelector(`.to-item[data-item="${CSS.escape(id)}"] .vton-btn`);
-const awFrame = () => awRoot()?.querySelector('iframe');
-// On phones Anywear puts a Try-On button on each card. On desktop it has no card buttons: its
-// panel (or its pill, when minimised) takes the garment picture by message instead.
-function awReady() { return !!awRoot() && (!!document.querySelector('.to-item .vton-btn') || !!awFrame() || !!document.getElementById('__decart-pill-btn')); }
-
-function awFrameReady() {
-  return new Promise(done => {
-    let f = awFrame();
-    if (f) return done(f);
-    document.getElementById('__decart-pill-btn')?.click();
-    const t0 = Date.now();
-    const look = () => {
-      f = awFrame();
-      if (f) {
-        const go = () => done(f);
-        f.addEventListener('load', () => setTimeout(go, 300), { once: true });
-        return setTimeout(go, 2500); // in case it loaded before we listened
-      }
-      if (Date.now() - t0 > 4000) return done(null);
-      setTimeout(look, 100);
-    };
-    look();
-  });
-}
-
-const AW_ORIGIN = 'https://anywear.decart.ai';
-
-function awSend(id) {
-  const img = document.querySelector(`.to-item[data-item="${CSS.escape(id)}"] img`);
-  const url = img && (img.currentSrc || img.src);
-  if (!url || !/^https?:/.test(url)) return false;
-  aw.pending = { type: 'DECART_IMAGE_BTN_CLICK', url, imgNaturalW: img.naturalWidth, imgNaturalH: img.naturalHeight };
-  aw.since = Date.now();
-  awFrameReady().then(awPost);
-  return true;
-}
-
-function awPost(f = awFrame()) {
-  clearTimeout(aw.retry);
-  if (aw.pending) f?.contentWindow?.postMessage(aw.pending, AW_ORIGIN);
-}
-
-// Anywear's frame answers each picture with an ACK. Until the fan has pressed its "Enable camera"
-// and its live session is up, it answers "ignored" and drops the picture, so the session would
-// start with nothing to wear and wait there. The picture is sent again until it is taken.
-addEventListener('message', e => {
-  if (e.origin !== AW_ORIGIN || e.data?.type !== 'DECART_IMAGE_BTN_ACK') return;
-  if (!aw.pending || e.data.url !== aw.pending.url) return;
-  if (e.data.action === 'ignored' && aw.open && Date.now() - aw.since < 5 * 60e3) {
-    clearTimeout(aw.retry);
-    aw.retry = setTimeout(awPost, 1200);
-  } else if (e.data.action !== 'ignored') {
-    aw.pending = null;
-  }
-});
-
-async function awWait(ms = 8000) {
-  anywear();
-  const t0 = Date.now();
-  while (!awReady() && Date.now() - t0 < ms) await new Promise(r => setTimeout(r, 200));
-  return awReady();
-}
-
-function awOpen(id) {
-  const btn = awButton(id);
-  if (!btn && !awFrame() && !document.getElementById('__decart-pill-btn')) return false;
-  // Our own camera off: Anywear's frame opens the camera itself.
-  cam.stream?.getTracks().forEach(t => t.stop());
-  cam.stream = null;
-  if (btn) btn.click();
-  else if (!awSend(id)) return false;
-  const err = el('to-err'); if (err) err.hidden = true;
-  document.documentElement.setAttribute('data-aw-open', '');
-  aw.open = true;
-  cam.worn = [id];
-  cam.mode = 'aw';
-  const stage = el('to-stage');
-  if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  awPlace();
-  paintStage();
-  return true;
-}
-
-function awClose() {
-  if (!aw.open) return;
-  aw.open = false;
-  aw.pending = null;
-  clearTimeout(aw.retry);
-  cancelAnimationFrame(aw.raf);
-  aw.raf = 0;
-  document.documentElement.removeAttribute('data-aw-open');
-  // Anywear's own close (the "–" in its title bar), so its camera stops too.
-  const root = awRoot();
-  [...(root?.querySelectorAll(':scope > button') || [])].find(b => getComputedStyle(b).display !== 'none')?.click();
-}
-
-// Keeps the panel on the camera box while the page scrolls or the window changes size.
-function awPlace() {
-  aw.raf = 0;
-  if (!aw.open) return;
-  const root = awRoot(), stage = el('to-stage');
-  if (root && stage) {
-    if (!root.querySelector('.aw-close')) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'aw-close'; b.textContent = 'Close';
-      b.addEventListener('click', backToCamera);
-      root.append(b);
-    }
-    const r = stage.getBoundingClientRect();
-    const set = (k, v) => root.style.setProperty(k, v, 'important');
-    set('top', `${r.top}px`); set('left', `${r.left}px`);
-    set('width', `${r.width}px`); set('height', `${r.height}px`);
-    set('right', 'auto'); set('bottom', 'auto');
-  }
-  aw.raf = requestAnimationFrame(awPlace);
+  viewer?.dispose();
+  viewer = null;
+  viewerLoading = null;
 }
