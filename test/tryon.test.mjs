@@ -90,7 +90,7 @@ test('six looks, each a cut-out photo of the size the page reserves for it', () 
 
 test('Turn around: each look with a turn has a front and a back photo, all one size', () => {
   const turning = LOOKS.filter(l => l.turn);
-  assert.ok(turning.length >= 5, 'most looks can turn');
+  assert.equal(turning.length, LOOKS.length, 'every look can turn');
   for (const look of turning) {
     const { size, sides } = look.turn;
     assert.equal(sides[0], 'front', `${look.id}: starts from the front`);
