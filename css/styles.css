@@ -3668,9 +3668,9 @@ html.lang-swap body { opacity: .35; }
 /* =====================================================================
    Try the look (#tryon, js/tryon.js): six real people from the shops' own photos walk a
    fashion-show runway in a dark hall, a strip of light along each edge. The one in front is lit
-   at the near end, the next ones wait up the runway, smaller and dimmer. The open look comes forward with a numbered dot on each piece;
-   Turn around shows the shop's own photos of it from the side and the back; In this look lists
-   the pieces, each with a button to its shop.
+   at the near end, the next ones wait up the runway, smaller and dimmer. The open look comes
+   forward with a numbered dot on every piece the person wears; In this look lists the same
+   pieces from the top down, each with a button to its shop.
    ===================================================================== */
 /* The page sits straight on the site's own background: no frame of its own. */
 #view-tryon { position: relative; isolation: isolate; margin: 0; color: var(--text); }
@@ -3706,7 +3706,7 @@ html.lang-swap body { opacity: .35; }
 .tl-x { position: absolute; z-index: 22; top: 80px; right: 28px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid rgba(255, 255, 255, .22); border-radius: 50%; background: rgba(12, 10, 10, .6); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s, background .15s, border-color .15s; }
 .tl-x svg { width: 16px; height: 16px; }
 .tl-x:hover { border-color: rgba(255, 255, 255, .5); background: rgba(40, 34, 32, .8); }
-.tl-stage.is-open > .tl-x, .tl-x3d, .tl-xturn { opacity: 1; pointer-events: auto; }
+.tl-stage.is-open > .tl-x { opacity: 1; pointer-events: auto; }
 
 /* ---------- the looks ----------
    Each look's place comes from js/tryon.js (paintRun): --x across the stage, --s its size, --b
@@ -3747,14 +3747,10 @@ html.lang-swap body { opacity: .35; }
 .tl-pin.is-on b { background: var(--coral); color: #fff; }
 .tl-pin span { padding: 7px 10px; border-radius: 6px; background: #f5f2ee; box-shadow: 0 2px 12px rgba(0, 0, 0, .4); font: 500 12px/1 var(--font); color: #111; white-space: nowrap; opacity: 0; translate: -4px 0; transition: opacity .15s, translate .15s; }
 .tl-pin:hover span, .tl-pin:focus-visible span, .tl-pin.is-on span { opacity: 1; translate: 0 0; }
-/* Under the open look: the hint, and the button to see it from the side and the back. */
+/* Under the open look: the hint. */
 .tl-openbar { position: absolute; z-index: 20; left: 50%; bottom: 24px; translate: -50% 0; display: flex; align-items: center; gap: 16px; opacity: 0; pointer-events: none; transition: opacity .3s; }
 .tl-stage.is-open .tl-openbar { opacity: 1; pointer-events: auto; transition-delay: .5s; }
 .tl-tap { margin: 0; font-size: 13px; color: var(--tl-soft); white-space: nowrap; }
-.tl-turnbtn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 10px; background: rgba(12, 10, 10, .6); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s; }
-.tl-turnbtn svg { width: 16px; height: 16px; }
-.tl-turnbtn:hover { border-color: rgba(255, 255, 255, .5); background: rgba(40, 34, 32, .8); }
-.tl-turnbtn[hidden] { display: none; }
 /* The looks, 01 to 06: the one in front is longer, with its name, and fills as the page scrolls
    through it; the ones already seen are full. */
 .tl-prog { position: absolute; z-index: 20; left: 32px; bottom: 24px; display: flex; align-items: center; gap: 12px; transition: opacity .3s; }
@@ -3772,43 +3768,6 @@ html.lang-swap body { opacity: .35; }
 .tl-seg.is-done .tl-bar i { scale: 1 1; }
 .tl-seg-tx { font: 400 11px/1 var(--mono); color: var(--tl-mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl-seg-tx b { margin-left: 6px; font: 500 12px/1 var(--font); color: var(--text); }
-.tl-toast { position: absolute; z-index: 30; left: 50%; bottom: 76px; translate: -50% 0; margin: 0; padding: 12px 16px; border-radius: 8px; background: var(--text); color: #111; font: 500 13px/1 var(--font); white-space: nowrap; animation: tl-up .25s var(--tl-ease); }
-.tl-toast[hidden] { display: none; }
-@keyframes tl-up { from { opacity: 0; translate: -50% 8px; } }
-
-/* ---------- Turn around: the shop's own photos of the look from the front, side and back ---------- */
-.tl-turn { position: absolute; inset: 0; z-index: 24; touch-action: pan-y; cursor: grab; }
-.tl-turn:active { cursor: grabbing; }
-.tl-turn[hidden] { display: none; }
-.tl-stage.is-turning .tl-run { opacity: 0; }
-.tl-stage.is-turning :is(.tl-openbar, .tl-x:not(.tl-xturn)) { opacity: 0; pointer-events: none; }
-/* Closer than on the runway: the photos are cut at the thigh, so the cut runs off the bottom. */
-.tl-turn-fig { position: absolute; left: 50%; bottom: 0; height: 86%; aspect-ratio: var(--ar, .7); translate: -50% 0; }
-.tl-turn-fig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; opacity: 0; pointer-events: none; }
-.tl-turn-fig img.is-on { opacity: 1; animation: tl-turn-in .42s var(--tl-ease) both; }
-.tl-turn-fig img.is-out { animation: tl-turn-out .32s ease-in both; }
-@keyframes tl-turn-in { from { opacity: 0; transform: translateX(calc(var(--d, 1) * -5%)) scaleX(.6); } }
-@keyframes tl-turn-out { from { opacity: 1; } to { opacity: 0; transform: translateX(calc(var(--d, 1) * 5%)) scaleX(.6); } }
-.tl-turn-bar { position: absolute; z-index: 2; left: 50%; bottom: 24px; translate: -50% 0; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; background: rgba(12, 10, 10, .72); }
-.tl-turn-bar button { height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; font: 500 13px/1 var(--font); color: var(--tl-soft); cursor: pointer; transition: background .15s, color .15s; }
-.tl-turn-bar button:hover { color: var(--text); }
-.tl-turn-bar button[aria-pressed="true"] { background: var(--text); color: #111; }
-.tl-turn-note { position: absolute; z-index: 2; left: 40px; bottom: 34px; max-width: 22ch; margin: 0; font-size: 13px; line-height: 1.4; color: var(--tl-soft); }
-
-/* ---------- a piece in 3D, over the runway, under the same light ---------- */
-.tl-3d { position: absolute; inset: 0; z-index: 25; background: radial-gradient(40% 9% at 50% 86%, rgba(var(--tl-spot), .12), rgba(var(--tl-spot), 0) 70%), #0a0a0b; touch-action: none; }
-.tl-3d[hidden] { display: none; }
-.tl-canvas { position: absolute; inset: 0; cursor: grab; }
-.tl-canvas:active { cursor: grabbing; }
-.tl-canvas canvas { display: block; width: 100%; height: 100%; }
-.tl-360 { position: absolute; top: 40px; left: 40px; font: 400 12px/1 var(--mono); color: var(--tl-mute); }
-.tl-hint { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--tl-soft); white-space: nowrap; pointer-events: none; }
-.tl-hint svg { width: 16px; height: 16px; }
-.tl-loading { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font-size: 13px; }
-.tl-loading[hidden] { display: none; }
-.tl-loading span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .3); border-top-color: #fff; animation: tl-spin .8s linear infinite; }
-@keyframes tl-spin { to { rotate: 1turn; } }
-
 /* ---------- In this look ---------- */
 .tl-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--tl-line); }
 .tl-side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 40px 28px 16px; border-bottom: 1px solid var(--tl-line); }
@@ -3825,8 +3784,9 @@ html.lang-swap body { opacity: .35; }
 .tl-tx em { font: 400 12px/1.3 var(--font); font-style: normal; color: var(--tl-mute); }
 .tl-tx b { font: 500 14px/1.3 var(--font); color: var(--text); }
 .tl-tx small { font-size: 12px; color: var(--tl-soft); font-variant-numeric: tabular-nums; }
+/* In the photo: the exact piece. Similar: the closest one we found, in a quieter tone. */
 .tl-tx i { font: 400 12px/1 var(--font); font-style: normal; color: var(--tl-mute); }
-.tl-row:has(.tl-num) .tl-tx i { color: var(--coral-2); }
+.tl-tx i.is-exact { color: var(--coral-2); }
 .tl-plus { color: var(--tl-soft); }
 .tl-plus svg { width: 18px; height: 18px; }
 .tl-more { display: grid; gap: 12px; padding: 0 0 20px; }
@@ -3845,28 +3805,25 @@ html.lang-swap body { opacity: .35; }
 .tl-buy { display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 8px; background: var(--text); color: #111; font: 500 14px/1 var(--font); text-decoration: none; transition: background .15s; }
 .tl-buy svg { width: 16px; height: 16px; }
 .tl-buy:hover { background: #fff; }
-.tl-links { display: flex; flex-wrap: wrap; gap: 12px 20px; }
-.tl-link { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font: 500 13px/1 var(--font); color: var(--text); text-decoration: none; cursor: pointer; }
-.tl-link svg { width: 16px; height: 16px; color: var(--tl-soft); }
-.tl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-/* The whole look: what it comes to, the button to the piece in the photo, and how we earn. */
+.tl-gone { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-mute); }
+/* The whole look: what it comes to, what Similar means, and how we earn. */
 .tl-foot { position: relative; display: grid; gap: 12px; padding: 20px 28px 24px; border-top: 1px solid var(--tl-line); }
 .tl-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; font-size: 13px; color: var(--tl-soft); }
 .tl-total b { font: 500 16px/1 var(--font); color: var(--text); font-variant-numeric: tabular-nums; }
-.tl-golook { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px; border-radius: 10px; background: var(--coral); color: #fff; font: 500 15px/1 var(--font); text-decoration: none; transition: background .15s; }
-.tl-golook svg { width: 16px; height: 16px; }
-.tl-golook:hover { background: var(--coral-3); }
+.tl-like { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-soft); }
+.tl-like[hidden] { display: none; }
 .tl-aff { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-mute); }
 .tl-aff a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 900px) {
   /* On a phone the stage fills the screen; the list of the look's pieces comes up under it when
-     a look is open, and goes away for the close-up and the 3D view. */
+     a look is open. */
   .tl { --tl-h: 100svh; --tl-step: 56svh; }
   .tl-sticky { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 0fr; transition: grid-template-rows .45s var(--tl-ease); }
-  .tl-sticky:has(.tl-stage.is-open:not(.is-turning)):not(:has(.tl-3d:not([hidden]))) { grid-template-rows: minmax(0, .9fr) minmax(0, 1.1fr); }
-  .tl-side { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .45s; }
-  .tl-sticky:has(.tl-stage.is-open:not(.is-turning)):not(:has(.tl-3d:not([hidden]))) .tl-side { visibility: visible; transition-delay: 0s; }
+  .tl-sticky:has(.tl-stage.is-open) { grid-template-rows: minmax(0, .9fr) minmax(0, 1.1fr); }
+  /* The list and its foot scroll as one, so the pieces get the room. */
+  .tl-side { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; visibility: hidden; transition: visibility 0s .45s; }
+  .tl-sticky:has(.tl-stage.is-open) .tl-side { visibility: visible; transition-delay: 0s; }
   .tl-head, .tl-lookhead { top: 24px; left: 20px; right: 76px; }
   .tl-head h1 { font-size: 32px; }
   .tl-head p { font-size: 13px; }
@@ -3877,13 +3834,9 @@ html.lang-swap body { opacity: .35; }
   .tl-seg.is-at { width: 116px; }
   .tl-openbar { bottom: 16px; }
   .tl-tap { display: none; }
-  .tl-turn-fig { height: 80%; }
-  .tl-turn-bar { bottom: 16px; }
-  .tl-turn-note { display: none; }
-  .tl-360 { top: 24px; left: 20px; }
   .tl-side { border-left: 0; border-top: 1px solid var(--tl-line); }
   .tl-side-head { padding: 24px 20px 12px; }
-  .tl-pieces { padding: 0 20px; overscroll-behavior: contain; }
+  .tl-pieces { flex: none; padding: 0 20px; overflow: visible; }
   .tl-row { grid-template-columns: 72px minmax(0, 1fr) 22px; gap: 12px; }
   .tl-pic { width: 72px; height: 72px; }
   .tl-foot { padding: 16px 20px 24px; }
@@ -3898,5 +3851,4 @@ html.lang-swap body { opacity: .35; }
   .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: none; }
   .tl-look, .tl-look::after { transition-duration: .01s; }
   .tl-stage.is-open .tl-look.is-front .tl-pin b::before { animation: none; }
-  .tl-turn-fig img.is-on, .tl-turn-fig img.is-out { animation: none; }
 }

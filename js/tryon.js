@@ -2,25 +2,22 @@
 // fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
 // two wait up it, smaller and dimmer, and the line moves on to the next look as the page scrolls
 // down (the stage stays put meanwhile). A strip of light runs along each edge of the runway,
-// brightest at the front. Tap the look in front to open it: it comes forward with a numbered dot on each piece in the photo, and
-// Turn around shows the shop's own photos of the same person from the side and the back
-// (js/looks.js, turn). On the right, In this look: its pieces (js/outfits.js), each with the
-// sizes the shop sells (and the one to take from the fan's height and weight, js/outfit-fit.js),
-// its 3D model turning in 360° where there is one (js/outfit-3d.js, js/outfit-viewer.js) and a
-// button to the shop's page. Atvents sells nothing itself: every piece is bought on its shop's
-// page, through the shop's affiliate link.
+// brightest at the front. Tap the look in front to open it: it comes forward with a numbered
+// dot on every piece the person wears, from the top down. On the right, In this look: the same
+// pieces (js/outfits.js), each marked In the photo or Similar (the closest one we found when the
+// exact piece is not sold), with the sizes the shop sells (and the one to take from the fan's
+// height and weight, js/outfit-fit.js) and a button to the shop's page. Atvents sells nothing
+// itself: every piece is bought on its shop's page, through the shop's affiliate link.
 import { SHOPS, buyLink, imgOf } from './outfits.js';
-import { LOOKS, photoOf, turnOf, piecesOf, genderOf } from './looks.js';
-import { sizeFor, sizesOf } from './outfit-fit.js';
-import { has3d, modelUrl } from './outfit-3d.js';
+import { LOOKS, photoOf, piecesOf, genderOf } from './looks.js';
+import { sizeFor, sizesOf, bodySized } from './outfit-fit.js';
 import { esc, icon, state, campaign } from './ui.js';
 
 const BODY_KEY = 'atv-outfit-body';
 const CLICKS = 'atv-outfit-clicks';
 
-const SIDES = { front: 'Front view', side: 'Side view', back: 'Back view' };
-const ui = { at: 0, open: false, turn: -1, piece: '', fitFor: '', body: { height: '', weight: '', fit: 'regular' }, bound: false };
-let viewer = null, viewerLoading = null, toastTimer = 0, swiped = false, ticking = false;
+const ui = { at: 0, open: false, piece: '', fitFor: '', body: { height: '', weight: '', fit: 'regular' }, bound: false };
+let swiped = false, ticking = false;
 
 const el = id => document.getElementById(id);
 const rp = n => `Rp${Number(n).toLocaleString('id-ID')}`;
@@ -70,32 +67,18 @@ function shell() {
           <img class="tl-mirror" src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" draggable="false" decoding="async">
           ${l.pins.map((p, n) => `<button type="button" class="tl-pin" data-pin="${esc(p.item)}" style="left:${p.x * 100}%;top:${p.y * 100}%"><b>${n + 1}</b><span>${esc(pieceById(p.item)?.name || '')}</span></button>`).join('')}
         </li>`).join('')}</ul>
-      <div class="tl-openbar"><p class="tl-tap">Tap a dot to see the piece</p><button type="button" class="tl-turnbtn" id="tl-turnbtn">${icon('i-turn')}Turn around</button></div>
-      <div class="tl-turn" id="tl-turn" hidden>
-        <div class="tl-turn-fig" id="tl-turn-fig"></div>
-        <p class="tl-turn-note">Drag to turn · the shop’s own photos</p>
-        <div class="tl-turn-bar" id="tl-turn-bar" role="group" aria-label="Side"></div>
-        <button type="button" class="tl-x tl-xturn" id="tl-closeturn" aria-label="Back to the look">${icon('i-x')}</button>
-      </div>
-      <div class="tl-3d" id="tl-3d" hidden>
-        <div class="tl-canvas" id="tl-canvas" aria-hidden="true"></div>
-        <span class="tl-360">360°</span>
-        <p class="tl-hint">${icon('i-turn')}<span>Drag to turn it all the way round</span></p>
-        <div class="tl-loading" id="tl-loading" role="status" hidden><span></span>Loading the 3D model…</div>
-        <button type="button" class="tl-x tl-x3d" id="tl-close3d" aria-label="Back to the look">${icon('i-x')}</button>
-      </div>
+      <div class="tl-openbar"><p class="tl-tap">Tap a dot to see the piece</p></div>
       <div class="tl-prog" id="tl-prog">
         <button type="button" class="tl-prev" id="tl-prev" aria-label="Previous look">${icon('i-back')}</button>
         <div class="tl-segs" id="tl-segs" role="group" aria-label="Looks"></div>
       </div>
-      <p class="tl-toast" id="tl-toast" role="status" hidden></p>
     </div>
     <aside class="tl-side" aria-label="In this look">
       <div class="tl-side-head"><h2>In this look</h2><span id="tl-npieces"></span></div>
       <ol class="tl-pieces" id="tl-pieces"></ol>
       <div class="tl-foot">
         <p class="tl-total"><span id="tl-whole"></span><b id="tl-sum"></b></p>
-        <a class="tl-golook" id="tl-golook" target="_blank" rel="sponsored noopener">Shop the piece in the photo ${icon('i-out')}</a>
+        <p class="tl-like" id="tl-like" hidden>Similar: the exact piece in the photo is not sold now, so this is the closest one we found at an official store.</p>
         <p class="tl-aff">Each piece is bought on its shop’s own page. Some links earn us a commission; the price stays the same. <a href="#disclosure">How we earn</a></p>
       </div>
     </aside>
@@ -150,7 +133,6 @@ function paintRun() {
     li.classList.toggle('is-front', front);
     li.querySelector('.tl-fig').tabIndex = (d === 0 || Math.abs(d) === 1) && !ui.open ? 0 : -1;
   });
-  el('tl-turnbtn').hidden = !look().turn;
   el('tl-prev').disabled = ui.at === 0;
   el('tl-kicker').textContent = `Look ${two(ui.at + 1)}`;
   el('tl-name').textContent = look().name;
@@ -163,30 +145,28 @@ function paintSegs() {
     </button>`).join('');
 }
 
+// Every piece the person wears, from the top down, numbered like the dots on the photo.
 function paintSide() {
   const list = piecesOf(look()), g = genderOf(look());
   el('tl-npieces').textContent = `${list.length} pieces`;
   el('tl-whole').textContent = `Whole look · ${list.length} pieces`;
   el('tl-sum').textContent = rp(list.reduce((n, p) => n + (p.o.price || 0), 0));
-  // The big button goes to the piece in the photo, the one the look is about.
-  const main = list.find(p => p.pin)?.o || list[0].o, cta = el('tl-golook');
-  cta.href = shopHref(main);
-  cta.dataset.shop = main.id;
-  el('tl-pieces').innerHTML = list.map(({ o, pin }) => {
+  el('tl-like').hidden = !list.some(p => p.like);
+  el('tl-pieces').innerHTML = list.map(({ o, pin, like }) => {
     const open = ui.piece === o.id, sizes = sizesOf(o, g);
-    const fit = suggested(o, g);
+    const fit = suggested(o, g), shop = esc(SHOPS[o.shop]?.name || 'the shop');
     return `<li class="tl-piece${open ? ' is-open' : ''}">
       <button type="button" class="tl-row" data-piece="${esc(o.id)}" aria-expanded="${open}">
-        <span class="tl-pic"><img src="${esc(imgOf(o))}" alt="" width="160" height="160" loading="lazy" referrerpolicy="no-referrer">${pin ? `<b class="tl-num">${pin}</b>` : ''}</span>
-        <span class="tl-tx"><em>${esc(o.brand)}</em><b>${esc(o.name)}</b><small>${esc(o.color)} · ${rp(o.price)}</small><i>${pin ? 'In the photo' : 'Goes with it'}</i></span>
+        <span class="tl-pic"><img src="${esc(imgOf(o))}" alt="" width="160" height="160" loading="lazy" referrerpolicy="no-referrer"><b class="tl-num">${pin}</b></span>
+        <span class="tl-tx"><em>${esc(o.brand)}</em><b>${esc(o.name)}</b><small>${esc(o.color)} · ${rp(o.price)}</small><i class="${like ? 'is-like' : 'is-exact'}">${like ? 'Similar' : 'In the photo'}</i></span>
         <span class="tl-plus">${icon(open ? 'i-minus' : 'i-plus')}</span>
       </button>
       ${open ? `<div class="tl-more">
-        <p class="tl-lbl">Size${fit ? ` <span>· we’d take ${esc(fit)}</span>` : ''}</p>
-        <ul class="tl-sizes" aria-label="Sizes at the shop">${sizes.map(s => `<li class="tl-size${s === fit ? ' is-fit' : ''}" data-size="${esc(s)}">${esc(s)}</li>`).join('')}</ul>
-        ${sizes.length > 1 ? fitForm(o) : ''}
-        <a class="tl-buy" href="${esc(shopHref(o))}" target="_blank" rel="sponsored noopener" data-shop="${esc(o.id)}"><span>Shop on ${esc(SHOPS[o.shop]?.name || 'the shop')}</span>${icon('i-out')}</a>
-        ${has3d(o.id) ? `<div class="tl-links"><button type="button" class="tl-link" data-3d="${esc(o.id)}">${icon('i-cube')}See it in 3D</button></div>` : ''}
+        ${sizes.length ? `<p class="tl-lbl">Size${fit ? ` <span>· we’d take ${esc(fit)}</span>` : ''}</p>
+        <ul class="tl-sizes" aria-label="Sizes at the shop">${sizes.map(s => `<li class="tl-size${s === fit ? ' is-fit' : ''}" data-size="${esc(s)}">${esc(s)}</li>`).join('')}</ul>` : '<p class="tl-lbl">Size <span>· see the chart on the shop page</span></p>'}
+        ${bodySized(o) ? fitForm(o) : ''}
+        <a class="tl-buy" href="${esc(shopHref(o))}" target="_blank" rel="sponsored noopener" data-shop="${esc(o.id)}"><span>${o.url ? `Shop on ${shop}` : `Find it on ${shop}`}</span>${icon('i-out')}</a>
+        ${o.url ? '' : `<p class="tl-gone">Its page at ${shop} is gone, so this searches the shop for it.</p>`}
       </div>` : ''}
     </li>`;
   }).join('');
@@ -194,7 +174,7 @@ function paintSide() {
 
 // The size the fan's height and weight give for this piece, once they have told us.
 function suggested(o, g) {
-  if (o.cat === 'hat' || !ui.body.height || !ui.body.weight) return '';
+  if (!bodySized(o) || !ui.body.height || !ui.body.weight) return '';
   const s = sizeFor(o, { g, ...ui.body });
   return s.error ? '' : s.size;
 }
@@ -207,14 +187,6 @@ function fitForm(o) {
       <label><span>Weight</span><input name="weight" type="number" inputmode="numeric" min="30" max="250" placeholder="65" value="${esc(String(b.weight || ''))}"><i>kg</i></label>
       <label><span>Fit</span><select name="fit"><option value="regular"${b.fit !== 'loose' ? ' selected' : ''}>Regular</option><option value="loose"${b.fit === 'loose' ? ' selected' : ''}>Oversized</option></select></label>
     </form>` : ''}`;
-}
-
-function say(msg) {
-  const t = el('tl-toast');
-  t.textContent = msg;
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
 // ---------------------------------------------------------------- the runway moving on
@@ -237,8 +209,6 @@ function follow() {
   el('tl-stage').style.setProperty('--p', (t - i).toFixed(3));
   if (i === ui.at) return;
   // Scrolling on to another look puts away the open one first.
-  if (!el('tl-3d').hidden) close3d();
-  closeTurn();
   ui.open = false;
   go(i);
 }
@@ -271,66 +241,8 @@ function openLook() {
   el('tl-close').focus({ preventScroll: true });
 }
 function closeLook() {
-  closeTurn();
   ui.open = false;
   paintRun();
-}
-
-async function open3d(id) {
-  const box = el('tl-3d'), load = el('tl-loading');
-  box.hidden = false;
-  load.hidden = false;
-  try {
-    if (!viewer) {
-      viewerLoading ||= import('./outfit-viewer.js').then(m => m.createViewer(el('tl-canvas')));
-      viewer = await viewerLoading;
-    }
-    await viewer.show(modelUrl(id));
-  } catch {
-    box.hidden = true;
-    say('The 3D model did not load. Try again in a moment.');
-  } finally {
-    load.hidden = true;
-  }
-}
-function close3d() {
-  el('tl-3d').hidden = true;
-  viewer?.clear();
-}
-
-// Turn around: the look in front, close up, from each side the shop photographed it.
-function openTurn() {
-  const l = look();
-  if (!l.turn) return;
-  const [w, h] = l.turn.size;
-  const fig = el('tl-turn-fig');
-  fig.style.setProperty('--ar', String(w / h));
-  fig.innerHTML = l.turn.sides.map((s, i) => `<img src="${turnOf(l, s)}" alt="${esc(l.name)}, ${SIDES[s].toLowerCase()}" width="${w}" height="${h}" draggable="false" decoding="async"${i ? ' loading="lazy"' : ' class="is-on"'}>`).join('');
-  el('tl-turn-bar').innerHTML = l.turn.sides.map((s, i) => `<button type="button" data-turn="${i}" aria-pressed="${i === 0}">${SIDES[s]}</button>`).join('');
-  ui.turn = 0;
-  el('tl-turn').hidden = false;
-  el('tl-stage').classList.add('is-turning');
-  el('tl-closeturn').focus({ preventScroll: true });
-}
-function turnTo(i, dir) {
-  const imgs = [...el('tl-turn-fig').children], n = imgs.length;
-  i = (i % n + n) % n;
-  if (i === ui.turn || !n) return;
-  const from = imgs[ui.turn], to = imgs[i];
-  imgs.forEach(im => { if (im !== from && im !== to) im.className = ''; });
-  from.style.setProperty('--d', String(dir));
-  to.style.setProperty('--d', String(dir));
-  from.className = 'is-out';
-  to.className = 'is-on';
-  ui.turn = i;
-  el('tl-turn-bar').querySelectorAll('[data-turn]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.turn === i)));
-}
-function closeTurn() {
-  if (ui.turn < 0) return;
-  ui.turn = -1;
-  el('tl-turn').hidden = true;
-  el('tl-stage').classList.remove('is-turning');
-  el('tl-turnbtn').focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- shop links
@@ -356,11 +268,6 @@ function bind(root) {
     const t = e.target;
     const shop = t.closest('[data-shop]');
     if (shop) { recordShop(shop.dataset.shop, shop.href); return; }
-    if (t.closest('#tl-close3d')) { close3d(); return; }
-    if (t.closest('#tl-turnbtn')) { openTurn(); return; }
-    if (t.closest('#tl-closeturn')) { closeTurn(); return; }
-    const side = t.closest('[data-turn]');
-    if (side) { turnTo(+side.dataset.turn, +side.dataset.turn > ui.turn ? -1 : 1); return; }
     if (t.closest('#tl-close')) { closeLook(); return; }
     if (t.closest('#tl-prev')) { walkTo(ui.at - 1); return; }
     const seg = t.closest('[data-go]');
@@ -376,9 +283,7 @@ function bind(root) {
     const row = t.closest('[data-piece]');
     if (row) { ui.piece = ui.piece === row.dataset.piece ? '' : row.dataset.piece; ui.fitFor = ''; paintRun(); paintSide(); return; }
     const fit = t.closest('[data-fit]');
-    if (fit) { ui.fitFor = ui.fitFor === fit.dataset.fit ? '' : fit.dataset.fit; paintSide(); el('tl-fit')?.querySelector('input')?.focus(); return; }
-    const d3 = t.closest('[data-3d]');
-    if (d3) open3d(d3.dataset['3d']);
+    if (fit) { ui.fitFor = ui.fitFor === fit.dataset.fit ? '' : fit.dataset.fit; paintSide(); el('tl-fit')?.querySelector('input')?.focus(); }
   });
   // Height and weight: the size we'd take shows on the chips as they type.
   root.addEventListener('input', e => {
@@ -396,37 +301,19 @@ function bind(root) {
   // Swipe the runway, and the arrow keys.
   const stage = el('tl-stage');
   let x0 = null;
-  stage.addEventListener('pointerdown', e => { if (el('tl-3d').hidden && !ui.open && ui.turn < 0) x0 = e.clientX; });
+  stage.addEventListener('pointerdown', e => { if (!ui.open) x0 = e.clientX; });
   stage.addEventListener('pointerup', e => {
     if (x0 == null) return;
     const dx = e.clientX - x0;
     x0 = null;
     if (Math.abs(dx) > 40) { swiped = true; setTimeout(() => { swiped = false; }, 0); walkTo(ui.at + (dx < 0 ? 1 : -1)); }
   });
-  // Drag across the close-up to turn the look: a side every 64 pixels.
-  const turnBox = el('tl-turn');
-  let tx = null;
-  turnBox.addEventListener('pointerdown', e => { if (!e.target.closest('button')) tx = e.clientX; });
-  turnBox.addEventListener('pointermove', e => {
-    if (tx == null) return;
-    const dx = e.clientX - tx;
-    if (Math.abs(dx) < 64) return;
-    turnTo(ui.turn + (dx < 0 ? 1 : -1), Math.sign(dx));
-    tx = e.clientX;
-  });
-  const endTurn = () => { tx = null; };
-  turnBox.addEventListener('pointerup', endTurn);
-  turnBox.addEventListener('pointercancel', endTurn);
-  turnBox.addEventListener('pointerleave', endTurn);
   root.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (!el('tl-3d').hidden) close3d();
-      else if (ui.turn >= 0) closeTurn();
-      else if (ui.open) closeLook();
+      if (ui.open) closeLook();
       return;
     }
-    if (ui.turn >= 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input, select, .tl-side')) { turnTo(ui.turn + (e.key === 'ArrowRight' ? 1 : -1), e.key === 'ArrowRight' ? -1 : 1); return; }
-    if (ui.open || !el('tl-3d').hidden || e.target.closest('input, select, .tl-side')) return;
+    if (ui.open || e.target.closest('input, select, .tl-side')) return;
     if (e.key === 'ArrowRight') walkTo(ui.at + 1);
     if (e.key === 'ArrowLeft') walkTo(ui.at - 1);
   });
@@ -436,12 +323,7 @@ function bind(root) {
   matchMedia('(max-width: 760px)').addEventListener?.('change', () => paintRun());
 }
 
-// Leaving the page: the 3D view stops drawing.
+// Leaving the page: the open look is put away.
 export function stopTryOn() {
-  viewer?.dispose();
-  viewer = null;
-  viewerLoading = null;
-  const box = el('tl-3d');
-  if (box) box.hidden = true;
-  if (el('tl-turn')) closeTurn();
+  if (ui.open && el('tl-stage')) closeLook();
 }

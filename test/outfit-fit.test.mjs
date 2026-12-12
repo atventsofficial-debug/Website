@@ -1,9 +1,6 @@
 import test from 'node:test';
-import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { sizeFor, sizesOf, checkBody } from '../js/outfit-fit.js';
-import { outfit } from '../js/outfits.js';
-import { MODELS, has3d, modelUrl } from '../js/outfit-3d.js';
+import { sizeFor, sizesOf, checkBody, bodySized } from '../js/outfit-fit.js';
 import { securityHeaders } from '../scripts/security-headers.mjs';
 
 const tee = { id: 't', cat: 'top', name: 'Tee' };
@@ -32,27 +29,19 @@ test('the size chips: the ladder for the person, one size for hats, and the find
   }
 });
 
-test('3D models: only catalog pieces, every file there and packed', () => {
-  assert.ok(MODELS.size > 0);
-  for (const id of MODELS) {
-    assert.ok(outfit(id), id);
-    assert.ok(has3d(id), id);
-    const file = new URL(`../${modelUrl(id)}`, import.meta.url);
-    assert.ok(fs.existsSync(file), id);
-    assert.ok(fs.statSync(file).size < 600 * 1024, `${id} is packed`);
-  }
-  assert.equal(modelUrl('adidas-satin-sst'), 'assets/outfit3d/adidas-satin-sst.glb');
-  assert.equal(modelUrl('nope'), '');
-  assert.equal(has3d('nope'), false);
-  // No model file left behind that the page never asks for.
-  const files = fs.readdirSync(new URL('../assets/outfit3d/', import.meta.url)).filter(f => f.endsWith('.glb'));
-  assert.deepEqual(files.map(f => f.slice(0, -4)).sort(), [...MODELS].sort());
+test('shoes go by EU size, belts and socks by the shop’s own chart, and the finder answers only for clothes', () => {
+  const shoe = { cat: 'shoes' }, belt = { cat: 'acc' };
+  assert.deepEqual(sizesOf(shoe, 'f').slice(0, 2), ['36', '37']);
+  assert.ok(sizesOf(shoe, 'm').includes('43'));
+  assert.deepEqual(sizesOf(belt, 'm'), []);
+  assert.ok(bodySized({ cat: 'bottom' }) && !bodySized(shoe) && !bodySized(belt));
+  assert.ok(sizeFor(shoe, { g: 'f', height: 160, weight: 50 }).error);
+  assert.equal(sizeFor({ cat: 'bottom' }, { g: 'f', height: 160, weight: 50 }).size, 'S');
 });
 
-test('the CSP lets the 3D viewer decode its models, and still no eval', () => {
+test('the CSP compiles no WebAssembly and runs no eval', () => {
   const csp = securityHeaders('.', true)['content-security-policy'];
   const dir = name => csp.split('; ').find(d => d.startsWith(name + ' ')) || '';
-  assert.ok(dir('script-src').includes("'wasm-unsafe-eval'"));
+  assert.ok(!dir('script-src').includes("'wasm-unsafe-eval'"));
   assert.ok(!/'unsafe-eval'/.test(dir('script-src')));
-  assert.ok(dir('connect-src').split(' ').includes('blob:'));
 });

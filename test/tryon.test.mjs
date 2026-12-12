@@ -1,26 +1,27 @@
 // The try-on page: the catalog and its shop links (js/outfits.js), the six looks on the runway
-// (js/looks.js), and the headers that keep the page to itself. No network.
+// and every piece their people wear (js/looks.js), and the headers that keep the page to
+// itself. No network.
 //
 //   node --test test/tryon.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OUTFITS, CATS, SHOPS, catsFor, outfitsFor, buyLink, shopPage, imgOf, outfit } from '../js/outfits.js';
-import { LOOKS, photoOf, turnOf, piecesOf, genderOf } from '../js/looks.js';
+import { OUTFITS, CATS, SHOPS, buyLink, shopPage, imgOf, outfit } from '../js/outfits.js';
+import { LOOKS, photoOf, piecesOf, genderOf } from '../js/looks.js';
 import { securityHeaders } from '../scripts/security-headers.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 
 // ---------------------------------------------------------------- catalog
 
-test('every catalog piece has the shop’s own picture, page and price', () => {
+test('every catalog piece has the shop’s own picture, page (or a search for it) and price', () => {
   const ids = new Set();
   for (const o of OUTFITS) {
     assert.ok(!ids.has(o.id), `${o.id} twice`); ids.add(o.id);
     assert.match(o.id, /^[a-z0-9-]+$/);
     assert.ok(['m', 'f', 'u'].includes(o.g), o.id);
-    assert.ok(CATS.some(c => c.id === o.cat && c.id !== 'all'), o.id);
+    assert.ok(CATS.some(c => c.id === o.cat), o.id);
     assert.ok(SHOPS[o.shop], `${o.id}: shop ${o.shop}`);
     assert.ok(o.price > 0 && o.brand && o.name, o.id);
     if (o.shop === 'blibli') {
@@ -30,20 +31,18 @@ test('every catalog piece has the shop’s own picture, page and price', () => {
     } else {
       assert.equal(o.shop, 'zalora', o.id);
       assert.match(o.img, /^https:\/\/static-id\.zacdn\.com\/p\/[a-z0-9-]+\.jpg$/, o.id);
-      assert.match(o.url, /^https:\/\/www\.zalora\.co\.id\/p\/[a-z0-9-]+-\d{6,8}$/, o.id);
+      // A piece whose page is gone searches the shop for it instead.
+      if (o.url) assert.match(o.url, /^https:\/\/www\.zalora\.co\.id\/p\/[a-z0-9-]+-\d{6,8}$/, o.id);
+      else assert.match(shopPage(o), /^https:\/\/www\.zalora\.co\.id\/search\?q=.+/, o.id);
     }
     assert.equal(imgOf(o), o.img, o.id);
   }
 });
 
-test('Men and Women each see their own pieces and the ones for both, in every category', () => {
-  for (const g of ['m', 'f']) {
-    const all = outfitsFor(g);
-    assert.ok(all.every(o => o.g === g || o.g === 'u'));
-    for (const c of catsFor(g).filter(c => c.id !== 'all')) assert.ok(outfitsFor(g, c.id).length >= 2, `${g} ${c.id}`);
-    assert.ok(all.every(o => catsFor(g).some(c => c.id === o.cat)), `${g}: every piece has a category`);
-  }
-  assert.ok(!outfitsFor('m').some(o => o.g === 'f'));
+test('the catalog holds only the pieces the looks wear, each worn once', () => {
+  const worn = LOOKS.flatMap(l => l.pins.map(p => p.item));
+  assert.equal(new Set(worn).size, worn.length, 'a piece in two looks');
+  assert.deepEqual([...worn].sort(), OUTFITS.map(o => o.id).sort());
 });
 
 test('the Shop button goes through the affiliate deeplink when there is one, else straight to the shop', () => {
@@ -88,36 +87,27 @@ test('six looks, each a cut-out photo of the size the page reserves for it', () 
   }
 });
 
-test('Turn around: each look with a turn has a front and a back photo, all one size', () => {
-  const turning = LOOKS.filter(l => l.turn);
-  assert.equal(turning.length, LOOKS.length, 'every look can turn');
-  for (const look of turning) {
-    const { size, sides } = look.turn;
-    assert.equal(sides[0], 'front', `${look.id}: starts from the front`);
-    assert.ok(sides.includes('back'), `${look.id}: has a back photo`);
-    for (const side of sides) {
-      assert.ok(['front', 'side', 'back'].includes(side), `${look.id}: ${side}`);
-      const file = path.join(root, turnOf(look, side));
-      assert.ok(fs.existsSync(file), `${look.id}: ${side} photo is there`);
-      assert.deepEqual(webpSize(file), size, `${look.id}: ${side} photo is ${size.join('×')}`);
-    }
-  }
-});
-
-test('every dot sits on the photo and names a catalog piece, and the pieces never repeat', () => {
+test('every piece the person wears is a dot on the photo, from the top down, and the list matches', () => {
+  const below = { outer: 0, top: 0, bottom: 1, acc: 1, shoes: 2 };
   for (const look of LOOKS) {
-    assert.ok(look.pins.length >= 1, look.id);
+    // At least the top, the bottom and the shoes.
+    assert.ok(look.pins.length >= 3, look.id);
     for (const p of look.pins) {
       assert.ok(outfit(p.item), `${look.id}: ${p.item}`);
       assert.ok(p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1, `${look.id}: ${p.item} on the photo`);
     }
-    for (const id of look.with || []) assert.ok(outfit(id), `${look.id}: ${id}`);
+    const cats = look.pins.map(p => outfit(p.item).cat);
+    assert.ok(cats.includes('bottom') && cats.includes('shoes'), `${look.id}: bottoms and shoes`);
+    assert.equal(cats.at(-1), 'shoes', `${look.id}: the shoes come last`);
+    // From the top down: the list never goes back up the body.
+    cats.forEach((c, i) => i && assert.ok(below[c] >= below[cats[i - 1]], `${look.id}: ${look.pins[i].item} after ${look.pins[i - 1].item}`));
     const pieces = piecesOf(look);
-    assert.equal(pieces.length, look.pins.length + (look.with || []).length, look.id);
-    assert.equal(new Set(pieces.map(p => p.o.id)).size, pieces.length, `${look.id}: a piece twice`);
-    // The pieces in the photo come first, numbered like their dots; the rest carry no number.
-    pieces.forEach((p, i) => assert.equal(p.pin, i < look.pins.length ? i + 1 : 0, look.id));
-    // What goes with it suits the person in the photo.
+    assert.equal(pieces.length, look.pins.length, look.id);
+    pieces.forEach((p, i) => {
+      assert.equal(p.pin, i + 1, look.id);
+      assert.equal(p.like, !!look.pins[i].like, look.id);
+    });
+    // The pieces suit the person in the photo.
     const g = genderOf(look);
     assert.ok(pieces.every(p => p.o.g === 'u' || p.o.g === g), `${look.id}: pieces for ${g}`);
   }

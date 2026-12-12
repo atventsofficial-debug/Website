@@ -32,12 +32,9 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
   // beacon to the page it serves, and the beacon reports to cloudflareinsights.com. Cookieless.
   const cf = analytics ? ' https://static.cloudflareinsights.com' : '';
   const cfReport = analytics ? ' https://cloudflareinsights.com' : '';
-  // The outfit rack's 3D models (js/outfit-viewer.js) are packed with meshopt, whose decoder
-  // is WebAssembly: 'wasm-unsafe-eval' lets the page compile WebAssembly and nothing else (no
-  // eval of JavaScript). Their textures are read from blob: addresses made from the file.
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf}`,
+    `script-src 'self' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     `img-src 'self' data: blob: https://www.static-src.com https://static-id.zacdn.com${qr}${gaImg}`,
