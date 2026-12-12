@@ -1,6 +1,6 @@
-// #tryon: Try the look. Six looks stand on a white runway, real people from the shops' own
-// photos (js/looks.js); the one in front is sharp, the ones behind smaller and softer, and the
-// runway moves on to the next look by itself. Tap the look in front to open it: it comes
+// #tryon: Try the look. Six looks stand on a dark runway, real people from the shops' own
+// photos (js/looks.js); a follow spot lights the one in front, the ones behind wait in the dark,
+// smaller and softer, and the runway moves on to the next look by itself. Tap the look in front to open it: it comes
 // forward with a numbered dot on each piece in the photo. On the right, In this look: its
 // pieces (js/outfits.js), each with the sizes the shop sells (and the one to take from the fan's
 // height and weight, js/outfit-fit.js), its 3D model turning in 360° where there is one
@@ -39,6 +39,10 @@ export function renderTryOn() {
     root.innerHTML = shell();
     bind(root);
     ui.bound = true;
+    // The spot flickers on the first time the page opens.
+    const stage = el('tl-stage');
+    stage.classList.add('is-intro');
+    setTimeout(() => stage.classList.remove('is-intro'), 1600);
   }
   paint();
   play();
@@ -92,9 +96,10 @@ function paint() {
   paintSide();
 }
 
-// Where each look stands: in front, then one, two and three places back on either side. On a
+// Where each look stands: in front, then one, two and three places back on either side, with
+// [across, size, blur, opacity, how far back, how much of the spot's light reaches it]. On a
 // phone the ones behind stand to the right only.
-const SPOTS = [[0, 1, 0, 1, 0], [27, 0.8, 0.4, 1, 4], [43, 0.66, 2.2, 0.9, 9], [54, 0.56, 4.5, 0.55, 13]];
+const SPOTS = [[0, 1, 0, 1, 0, 1], [27, 0.8, 0.4, 1, 4, 0.34], [43, 0.66, 2.2, 0.9, 9, 0.22], [54, 0.56, 4.5, 0.7, 13, 0.15]];
 function paintRun() {
   const n = LOOKS.length, small = phone();
   el('tl-stage').classList.toggle('is-open', ui.open);
@@ -102,7 +107,7 @@ function paintRun() {
     const i = +li.dataset.i;
     let d = ((i - ui.at) % n + n) % n;
     if (d > n / 2) d -= n;
-    const [x, s, b, o, y] = SPOTS[Math.min(3, Math.abs(d))];
+    const [x, s, b, o, y, l] = SPOTS[Math.min(3, Math.abs(d))];
     const side = small ? 1 : Math.sign(d) || 1;
     const front = d === 0;
     li.style.setProperty('--x', `${small ? x * 0.85 + (front ? -14 : 8) : side * x}`);
@@ -110,6 +115,7 @@ function paintRun() {
     li.style.setProperty('--b', `${ui.open && !front ? 8 : b}px`);
     li.style.setProperty('--o', String((ui.open && !front) || (small && d < 0) ? 0 : o));
     li.style.setProperty('--y', String(y));
+    li.style.setProperty('--l', String(l));
     li.style.zIndex = String(10 - Math.abs(d));
     li.classList.toggle('is-front', front);
     li.querySelector('.tl-fig').tabIndex = (d === 0 || Math.abs(d) === 1) && !ui.open ? 0 : -1;

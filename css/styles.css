@@ -3666,53 +3666,74 @@ html.lang-swap body { opacity: .35; }
 @media (prefers-reduced-motion: reduce) { .langpop, .langpop-card { animation: none; } .langpop-seg::before { transition: none; } }
 
 /* =====================================================================
-   Try the look (#tryon, js/tryon.js). The rest of the site stays near-black: on this page the
-   nav, the frame and the footer stay dark and the page is a white studio inside them. Six
-   real people stand on a runway, the one in front sharp and the ones behind smaller and
-   softer; the open look comes forward with a numbered dot on each piece, and In this look
-   lists the pieces on the right, each with a button to its shop (Atvents sells nothing itself).
+   Try the look (#tryon, js/tryon.js): a concert hall with the house lights down. Six real
+   people stand on a dark runway; a follow spot from above lights the one in front, and the
+   ones behind wait in the dark, smaller and softer. When the page opens the spot flickers on.
+   The open look comes forward with a numbered dot on each piece, and In this look lists the
+   pieces on the right, each with a button to its shop (Atvents sells nothing itself).
    ===================================================================== */
-#view-tryon { position: relative; isolation: isolate; margin: 0 var(--s4) var(--s8); border-radius: 26px; overflow: hidden; background: #fff; color: #111; }
-/* The lights come on when the page opens: a dark veil that flickers once and lifts. */
-#view-tryon::before { content: ""; position: absolute; inset: 0; z-index: 60; border-radius: inherit; background: var(--frame); pointer-events: none; opacity: 0; visibility: hidden; animation: tl-lights .9s cubic-bezier(.3, 0, .2, 1) .05s backwards; }
-@keyframes tl-lights { 0% { opacity: 1; visibility: visible; } 22% { opacity: .55; } 30% { opacity: .9; } 46% { opacity: .25; } 100% { opacity: 0; visibility: visible; } }
-.tl { --tl-ease: cubic-bezier(.22, .7, .18, 1); --tl-line: rgba(17, 17, 17, .1); --tl-mute: #8a8a8a; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: clamp(600px, calc(100svh - 120px), 860px); }
+#view-tryon { position: relative; isolation: isolate; margin: 0 var(--s4) var(--s8); border: 1px solid rgba(255, 255, 255, .07); border-radius: 26px; overflow: hidden; background: #080707; color: var(--text); }
+.tl { --tl-ease: cubic-bezier(.22, .7, .18, 1); --tl-line: rgba(255, 255, 255, .09); --tl-mute: #8f8682; --tl-soft: #aca39f; --tl-spot: 255, 238, 216;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: clamp(600px, calc(100svh - 120px), 860px); color-scheme: dark; }
 .tl :where(button) { font-family: var(--font); color: inherit; }
+/* The hall: coloured stage wash high on either side, the floor catching a little light. */
 .tl-stage { position: relative; min-width: 0; overflow: hidden; outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none;
-  background: radial-gradient(60% 40% at 50% 88%, #f1efec 0%, rgba(241, 239, 236, 0) 70%), linear-gradient(180deg, #fff 0%, #fff 55%, #f6f5f3 100%); }
+  background: radial-gradient(42% 32% at 0% 0%, rgba(236, 84, 70, .17), rgba(236, 84, 70, 0) 72%), radial-gradient(40% 30% at 100% 0%, rgba(122, 98, 255, .12), rgba(122, 98, 255, 0) 72%),
+    radial-gradient(70% 34% at 50% 100%, #1d1817 0%, rgba(29, 24, 23, 0) 72%), #080707; }
+/* Haze drifting through the light. */
+.tl-stage::before { content: ""; position: absolute; inset: -10%; z-index: 0; pointer-events: none;
+  background: radial-gradient(28% 18% at 32% 42%, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 70%), radial-gradient(34% 22% at 68% 58%, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0) 70%);
+  animation: tl-haze 22s ease-in-out infinite alternate; }
+@keyframes tl-haze { to { translate: 6% -3%; } }
 /* The page's title, and in its place the open look's number and name. */
 .tl-head, .tl-lookhead { position: absolute; z-index: 20; top: 36px; left: 40px; transition: opacity .3s; }
-.tl-head h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1 var(--font); letter-spacing: -.035em; color: #111; }
-.tl-head p { max-width: 36ch; margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: #6b6b6b; }
+.tl-head h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1 var(--font); letter-spacing: -.035em; color: var(--text); }
+.tl-head p { max-width: 36ch; margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--tl-soft); }
 .tl-lookhead { opacity: 0; pointer-events: none; transition-delay: .1s; }
 .tl-kicker { margin: 0; font: 500 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--tl-mute); }
-.tl-lookhead h2 { margin: 8px 0 0; font: 400 24px/1.1 var(--font); letter-spacing: -.015em; color: #111; }
+.tl-lookhead h2 { margin: 8px 0 0; font: 400 24px/1.1 var(--font); letter-spacing: -.015em; color: var(--text); }
 .tl-stage.is-open .tl-head { opacity: 0; pointer-events: none; }
 .tl-stage.is-open .tl-lookhead { opacity: 1; }
-.tl-x { position: absolute; z-index: 22; top: 28px; right: 28px; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 1.5px solid #111; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .9); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s, transform .2s; }
+.tl-x { position: absolute; z-index: 22; top: 28px; right: 28px; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 1.5px solid rgba(255, 255, 255, .85); border-radius: 50%; background: rgba(8, 7, 7, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s, transform .2s; }
 .tl-x svg { width: 16px; height: 16px; }
 .tl-x:hover { transform: rotate(90deg); }
 .tl-stage.is-open > .tl-x, .tl-x3d { opacity: 1; pointer-events: auto; }
 /* The runway. Each look's place comes from js/tryon.js (paintRun): --x across the stage, --s its
-   size, --b how soft, --o how faint, --y how far back its feet stand. */
-.tl-run { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; container-type: inline-size; }
-.tl-look { position: absolute; left: 50%; bottom: 13%; height: 70%; transform-origin: 50% 100%; translate: calc(-50% + var(--x, 0) * 1cqw) calc(var(--y, 0) * -1%); scale: var(--s, 1); filter: blur(var(--b, 0)); opacity: var(--o, 1);
+   size, --b how soft, --o how faint, --l how much light reaches it, --y how far back its feet stand. */
+.tl-run { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; list-style: none; container-type: inline-size; }
+.tl-look { position: absolute; left: 50%; bottom: 13%; height: 70%; transform-origin: 50% 100%; translate: calc(-50% + var(--x, 0) * 1cqw) calc(var(--y, 0) * -1%); scale: var(--s, 1); filter: blur(var(--b, 0)) brightness(var(--l, 1)); opacity: var(--o, 1);
   transition: translate .9s var(--tl-ease), scale .9s var(--tl-ease), filter .9s var(--tl-ease), opacity .6s ease; }
-.tl-look::after { content: ""; position: absolute; z-index: -1; left: -35%; right: -35%; bottom: -3.5%; height: 7%; background: radial-gradient(50% 50% at 50% 50%, rgba(30, 24, 20, .26), rgba(30, 24, 20, 0) 72%); }
+/* The follow spot: a cone of warm light from above the stage down to the feet of the look in
+   front. It moves with the runway: the old one fades as the new one comes up. */
+.tl-look::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -4%; width: 330%; height: 145%; translate: -50% 0; pointer-events: none;
+  background: conic-gradient(from 166deg at 50% 0%, rgba(var(--tl-spot), 0) 0deg, rgba(var(--tl-spot), .12) 7deg, rgba(var(--tl-spot), .19) 14deg, rgba(var(--tl-spot), .12) 21deg, rgba(var(--tl-spot), 0) 28deg, rgba(var(--tl-spot), 0) 360deg);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 28%, #000 94%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 28%, #000 94%, transparent 100%);
+  opacity: 0; transition: opacity .7s ease; }
+.tl-look.is-front::before { opacity: 1; }
+/* Where the spot lands: a pool of light on the floor, darkest right under the feet. */
+.tl-look::after { content: ""; position: absolute; z-index: -1; left: -75%; right: -75%; bottom: -6%; height: 12%; pointer-events: none;
+  background: radial-gradient(20% 30% at 50% 50%, rgba(0, 0, 0, .55), rgba(0, 0, 0, 0) 75%), radial-gradient(50% 50% at 50% 50%, rgba(var(--tl-spot), .3), rgba(var(--tl-spot), .08) 55%, rgba(var(--tl-spot), 0) 72%);
+  opacity: .3; transition: opacity .7s ease; }
+.tl-look.is-front::after { opacity: 1; }
+/* The lights come on when the page opens: the spot flickers, then holds. */
+.tl-stage.is-intro .tl-look.is-front::before, .tl-stage.is-intro .tl-look.is-front::after { animation: tl-spot-on 1.2s .15s linear backwards; }
+.tl-stage.is-intro .tl-look.is-front .tl-fig { animation: tl-lit 1.2s .15s linear backwards; }
+@keyframes tl-spot-on { 0% { opacity: 0; } 14% { opacity: .85; } 22% { opacity: .1; } 34% { opacity: 1; } 44% { opacity: .45; } 60%, 100% { opacity: 1; } }
+@keyframes tl-lit { 0% { filter: brightness(.12); } 14% { filter: brightness(.8); } 22% { filter: brightness(.2); } 34% { filter: brightness(1); } 44% { filter: brightness(.6); } 60%, 100% { filter: brightness(1); } }
 .tl-fig { display: block; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .tl-fig img { display: block; height: 100%; width: auto; pointer-events: none; }
 .tl-look.is-front .tl-fig { cursor: zoom-in; }
 .tl-stage.is-open .tl-fig { cursor: default; }
-.tl-fig:focus-visible { outline: 2px solid #111; outline-offset: 6px; border-radius: 8px; }
+.tl-fig:focus-visible { outline: 2px solid var(--text); outline-offset: 6px; border-radius: 8px; }
 /* A dot on each piece in the photo, shown on the open look; its name beside it on hover or
    when it is the piece open on the right. */
 .tl-pin { position: absolute; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; translate: -14px -50%; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s; }
 .tl-stage.is-open .tl-look.is-front .tl-pin { opacity: 1; pointer-events: auto; transition-delay: .45s; }
-.tl-pin b { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #111; font: 600 12px/1 var(--font); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); transition: background .2s, color .2s; }
-.tl-pin b::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .95); box-shadow: 0 0 0 1px rgba(0, 0, 0, .06); animation: tl-pulse 2.2s ease-out infinite; }
+.tl-pin b { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #111; font: 600 12px/1 var(--font); box-shadow: 0 2px 14px rgba(0, 0, 0, .45); transition: background .2s, color .2s; }
+.tl-pin b::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .95); animation: tl-pulse 2.2s ease-out infinite; }
 @keyframes tl-pulse { 0% { scale: .7; opacity: 1; } 100% { scale: 1.25; opacity: 0; } }
-.tl-pin.is-on b { background: #111; color: #fff; }
-.tl-pin span { padding: 7px 11px; border-radius: 999px; background: rgba(255, 255, 255, .96); box-shadow: 0 2px 10px rgba(0, 0, 0, .14); font: 500 12px/1 var(--font); color: #111; white-space: nowrap; opacity: 0; translate: -4px 0; transition: opacity .2s, translate .2s; }
+.tl-pin.is-on b { background: var(--coral); color: #fff; }
+.tl-pin span { padding: 7px 11px; border-radius: 999px; background: rgba(255, 255, 255, .96); box-shadow: 0 2px 14px rgba(0, 0, 0, .4); font: 500 12px/1 var(--font); color: #111; white-space: nowrap; opacity: 0; translate: -4px 0; transition: opacity .2s, translate .2s; }
 .tl-pin:hover span, .tl-pin:focus-visible span, .tl-pin.is-on span { opacity: 1; translate: 0 0; }
 .tl-tap { position: absolute; z-index: 20; left: 50%; bottom: 26px; translate: -50% 0; margin: 0; font: 500 11px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--tl-mute); white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
 .tl-stage.is-open .tl-tap { opacity: 1; transition-delay: .5s; }
@@ -3724,81 +3745,82 @@ html.lang-swap body { opacity: .35; }
 .tl-segs { display: flex; align-items: flex-end; gap: 6px; }
 .tl-seg { display: flex; flex-direction: column; gap: 9px; width: 46px; padding: 8px 0 0; border: 0; background: none; text-align: left; cursor: pointer; transition: width .5s var(--tl-ease); }
 .tl-seg.is-at { width: 170px; }
-.tl-bar { height: 2px; border-radius: 2px; background: rgba(17, 17, 17, .14); overflow: hidden; }
-.tl-bar i { display: block; width: 0; height: 100%; background: #111; }
+.tl-bar { height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.tl-bar i { display: block; width: 0; height: 100%; background: var(--text); }
 .tl-seg.is-at .tl-bar i { width: 100%; }
 .tl-stage.is-playing .tl-seg.is-at .tl-bar i { animation: tl-fill 5s linear both; }
 @keyframes tl-fill { from { width: 0; } }
 .tl-seg-tx { font: 500 10.5px/1 var(--mono); letter-spacing: .08em; color: var(--tl-mute); white-space: nowrap; }
-.tl-seg-tx b { margin-left: 6px; font-weight: 600; letter-spacing: .02em; color: #111; }
-.tl-toast { position: absolute; z-index: 30; left: 50%; bottom: 72px; translate: -50% 0; margin: 0; padding: 13px 18px; border-radius: 3px; background: #1d1515; color: #fff; font: 500 13px/1 var(--font); white-space: nowrap; animation: tl-up .25s var(--tl-ease); }
+.tl-seg-tx b { margin-left: 6px; font-weight: 600; letter-spacing: .02em; color: var(--text); }
+.tl-toast { position: absolute; z-index: 30; left: 50%; bottom: 72px; translate: -50% 0; margin: 0; padding: 13px 18px; border-radius: 3px; background: var(--text); color: #111; font: 500 13px/1 var(--font); white-space: nowrap; animation: tl-up .25s var(--tl-ease); }
 .tl-toast[hidden] { display: none; }
 @keyframes tl-up { from { opacity: 0; translate: -50% 8px; } }
-/* A piece in 3D, over the runway. */
-.tl-3d { position: absolute; inset: 0; z-index: 25; background: radial-gradient(70% 55% at 50% 42%, #fff 0%, #f1f0ee 100%); touch-action: none; }
+/* A piece in 3D, over the runway, under the same light. */
+.tl-3d { position: absolute; inset: 0; z-index: 25; background: radial-gradient(42% 10% at 50% 86%, rgba(var(--tl-spot), .14), rgba(var(--tl-spot), 0) 70%), radial-gradient(60% 55% at 50% 40%, #241e1c 0%, #080707 78%); touch-action: none; }
 .tl-3d[hidden] { display: none; }
 .tl-canvas { position: absolute; inset: 0; cursor: grab; }
 .tl-canvas:active { cursor: grabbing; }
 .tl-canvas canvas { display: block; width: 100%; height: 100%; }
 .tl-360 { position: absolute; top: 36px; left: 40px; padding: 6px 12px; border-radius: 999px; background: var(--coral); color: #fff; font: 700 12px/1 var(--font); }
-.tl-hint { position: absolute; left: 50%; bottom: 26px; translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 9px 16px; border-radius: 999px; background: rgba(17, 17, 17, .78); color: #fff; font: 500 13px/1 var(--font); white-space: nowrap; pointer-events: none; }
+.tl-hint { position: absolute; left: 50%; bottom: 26px; translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 9px 16px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--text); font: 500 13px/1 var(--font); white-space: nowrap; pointer-events: none; }
 .tl-hint svg { width: 15px; height: 15px; }
-.tl-loading { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: rgba(17, 17, 17, .8); color: #fff; font-size: 13px; }
+.tl-loading { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--text); font-size: 13px; }
 .tl-loading[hidden] { display: none; }
 .tl-loading span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .3); border-top-color: #fff; animation: tl-spin .8s linear infinite; }
 @keyframes tl-spin { to { rotate: 1turn; } }
 /* In this look */
-.tl-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--tl-line); background: #fff; }
+.tl-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--tl-line); background: #0f0d0d; }
 .tl-side-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 36px 28px 18px; border-bottom: 1px solid var(--tl-line); }
-.tl-side-head h2 { margin: 0; font: 400 20px/1.1 var(--font); letter-spacing: -.01em; color: #111; }
+.tl-side-head h2 { margin: 0; font: 400 20px/1.1 var(--font); letter-spacing: -.01em; color: var(--text); }
 .tl-side-head span { font: 500 10.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--tl-mute); }
 .tl-pieces { flex: 1; min-height: 0; margin: 0; padding: 0 28px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
 .tl-piece { border-bottom: 1px solid var(--tl-line); }
 .tl-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 24px; align-items: center; gap: 16px; width: 100%; padding: 18px 0; border: 0; background: none; text-align: left; cursor: pointer; }
-.tl-pic { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 4px; background: #f6f5f3; overflow: hidden; }
+/* The shops photograph their pieces on white: each sits on a pale card. */
+.tl-pic { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 6px; background: #f1eeeb; overflow: hidden; }
 .tl-pic img { width: 86%; height: 86%; object-fit: contain; mix-blend-mode: multiply; }
 .tl-num { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #111; color: #fff; font: 600 10px/1 var(--font); }
 .tl-tx { display: grid; gap: 3px; min-width: 0; }
 .tl-tx em { font: 400 11px/1.3 var(--mono); font-style: normal; color: var(--tl-mute); }
-.tl-tx b { font: 500 14px/1.3 var(--font); color: #111; }
-.tl-tx small { font-size: 12px; color: #6b6b6b; }
+.tl-tx b { font: 500 14px/1.3 var(--font); color: var(--text); }
+.tl-tx small { font-size: 12px; color: var(--tl-soft); }
 .tl-tx i { margin-top: 3px; font: 500 10px/1 var(--mono); font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: var(--tl-mute); }
-.tl-row:has(.tl-num) .tl-tx i { color: var(--coral-3); }
+.tl-row:has(.tl-num) .tl-tx i { color: var(--coral-2); }
 .tl-plus svg { width: 18px; height: 18px; }
 .tl-more { display: grid; gap: 12px; padding: 0 0 22px; }
-.tl-lbl { margin: 0; font: 500 12px/1 var(--font); color: #6b6b6b; }
-.tl-lbl span { color: #111; }
+.tl-lbl { margin: 0; font: 500 12px/1 var(--font); color: var(--tl-soft); }
+.tl-lbl span { color: var(--text); }
 /* The sizes the shop sells; the one we'd take, once the fan has told us, is filled. */
 .tl-sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.tl-size { display: grid; place-items: center; min-width: 44px; height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid rgba(17, 17, 17, .18); border-radius: 999px; font: 500 12px/1 var(--font); transition: background .15s, color .15s; }
-.tl-size.is-fit { border-color: #111; background: #111; color: #fff; }
+.tl-size { display: grid; place-items: center; min-width: 44px; height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; font: 500 12px/1 var(--font); transition: background .15s, color .15s; }
+.tl-size.is-fit { border-color: var(--text); background: var(--text); color: #111; }
 .tl-fitlink { justify-self: start; padding: 0; border: 0; background: none; font: 500 12px/1.3 var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .tl-fit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.tl-fit label { position: relative; display: grid; gap: 4px; font-size: 11px; color: #6b6b6b; }
-.tl-fit input, .tl-fit select { width: 100%; height: 40px; box-sizing: border-box; padding: 0 28px 0 10px; border: 1px solid rgba(17, 17, 17, .18); border-radius: 8px; background: #f6f5f3; color: #111; font: 500 14px/1 var(--font); }
+.tl-fit label { position: relative; display: grid; gap: 4px; font-size: 11px; color: var(--tl-soft); }
+.tl-fit input, .tl-fit select { width: 100%; height: 40px; box-sizing: border-box; padding: 0 28px 0 10px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; background: #1a1717; color: var(--text); font: 500 14px/1 var(--font); }
 .tl-fit select { padding-right: 6px; }
 .tl-fit i { position: absolute; right: 9px; bottom: 13px; font-style: normal; font-size: 11px; color: var(--tl-mute); pointer-events: none; }
-.tl-buy { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 2px; background: #111; color: #fff; font: 600 13px/1 var(--font); text-decoration: none; }
+.tl-buy { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 2px; background: var(--text); color: #111; font: 600 13px/1 var(--font); text-decoration: none; }
 .tl-buy svg { width: 15px; height: 15px; }
-.tl-buy:hover { background: #2a2a2a; }
+.tl-buy:hover { background: #fff; }
 .tl-links { display: flex; flex-wrap: wrap; gap: 12px 20px; }
-.tl-link { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: 500 12.5px/1 var(--font); color: #111; text-decoration: none; cursor: pointer; }
+.tl-link { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: 500 12.5px/1 var(--font); color: var(--text); text-decoration: none; cursor: pointer; }
 .tl-link svg { width: 15px; height: 15px; }
 .tl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* The whole look: what it comes to, the button to the piece in the photo, and how we earn. */
 .tl-foot { display: grid; gap: 12px; padding: 18px 28px 24px; border-top: 1px solid var(--tl-line); }
-.tl-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; font-size: 12px; color: #6b6b6b; }
-.tl-total b { font: 600 15px/1 var(--font); color: #111; }
-.tl-golook { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 22px; border-radius: 2px; background: #1d1515; color: #fff; font: 600 14px/1 var(--font); text-decoration: none; }
+.tl-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; font-size: 12px; color: var(--tl-soft); }
+.tl-total b { font: 600 15px/1 var(--font); color: var(--text); }
+.tl-golook { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 22px; border-radius: 2px; background: var(--coral); color: #fff; font: 600 14px/1 var(--font); text-decoration: none; transition: background .2s; }
 .tl-golook svg { width: 16px; height: 16px; }
-.tl-golook:hover { background: #000; }
+.tl-golook:hover { background: var(--coral-3); }
 .tl-aff { margin: 0; font-size: 11px; line-height: 1.45; color: var(--tl-mute); }
 .tl-aff a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 900px) {
   #view-tryon { margin: 0 8px var(--s7); border-radius: 20px; }
   .tl { grid-template-columns: minmax(0, 1fr); height: auto; }
   .tl-stage { height: min(80svh, 660px); }
-  .tl-head, .tl-lookhead { top: 22px; left: 20px; right: 100px; }
+  .tl-head, .tl-lookhead { top: 22px; left: 20px; right: 80px; }
   .tl-head h1 { font-size: 30px; }
   .tl-head p { font-size: 12px; }
   .tl-x { top: 16px; right: 16px; width: 46px; height: 46px; }
@@ -3815,7 +3837,8 @@ html.lang-swap body { opacity: .35; }
   .tl-foot { padding: 16px 20px 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #view-tryon::before { animation: none; }
-  .tl-look { transition-duration: .01s; }
+  .tl-stage::before { animation: none; }
+  .tl-stage.is-intro .tl-look.is-front::before, .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: none; }
+  .tl-look, .tl-look::before, .tl-look::after { transition-duration: .01s; }
   .tl-pin b::before { animation: none; }
 }
