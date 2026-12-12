@@ -141,6 +141,8 @@ function parse(hash) {
   if (HOME_ANCHORS.has(h)) return { view: 'home', anchor: h };
   if (PARTNER_ANCHORS.has(h)) return { view: 'partners', anchor: h };
   if (PAGES.has(h)) return { view: h };
+  // #tryon-<style>: the try-on on one kind of show (the concert pages link there).
+  if (/^tryon-[a-z]{2,12}$/.test(h)) return { view: 'tryon', style: h.slice(6) };
   // #unlock: the price list. #unlock-<id>: the price list for that concert (the concert page's
   // Unlock button). Choose on it: #unlock-seat / #unlock-plus, the concerts for that pass, or
   // straight to the seat form, #unlock-<id>--seat / #unlock-<id>--plus.
@@ -233,7 +235,7 @@ async function route() {
     case 'event': renderEvent(r.id); warm3d(); break;   // likely next: the 3D venue
     case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: state.page, tour: r.tour }); break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
-    case 'tryon': import('./tryon.js').then(m => m.renderTryOn()).catch(() => toast('The try-on did not load. Refresh the page.')); break;
+    case 'tryon': import('./tryon.js').then(m => m.renderTryOn(r.style || '')).catch(() => toast('The try-on did not load. Refresh the page.')); break;
     case 'footage': renderFootage(); break;
     case 'passes': renderPasses({ check: true }); break;
     case 'partners': renderPartners(); break;

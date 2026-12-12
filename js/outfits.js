@@ -1,4 +1,4 @@
-// The try-on catalog (js/tryon.js, js/looks.js): every piece the six people on the runway wear,
+// The try-on catalog (js/tryon.js, js/looks.js): every piece the people on the runway wear,
 // from their top to their feet, and where to buy it. Atvents sells nothing itself: each piece
 // is bought on its shop's own page, through the shop's affiliate deeplink once the network
 // approves it (CONFIG.shopLinks).
@@ -63,6 +63,21 @@ export const OUTFITS = [
   { id: 'mango-satin-lace', g: 'f', cat: 'top', brand: 'Mango', name: 'Satin lace top', color: 'Pastel pink', price: 1439000, ...z('mango-satin-lace-top-pink-5384291', 'mango-8291-1924835-5.jpg') },
   { id: 'mango-flared-trousers', g: 'f', cat: 'bottom', brand: 'Mango', name: 'Flared trousers with seams', color: 'White', price: 1066280, ...z('mango-flared-trousers-with-seams-white-5389260', 'mango-9323-0629835-1.jpg') },
   { id: 'aldo-olivie-heels', g: 'f', cat: 'shoes', brand: 'ALDO', name: 'Olivie heeled sandals', color: 'White', price: 1213066, ...z('aldo-olivie-heels-white-5243054', 'aldo-2621-4503425-1.jpg') },
+  // Headliner (the loafers are Backstage's)
+  { id: 'mango-man-faux-leather-pockets', g: 'm', cat: 'outer', brand: 'Mango Man', name: 'Faux-leather jacket with pockets', color: 'Black', price: 2133480, ...z('mango-man-faux-leather-jacket-with-pockets-black-5500061', 'mango-man-8262-1600055-1.jpg') },
+  { id: 'trendyol-mock-neck-sweater', g: 'm', cat: 'top', brand: 'Trendyol', name: 'Relaxed mock neck sweater', color: 'Anthracite', price: 402638, ...z('trendyol-anthracite-001-relaxed-mock-neck-plain-sweater-tmnaw26kz00013-grey-5338178', 'trendyol-3070-8718335-1.jpg') },
+  { id: 'ms-smart-trousers-black', g: 'm', cat: 'bottom', brand: 'Marks & Spencer', name: 'Regular fit smart trousers', color: 'Black', price: 394930, ...z('marks-spencer-regular-fit-crease-resist-smart-trousers-black-5378825', 'marks-spencer-4727-5288735-1.jpg') },
+  // Mosh Pit
+  { id: 'mango-faux-leather-ribbed-collar', g: 'f', cat: 'outer', brand: 'Mango', name: 'Faux leather jacket with ribbed collar', color: 'Black', price: 2391080, ...z('mango-faux-leather-jacket-with-ribbed-collar-black-5420753', 'mango-1576-3570245-1.jpg') },
+  { id: 'mango-round-neck-tee', g: 'f', cat: 'top', brand: 'Mango', name: 'Round neck cotton tee', color: 'White', price: 275080, ...z('mango-rounded-neck-cotton-t-shirt-white-5323656', 'mango-6412-6563235-1.jpg') },
+  { id: 'mango-high-waist-straight-jeans', g: 'f', cat: 'bottom', brand: 'Mango', name: 'High-waist straight jeans', color: 'Tinted wash', price: 1480280, ...z('mango-high-waist-straight-jeans-blue-5412889', 'mango-0967-9882145-1.jpg') },
+  { id: 'mango-block-heel-ankle-boots', g: 'f', cat: 'shoes', brand: 'Mango', name: 'Leather ankle boots with block heel', color: 'Black', price: 1756280, ...z('mango-leather-ankle-boots-with-block-heel-black-5484438', 'mango-8620-8344845-1.jpg') },
+  // Opening Act
+  { id: 'trendyol-faux-leather-biker', g: 'f', cat: 'outer', brand: 'Trendyol', name: 'Faux leather biker jacket', color: 'Brown', price: 1001880, ...z('trendyol-faux-leather-biker-jacket-brown-4932405', 'trendyol-1042-5042394-1.jpg') },
+  { id: 'hm-cotton-shirt-white', g: 'f', cat: 'top', brand: 'H&M', name: 'Cotton shirt', color: 'White', price: 225000, ...z('hm-shirt-white-5424809', 'hm-8726-9084245-1.jpg') },
+  { id: 'trendyol-cable-knit-sweater', g: 'f', cat: 'top', brand: 'Trendyol', name: 'Fine cable-knit sweater', color: 'Black', price: 306938, ...z('trendyol-black-horse-embroidered-hair-knit-thin-knitwear-sweater-twoaw26kz00122-black-5393027', 'trendyol-9238-7203935-1.jpg') },
+  { id: 'trendyol-pleated-mini-skirt', g: 'f', cat: 'bottom', brand: 'Trendyol', name: 'Pleated mini skirt', color: 'Black', price: 347346, ...z('trendyol-black-1-cotton-gabardine-pleated-detailed-mini-skirt-twoss26et17-black-5328058', 'trendyol-4895-8508235-1.jpg') },
+  { id: 'evigi-harness-boots', g: 'f', cat: 'shoes', brand: 'Evigi', name: 'Leather harness boots', color: 'Dark brown', price: 3220000, ...z('evigi-evigi-brown-leather-harness-ankle-boots-5442340', 'evigi-0994-0432445-1.jpg') },
 ];
 
 // The product picture, the shop's own. `big` asks for the larger one.

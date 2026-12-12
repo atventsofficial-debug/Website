@@ -21,6 +21,7 @@ import { PAY_GROUPS, PAY_METHODS, payMethod, payDetails, wayName } from './payme
 import { loadSnap, embedSnap, hideSnap } from './snap.js';
 import { FAQ_FANS, faqHtml } from './content.js';
 import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signOut, refreshMe } from './account.js';
+import { looksFor } from './looks.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
 
 const DAY = 864e5;
@@ -610,6 +611,7 @@ export function renderEvent(id) {
         <div class="ev-actions">
           <div class="row-btns">
             <button class="btn btn-line btn-sm" type="button" id="ev-share">${icon('i-share')}Share</button>
+            ${e.style && looksFor('all', e.style).length ? `<a class="btn btn-line btn-sm" href="#tryon-${e.style}">${icon('i-hanger')}Outfits for this show</a>` : ''}
             ${live ? `<button class="btn btn-line btn-sm" type="button" id="ev-alert-btn" aria-expanded="false" aria-controls="ev-alert">${icon('i-bell')}Alerts</button>` : ''}
           </div>
           <form class="alert-form" id="ev-alert" novalidate hidden>
