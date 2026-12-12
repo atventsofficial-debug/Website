@@ -12,10 +12,12 @@ const MEN_EU = ['39', '40', '41', '42', '43', '44', '45'];
 const WOMEN_EU = ['36', '37', '38', '39', '40', '41'];
 // The pieces sized by the body: the size finder (height and weight) answers for these.
 export const bodySized = o => ['top', 'outer', 'bottom', 'dress'].includes(o?.cat);
-// The sizes a piece comes in, as the page offers them: a hat is one size, shoes go by EU size,
-// and a belt or socks have their own chart on the shop page (none here).
+// One size fits all: a cap, a hijab.
+const oneSize = o => o?.cat === 'hat' || o?.cat === 'hijab';
+// The sizes a piece comes in, as the page offers them: a hat or a hijab is one size, shoes go by
+// EU size, and a belt or socks have their own chart on the shop page (none here).
 export const sizesOf = (o, g = 'm') => {
-  if (o?.cat === 'hat') return ['One size'];
+  if (oneSize(o)) return ['One size'];
   if (o?.cat === 'shoes') return g === 'f' ? WOMEN_EU : MEN_EU;
   if (!bodySized(o)) return [];
   return g === 'f' ? WOMEN : MEN;
@@ -34,6 +36,7 @@ export function checkBody({ height, weight } = {}) {
 // The size for a piece: { size, note }. g: 'm' or 'f' (who the look is for); fit:
 // 'regular' or 'loose' (one size up).
 export function sizeFor(o, { g = 'm', height, weight, fit = 'regular' } = {}) {
+  if (o?.cat === 'hijab') return { size: 'One size', note: 'Check the length and width on the shop page.' };
   if (o?.cat === 'hat') return { size: 'One size', note: /beanie/i.test(o.id) ? 'Stretches to fit.' : 'Adjustable at the back.' };
   if (o && !bodySized(o)) return { error: 'Check the size chart on the shop page.' };
   const body = checkBody({ height, weight });

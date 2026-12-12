@@ -15,12 +15,14 @@ test('size: by weight, then height, then fit', () => {
   assert.equal(sizeFor(tee, { g: 'f', height: 150, weight: 40 }).size, 'XS');
   assert.equal(sizeFor({ id: 'x-leather', cat: 'outer', name: 'Leather jacket' }, { g: 'm', height: 170, weight: 64 }).size, 'M');
   assert.equal(sizeFor({ id: 'cap', cat: 'hat' }).size, 'One size');
+  assert.equal(sizeFor({ id: 'pashmina', cat: 'hijab' }, { g: 'f' }).size, 'One size');
   assert.equal(sizeFor(tee, { g: 'm', height: 20, weight: 64 }).field, 'height');
   assert.equal(checkBody({ height: 170, weight: 10 }).field, 'weight');
 });
 
 test('the size chips: the ladder for the person, one size for hats, and the finder’s answer is on it', () => {
   assert.deepEqual(sizesOf({ cat: 'hat' }), ['One size']);
+  assert.deepEqual(sizesOf({ cat: 'hijab' }, 'f'), ['One size']);
   const men = sizesOf(tee, 'm'), women = sizesOf(tee, 'f');
   assert.ok(men.length >= 4 && women.length >= 4);
   assert.ok(women.includes('XS'));
