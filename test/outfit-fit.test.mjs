@@ -1,4 +1,5 @@
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { sizeFor, stylingFor, checkBody, isNeutral } from '../js/outfit-fit.js';
 import { OUTFITS, outfit } from '../js/outfits.js';
@@ -36,8 +37,16 @@ test('styling: one piece of each other kind, for the fan, never the piece itself
   assert.equal(isNeutral({ color: 'Black / white' }), true);
 });
 
-test('3D models: only catalog pieces, files named by pose', () => {
-  for (const id of Object.keys(MODELS)) assert.ok(outfit(id), id);
+test('3D models: only catalog pieces, files named by pose, every file there', () => {
+  for (const id of Object.keys(MODELS)) {
+    assert.ok(outfit(id), id);
+    for (const pose of posesOf(id)) {
+      const file = new URL(`../${modelUrl(id, pose)}`, import.meta.url);
+      assert.ok(fs.existsSync(file), `${id} ${pose}`);
+      assert.ok(fs.statSync(file).size < 600 * 1024, `${id} ${pose} is packed`);
+    }
+  }
+  assert.equal(modelUrl('adidas-satin-sst'), 'assets/outfit3d/adidas-satin-sst.glb');
   assert.equal(modelUrl('nope'), '');
   assert.deepEqual(posesOf('nope'), []);
 });

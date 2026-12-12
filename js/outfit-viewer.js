@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export function createViewer(box) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -14,6 +16,10 @@ export function createViewer(box) {
   box.append(renderer.domElement);
 
   const scene = new THREE.Scene();
+  // A soft room around the piece, so dark cloth still shows its folds and shine.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 50);
   camera.position.set(0, 0.15, 3.2);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3330, 1.6));
@@ -49,7 +55,8 @@ export function createViewer(box) {
   controls.addEventListener('start', () => { controls.autoRotate = false; clearTimeout(idle); });
   controls.addEventListener('end', () => { idle = setTimeout(() => { controls.autoRotate = true; }, 4000); });
 
-  const loader = new GLTFLoader();
+  // The files are packed with meshopt (gltf-transform optimize, see js/outfit-3d.js).
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   let model = null, raf = 0, alive = true, ask = 0;
 
   const size = () => {
@@ -106,6 +113,7 @@ export function createViewer(box) {
       ro.disconnect();
       drop();
       controls.dispose();
+      scene.environment?.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },
