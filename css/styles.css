@@ -3698,6 +3698,16 @@ html.lang-swap body { opacity: .35; }
 .tl-head, .tl-lookhead { position: absolute; z-index: 20; top: 40px; left: 40px; transition: opacity .3s; }
 .tl-head h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1.02 var(--font); letter-spacing: -.03em; color: var(--text); }
 .tl-head p { max-width: 34ch; margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--tl-soft); }
+/* Who and the kind of show: the runway takes the looks for both. */
+.tl-filters { display: grid; justify-items: start; gap: 12px; margin-top: 24px; }
+.tl-who { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--tl-line); border-radius: 12px; background: rgba(12, 10, 10, .6); }
+.tl-who button, .tl-chips button { height: 32px; padding: 0 12px; border-radius: 8px; font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.tl-who button { border: 0; background: none; color: var(--tl-soft); }
+.tl-chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: 420px; }
+.tl-chips button { border: 1px solid rgba(255, 255, 255, .16); background: rgba(12, 10, 10, .5); color: var(--text); }
+.tl-who button:hover { color: var(--text); }
+.tl-chips button:hover { border-color: rgba(255, 255, 255, .4); }
+.tl-who button[aria-pressed="true"], .tl-chips button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: #111; }
 .tl-lookhead { opacity: 0; pointer-events: none; transition-delay: .1s; }
 .tl-kicker { margin: 0; font: 400 12px/1 var(--mono); color: var(--tl-mute); }
 .tl-lookhead h2 { margin: 8px 0 0; font: 400 28px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
@@ -3815,6 +3825,25 @@ html.lang-swap body { opacity: .35; }
 .tl-aff { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-mute); }
 .tl-aff a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
+/* ---------- All looks: every look for the choice of who, by kind of show, under the runway ---------- */
+.tl-all { --tl-line: rgba(255, 255, 255, .08); --tl-mute: #8f8682; --tl-soft: #aca39f; --tl-spot: 226, 233, 255; padding: 64px 40px 96px; border-top: 1px solid var(--tl-line); }
+.tl-all-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 32px; }
+.tl-all-head h2 { margin: 0; font: 400 32px/1.1 var(--font); letter-spacing: -.02em; color: var(--text); }
+.tl-all-head p { margin: 0; font-size: 13px; color: var(--tl-soft); }
+.tl-style + .tl-style { margin-top: 40px; }
+.tl-style h3 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; font: 500 16px/1.2 var(--font); color: var(--text); }
+.tl-style h3 span { font: 400 12px/1 var(--mono); color: var(--tl-mute); }
+.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.tl-card { display: grid; width: 100%; padding: 0; border: 1px solid var(--tl-line); border-radius: 14px; overflow: hidden; background: #0e0e10; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.tl-card:hover { border-color: rgba(255, 255, 255, .24); background: #141416; }
+.tl-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* Each look stands in its own small pool of light, like on the runway. */
+.tl-card-pic { position: relative; display: flex; justify-content: center; align-items: flex-end; aspect-ratio: 3 / 4; padding-top: 16px; background: radial-gradient(60% 18% at 50% 96%, rgba(var(--tl-spot), .16), rgba(var(--tl-spot), 0) 70%), radial-gradient(70% 60% at 50% 40%, rgba(var(--tl-spot), .06), rgba(var(--tl-spot), 0) 70%); }
+.tl-card-pic img { height: 92%; width: auto; max-width: 92%; object-fit: contain; object-position: 50% 100%; }
+.tl-card-tx { display: grid; gap: 4px; padding: 12px 14px 14px; border-top: 1px solid var(--tl-line); }
+.tl-card-tx b { font: 500 14px/1.3 var(--font); }
+.tl-card-tx small { font-size: 12px; color: var(--tl-soft); font-variant-numeric: tabular-nums; }
+
 @media (max-width: 900px) {
   /* On a phone the stage fills the screen; the list of the look's pieces comes up under it when
      a look is open. */
@@ -3827,6 +3856,10 @@ html.lang-swap body { opacity: .35; }
   .tl-head, .tl-lookhead { top: 24px; left: 20px; right: 76px; }
   .tl-head h1 { font-size: 32px; }
   .tl-head p { font-size: 13px; }
+  .tl-filters { margin-top: 16px; gap: 8px; }
+  .tl-all { padding: 48px 20px 120px; }
+  .tl-all-head h2 { font-size: 26px; }
+  .tl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .tl-x { top: 20px; right: 16px; width: 44px; height: 44px; }
   .tl-look { bottom: 7%; height: 66%; }
   .tl-prog { left: 12px; right: 12px; bottom: 16px; gap: 4px; }
@@ -3846,6 +3879,11 @@ html.lang-swap body { opacity: .35; }
   .tl { --tl-top: var(--bar-h); --tl-h: calc(100svh - var(--bar-h) - var(--tab-h)); }
   .tl-sticky { top: var(--tl-top); }
   .tl-side-head { padding-top: 16px; }
+  /* Room for the chips over the look: the line under the title goes, and the kinds of show
+     scroll sideways in one row. */
+  .tl-head p { display: none; }
+  .tl-head { right: 20px; }
+  .tl-chips { flex-wrap: nowrap; max-width: none; margin-right: -20px; padding-right: 20px; overflow-x: auto; scrollbar-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: none; }

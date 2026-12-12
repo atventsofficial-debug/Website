@@ -178,7 +178,7 @@ const SHOW = ({ id, image, theme, title, subtitle, dateISO, time = 'TBA', place,
 // Each day has its own page on tiket.com.
 const BTS_URL = { 1: 'bts-jakarta-day1', 2: 'bts-jakarta-day2', 3: 'bts-jakarta-3rdshowday' };
 const BTS_DAY = (n, dateISO, more = {}) => ({
-  id: `evt-bts-arirang-${n}`, venue: 'gbk-bts', theme: 'bts',
+  id: `evt-bts-arirang-${n}`, venue: 'gbk-bts', theme: 'bts', style: 'kpop',
   // Seven members, each with a handheld microphone, round the 360 stage.
   lineup: Array.from({ length: 7 }, () => ({ role: 'vocals' })),
   title: 'BTS', subtitle: `World Tour ARIRANG · Day ${n}`,
@@ -199,9 +199,10 @@ const BTS_DAY = (n, dateISO, more = {}) => ({
   ...more,
 });
 
+// `style`: the kind of show, for the looks the try-on suggests for it (js/looks.js, STYLES).
 export const EVENTS = [
   {
-    id: 'evt-bocelli-jakarta', venue: 'concert', featured: true, theme: 'bocelli',
+    id: 'evt-bocelli-jakarta', venue: 'concert', featured: true, theme: 'bocelli', style: 'classical',
     title: 'Andrea Bocelli', subtitle: 'Romanza 30th Anniversary World Tour',
     dateISO: '2026-11-03T00:00', time: 'TBA', doors: 'TBA', ends: '', age: '',
     host: 'Shoemaker Live', hostNote: 'Promoter · presented by Bank SMBC Indonesia and BNI',
@@ -232,7 +233,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'bocelli-romanza',
   },
   {
-    id: 'evt-mcr-jakarta', venue: 'jis-mcr',
+    id: 'evt-mcr-jakarta', venue: 'jis-mcr', style: 'rock',
     title: 'My Chemical Romance', subtitle: 'Live in Jakarta 2026',
     dateISO: '2026-11-22T00:00', time: 'TBA', doors: 'TBA', ends: '', age: '',
     host: 'Ravel Entertainment', hostNote: 'Promoter',
@@ -259,7 +260,7 @@ export const EVENTS = [
   BTS_DAY(2, '2026-12-27T00:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
   BTS_DAY(3, '2026-12-29T00:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
   {
-    id: 'evt-gnr-jakarta', venue: 'madya-end',
+    id: 'evt-gnr-jakarta', venue: 'madya-end', style: 'rock',
     title: "Guns N' Roses", subtitle: 'World Tour 2026',
     dateISO: '2026-11-21T17:00', time: '17:00', doors: '17:00', ends: '22:00', age: '',
     host: 'Rajawali Indonesia', hostNote: 'Promoter, with HKE · presented by bale by BTN',
@@ -282,7 +283,7 @@ export const EVENTS = [
     photo: 'event-madya-end-1', image: 'gnr-jakarta',
   },
   {
-    id: 'evt-5sos-jakarta', venue: 'ina-5sos',
+    id: 'evt-5sos-jakarta', venue: 'ina-5sos', style: 'pop',
     title: '5 Seconds of Summer', subtitle: "Everyone's a Star! World Tour",
     dateISO: '2026-12-06T00:00', time: 'TBA', doors: 'TBA', ends: '', age: '',
     host: 'Chakra Live Asia', hostNote: 'Promoter',
@@ -304,7 +305,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: '5sos-jakarta',
   },
   {
-    id: 'evt-boyz2men-dewa19', venue: 'ina-b2m',
+    id: 'evt-boyz2men-dewa19', venue: 'ina-b2m', style: 'rnb',
     title: 'Boyz II Men with Dewa 19', subtitle: 'feat. Ari Lasso & Virzha, Live in Jakarta',
     dateISO: '2026-12-09T18:00', time: '18:00', doors: 'TBA', ends: '22:00', age: '',
     host: 'Rajawali Indonesia', hostNote: 'Promoter',
@@ -327,7 +328,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'boyz2men-live',
   },
   {
-    id: 'evt-nflying-jakarta', venue: 'basket-nflying',
+    id: 'evt-nflying-jakarta', venue: 'basket-nflying', style: 'kpop',
     title: 'N.Flying', subtitle: "LIVE '&CON5: into REM' in Indonesia",
     dateISO: '2027-01-10T19:00', time: '19:00', doors: 'TBA', ends: '', age: '',
     host: 'Karalas Live', hostNote: 'Promoter',
@@ -351,7 +352,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'nflying-band',
   },
   {
-    id: 'evt-bigbang-1', venue: 'jis-bigbang',
+    id: 'evt-bigbang-1', venue: 'jis-bigbang', style: 'kpop',
     title: 'BIGBANG', subtitle: 'World Tour XX: COSMOS · Day 1',
     dateISO: '2027-01-16T19:00', time: '19:00', doors: 'TBA', ends: '', age: '',
     host: 'PK Entertainment', hostNote: 'Promoter, with AEG Presents Asia and Sound Rhythm',
@@ -375,7 +376,7 @@ export const EVENTS = [
     photo: 'event-stadium-end-1', image: 'bigbang-cosmos',
   },
   {
-    id: 'evt-bigbang-2', venue: 'jis-bigbang',
+    id: 'evt-bigbang-2', venue: 'jis-bigbang', style: 'kpop',
     title: 'BIGBANG', subtitle: 'World Tour XX: COSMOS · Day 2',
     dateISO: '2027-01-17T19:00', time: '19:00', doors: 'TBA', ends: '', age: '',
     host: 'PK Entertainment', hostNote: 'Promoter, with AEG Presents Asia and Sound Rhythm',
@@ -399,7 +400,7 @@ export const EVENTS = [
     photo: 'event-stadium-end-1', image: 'bigbang-cosmos',
   },
   {
-    id: 'evt-enhypen-jakarta', venue: 'jis-enhypen',
+    id: 'evt-enhypen-jakarta', venue: 'jis-enhypen', style: 'kpop',
     title: 'ENHYPEN', subtitle: "World Tour 'Blood Saga'",
     dateISO: '2027-01-23T19:00', time: '19:00', doors: 'TBA', ends: '', age: '',
     host: 'PK Entertainment', hostNote: 'Promoter',
@@ -423,7 +424,7 @@ export const EVENTS = [
     photo: 'event-stadium-end-1', image: 'enhypen-bloodsaga',
   },
   {
-    id: 'evt-nancy-ajram', venue: 'istora-nancy',
+    id: 'evt-nancy-ajram', venue: 'istora-nancy', style: 'pop',
     title: 'Nancy Ajram', subtitle: 'Live in Jakarta',
     dateISO: '2027-01-30T15:00', time: 'TBA', doors: '15:00', ends: '22:00', age: '',
     host: 'TBA', hostNote: 'Promoter',
@@ -446,7 +447,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'nancy-ajram',
   },
   {
-    id: 'evt-maroon5-jakarta', venue: 'jis-maroon5',
+    id: 'evt-maroon5-jakarta', venue: 'jis-maroon5', style: 'pop',
     title: 'Maroon 5', subtitle: 'Asia 2027',
     dateISO: '2027-02-05T00:00', time: 'TBA', doors: 'TBA', ends: '', age: '',
     host: 'TEM Presents', hostNote: 'Promoter, with Live Nation',
@@ -468,7 +469,7 @@ export const EVENTS = [
     photo: 'event-stadium-end-1', image: 'maroon5-jakarta-live',
   },
   {
-    id: 'evt-thescript-jakarta', venue: 'ina-script',
+    id: 'evt-thescript-jakarta', venue: 'ina-script', style: 'pop',
     title: 'The Script', subtitle: 'Man in the Arena Tour 2027',
     dateISO: '2027-04-03T19:15', time: '19:15', doors: 'TBA', ends: '22:00', age: '',
     host: 'Color Asia Live', hostNote: 'Promoter',
@@ -492,7 +493,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'thescript-arena',
   },
   {
-    id: 'evt-m2m-jakarta', venue: 'tennis-m2m',
+    id: 'evt-m2m-jakarta', venue: 'tennis-m2m', style: 'pop',
     title: 'M2M', subtitle: 'Two Tour',
     dateISO: '2027-04-10T00:00', time: 'TBA', doors: 'TBA', ends: '', age: '7+',
     host: 'Akselerasi Entertainment', hostNote: 'Promoter',
@@ -517,7 +518,7 @@ export const EVENTS = [
 
   // Added 20 November 2026, each read off the seller's or promoter's own event page that day.
   {
-    id: 'evt-simpleplan-jakarta', venue: 'tennis-m2m',
+    id: 'evt-simpleplan-jakarta', venue: 'tennis-m2m', style: 'rock',
     title: 'Simple Plan', subtitle: 'The Bigger Than You Think! Tour',
     dateISO: '2026-11-27T00:00', time: 'TBA', doors: 'TBA', ends: '', age: '',
     host: 'Akselerasi Entertainment', hostNote: 'Promoter, with TSP & Co. and Midas Promotions',
@@ -547,7 +548,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'simpleplan-jakarta',
   },
   {
-    id: 'evt-boynextdoor-jakarta', venue: 'ice-boynextdoor',
+    id: 'evt-boynextdoor-jakarta', venue: 'ice-boynextdoor', style: 'kpop',
     title: 'BOYNEXTDOOR', subtitle: "TOUR 'KNOCK ON Vol.2' in Jakarta",
     dateISO: '2026-12-05T19:00', time: '19:00', doors: 'TBA', ends: '', age: '',
     host: 'PK Entertainment', hostNote: 'Promoter, with HYBE',
@@ -569,7 +570,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'boynextdoor-jakarta',
   },
   {
-    id: 'evt-jkt48-15th', venue: 'unesa-jkt48',
+    id: 'evt-jkt48-15th', venue: 'unesa-jkt48', style: 'kpop',
     // A girl group: twelve singers with handheld microphones, no band on stage.
     lineup: Array.from({ length: 12 }, () => ({ role: 'vocals', female: true })),
     title: 'JKT48', subtitle: 'AYO SENYUMLAH · 15th Anniversary Concert',
@@ -593,7 +594,7 @@ export const EVENTS = [
     photo: 'event-concert-1', image: 'jkt48-15th',
   },
   {
-    id: 'evt-westlife-jakarta', venue: 'gbk-westlife',
+    id: 'evt-westlife-jakarta', venue: 'gbk-westlife', style: 'pop',
     // Four singers out front, the band behind them.
     lineup: [{ role: 'vocals' }, { role: 'vocals' }, { role: 'vocals' }, { role: 'vocals' }, { role: 'guitar' }, { role: 'bass' }, { role: 'keys' }, { role: 'drums' }],
     title: 'Westlife', subtitle: '25: The Anniversary World Tour',

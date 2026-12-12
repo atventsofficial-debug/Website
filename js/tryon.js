@@ -1,5 +1,6 @@
-// #tryon: Try the look. Six looks, real people from the shops' own photos (js/looks.js), walk a
-// fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
+// #tryon: Try the look. Looks for each kind of show (js/looks.js, STYLES), real people from the
+// shops' own photos. Chips over the stage pick who (All, Women, Men) and the kind of show;
+// up to six of those looks walk a fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
 // two wait up it, smaller and dimmer, and the line moves on to the next look as the page scrolls
 // down (the stage stays put meanwhile). A strip of light runs along each edge of the runway,
 // brightest at the front. Tap the look in front to open it: it comes forward with a numbered
@@ -8,15 +9,21 @@
 // exact piece is not sold), with the sizes the shop sells (and the one to take from the fan's
 // height and weight, js/outfit-fit.js) and a button to the shop's page. Atvents sells nothing
 // itself: every piece is bought on its shop's page, through the shop's affiliate link.
+// Under the runway, All looks: every look for the choice of who, by kind of show; tapping one
+// brings it onto the runway, open. #tryon-<style> opens the page on that kind of show (the
+// concert pages link there).
 import { SHOPS, buyLink, imgOf } from './outfits.js';
-import { LOOKS, photoOf, piecesOf, genderOf } from './looks.js';
+import { LOOKS, RUNWAY, photoOf, piecesOf, genderOf, totalOf, looksFor, stylesFor, styleOf } from './looks.js';
 import { sizeFor, sizesOf, bodySized } from './outfit-fit.js';
 import { esc, icon, state, campaign } from './ui.js';
 
 const BODY_KEY = 'atv-outfit-body';
 const CLICKS = 'atv-outfit-clicks';
 
-const ui = { at: 0, open: false, piece: '', fitFor: '', body: { height: '', weight: '', fit: 'regular' }, bound: false };
+const WHO = [['all', 'All'], ['f', 'Women'], ['m', 'Men']];
+const ui = { at: 0, open: false, piece: '', fitFor: '', g: 'all', style: 'all', chosen: false, body: { height: '', weight: '', fit: 'regular' }, bound: false };
+// The looks on the runway now, for the choice of who and kind of show.
+let run = LOOKS.slice(0, RUNWAY);
 let swiped = false, ticking = false;
 
 const el = id => document.getElementById(id);
@@ -24,26 +31,48 @@ const rp = n => `Rp${Number(n).toLocaleString('id-ID')}`;
 const two = n => String(n).padStart(2, '0');
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = () => matchMedia('(max-width: 760px)').matches;
-const look = () => LOOKS[ui.at];
+const look = () => run[ui.at];
 const pieceById = id => LOOKS.flatMap(piecesOf).find(p => p.o.id === id)?.o || null;
 
 // ---------------------------------------------------------------- render
 
-export function renderTryOn() {
+// style: the kind of show from the address (#tryon-<style>), or '' for all of them.
+export function renderTryOn(style = '') {
   const root = el('tl-root');
   if (!root) return;
   if (!ui.bound) {
     try { Object.assign(ui.body, JSON.parse(localStorage.getItem(BODY_KEY) || '{}')); } catch { /* ignore */ }
     root.innerHTML = shell();
     bind(root);
+    el('tl-all')?.addEventListener('click', e => { const card = e.target.closest('[data-card]'); if (card) showLook(card.dataset.card); });
     ui.bound = true;
     // The light on the look in front flickers on the first time the page opens.
     const stage = el('tl-stage');
     stage.classList.add('is-intro');
     setTimeout(() => stage.classList.remove('is-intro'), 1600);
   }
-  paint();
+  const want = styleOf(style) ? style : 'all';
+  if (!ui.chosen || want !== ui.style) { ui.chosen = true; choose({ style: want }); } else paint();
   follow();
+}
+
+// A new choice of who or kind of show: its looks take the runway, from the first, and the
+// address follows (#tryon-<style>) so the page can be shared as it is.
+function choose(next) {
+  Object.assign(ui, next);
+  if (ui.style !== 'all' && !looksFor(ui.g, ui.style).length) ui.style = 'all';
+  run = looksFor(ui.g, ui.style).slice(0, RUNWAY);
+  ui.at = 0;
+  ui.open = false;
+  ui.piece = '';
+  ui.fitFor = '';
+  el('tl-root').style.setProperty('--tl-n', String(run.length));
+  el('tl-run').innerHTML = runHtml();
+  paintFilters();
+  paintAll();
+  paint();
+  const hash = ui.style === 'all' ? '#tryon' : `#tryon-${ui.style}`;
+  if (location.hash !== hash) history.replaceState(history.state, '', hash);
 }
 
 function shell() {
@@ -52,21 +81,18 @@ function shell() {
       <div class="tl-scene" aria-hidden="true">${runway()}</div>
       <div class="tl-head">
         <h1>Dress for the show</h1>
-        <p>Six looks put together from Zalora and Blibli, worn by real people. Scroll to bring the next one forward, tap one to see every piece and where to get it.</p>
+        <p>Looks for each kind of show, put together from Zalora and Blibli and worn by real people. Scroll to bring the next one forward, tap one to see every piece.</p>
+        <div class="tl-filters">
+          <div class="tl-who" id="tl-who" role="group" aria-label="Who">${WHO.map(([g, label]) => `<button type="button" data-g="${g}">${label}</button>`).join('')}</div>
+          <div class="tl-chips" id="tl-chips" role="group" aria-label="Kind of show"></div>
+        </div>
       </div>
       <div class="tl-lookhead" aria-live="polite">
         <p class="tl-kicker" id="tl-kicker"></p>
         <h2 id="tl-name"></h2>
       </div>
       <button type="button" class="tl-x" id="tl-close" aria-label="Back to the runway">${icon('i-x')}</button>
-      <ul class="tl-run" id="tl-run">${LOOKS.map((l, i) => `<li class="tl-look" data-i="${i}" style="aspect-ratio:${l.size[0]} / ${l.size[1]}">
-          <button type="button" class="tl-fig" data-look="${i}" aria-label="Look ${two(i + 1)}: ${esc(l.name)}" style="--photo:url('${new URL(photoOf(l), document.baseURI).href}')">
-            <img src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" draggable="false" decoding="async">
-            <span class="tl-shade"></span>
-          </button>
-          <img class="tl-mirror" src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" draggable="false" decoding="async">
-          ${l.pins.map((p, n) => `<button type="button" class="tl-pin" data-pin="${esc(p.item)}" style="left:${p.x * 100}%;top:${p.y * 100}%"><b>${n + 1}</b><span>${esc(pieceById(p.item)?.name || '')}</span></button>`).join('')}
-        </li>`).join('')}</ul>
+      <ul class="tl-run" id="tl-run"></ul>
       <div class="tl-openbar"><p class="tl-tap">Tap a dot to see the piece</p></div>
       <div class="tl-prog" id="tl-prog">
         <button type="button" class="tl-prev" id="tl-prev" aria-label="Previous look">${icon('i-back')}</button>
@@ -83,6 +109,59 @@ function shell() {
       </div>
     </aside>
   </div>`;
+}
+
+// The looks on the runway, each with a numbered dot on every piece it wears.
+function runHtml() {
+  return run.map((l, i) => `<li class="tl-look" data-i="${i}" style="aspect-ratio:${l.size[0]} / ${l.size[1]}">
+      <button type="button" class="tl-fig" data-look="${i}" aria-label="Look ${two(i + 1)}: ${esc(l.name)}" style="--photo:url('${new URL(photoOf(l), document.baseURI).href}')">
+        <img src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" draggable="false" decoding="async">
+        <span class="tl-shade"></span>
+      </button>
+      <img class="tl-mirror" src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" draggable="false" decoding="async">
+      ${l.pins.map((p, n) => `<button type="button" class="tl-pin" data-pin="${esc(p.item)}" style="left:${p.x * 100}%;top:${p.y * 100}%"><b>${n + 1}</b><span>${esc(pieceById(p.item)?.name || '')}</span></button>`).join('')}
+    </li>`).join('');
+}
+
+// The chips: who, and the kinds of show that have a look for them.
+function paintFilters() {
+  el('tl-who').querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === ui.g)));
+  el('tl-chips').innerHTML = [{ id: 'all', label: 'All styles' }, ...stylesFor(ui.g)].map(s => `<button type="button" data-style="${s.id}" aria-pressed="${s.id === ui.style}">${esc(s.label)}</button>`).join('');
+}
+
+// All looks, under the runway: every look for the choice of who, by kind of show.
+function paintAll() {
+  const box = el('tl-all');
+  if (!box) return;
+  const n = looksFor(ui.g).length;
+  box.innerHTML = `<div class="tl-all-head"><h2>All looks</h2><p>${n} looks · tap one to see it on the runway</p></div>
+    ${stylesFor(ui.g).map(s => {
+      const list = looksFor(ui.g, s.id);
+      return `<section class="tl-style" aria-label="${esc(s.label)}">
+        <h3>${esc(s.label)}<span>${list.length} ${list.length === 1 ? 'look' : 'looks'}</span></h3>
+        <ul class="tl-grid">${list.map(l => `<li><button type="button" class="tl-card" data-card="${esc(l.id)}">
+          <span class="tl-card-pic"><img src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" loading="lazy" decoding="async"></span>
+          <span class="tl-card-tx"><b>${esc(l.name)}</b><small>${l.pins.length} pieces · ${rp(totalOf(l))}</small></span>
+        </button></li>`).join('')}</ul>
+      </section>`;
+    }).join('')}`;
+}
+
+// A look from the grid: its kind of show takes the runway, and the page scrolls up to it, open.
+function showLook(id) {
+  const l = LOOKS.find(x => x.id === id);
+  if (!l) return;
+  choose({ g: ui.g === 'all' || genderOf(l) === ui.g ? ui.g : 'all', style: l.style });
+  if (!run.includes(l)) {
+    run = [l, ...run.filter(x => x !== l)].slice(0, RUNWAY);
+    el('tl-run').innerHTML = runHtml();
+  }
+  const i = run.indexOf(l), { start, step } = track();
+  scroller().scrollTo({ top: start + i * step + 2, behavior: 'auto' });
+  ui.at = i;
+  paintRun();
+  paintSegs();
+  openLook();
 }
 
 // ---------------------------------------------------------------- the runway
@@ -140,7 +219,7 @@ function paintRun() {
 }
 
 function paintSegs() {
-  el('tl-segs').innerHTML = LOOKS.map((l, i) => `<button type="button" class="tl-seg${i === ui.at ? ' is-at' : i < ui.at ? ' is-done' : ''}" data-go="${i}" aria-current="${i === ui.at}">
+  el('tl-segs').innerHTML = run.map((l, i) => `<button type="button" class="tl-seg${i === ui.at ? ' is-at' : i < ui.at ? ' is-done' : ''}" data-go="${i}" aria-current="${i === ui.at}">
       <span class="tl-bar"><i></i></span><span class="tl-seg-tx">${two(i + 1)}${i === ui.at ? ` <b>${esc(l.name)}</b>` : ''}</span>
     </button>`).join('');
 }
@@ -199,13 +278,13 @@ const scroller = () => (getComputedStyle(document.documentElement).overflowY ===
 function track() {
   const root = el('tl-root'), box = root.firstElementChild;
   const r = root.getBoundingClientRect(), top = parseFloat(getComputedStyle(box).top) || 0;
-  return { y: top - r.top, step: (r.height - box.offsetHeight) / LOOKS.length, start: scroller().scrollTop + r.top - top };
+  return { y: top - r.top, step: (r.height - box.offsetHeight) / run.length, start: scroller().scrollTop + r.top - top };
 }
 function follow() {
   if (document.body.dataset.view !== 'tryon') return;
   const { y, step } = track();
   if (!(step > 0)) return;
-  const t = Math.min(LOOKS.length - 0.001, Math.max(0, y / step)), i = Math.floor(t);
+  const t = Math.min(run.length - 0.001, Math.max(0, y / step)), i = Math.floor(t);
   el('tl-stage').style.setProperty('--p', (t - i).toFixed(3));
   if (i === ui.at) return;
   // Scrolling on to another look puts away the open one first.
@@ -219,9 +298,15 @@ const onScroll = () => {
 };
 // The buttons, a swipe and the arrow keys scroll the page to the look; the scrolling moves it.
 function walkTo(i) {
-  i = Math.max(0, Math.min(LOOKS.length - 1, i));
+  i = Math.max(0, Math.min(run.length - 1, i));
   const { step, start } = track();
   scroller().scrollTo({ top: start + i * step + 2, behavior: still() ? 'auto' : 'smooth' });
+}
+
+// After a new choice, back to the first look if the page had scrolled on past it.
+function toTrack() {
+  const { start } = track();
+  if (scroller().scrollTop > start + 4) scroller().scrollTo({ top: start, behavior: 'auto' });
 }
 
 function go(i) {
@@ -269,6 +354,10 @@ function bind(root) {
     const shop = t.closest('[data-shop]');
     if (shop) { recordShop(shop.dataset.shop, shop.href); return; }
     if (t.closest('#tl-close')) { closeLook(); return; }
+    const who = t.closest('[data-g]');
+    if (who) { if (who.dataset.g !== ui.g) { choose({ g: who.dataset.g }); toTrack(); } return; }
+    const style = t.closest('[data-style]');
+    if (style) { if (style.dataset.style !== ui.style) { choose({ style: style.dataset.style }); toTrack(); } return; }
     if (t.closest('#tl-prev')) { walkTo(ui.at - 1); return; }
     const seg = t.closest('[data-go]');
     if (seg) { walkTo(+seg.dataset.go); return; }

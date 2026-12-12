@@ -1,6 +1,6 @@
-// The try-on page: the catalog and its shop links (js/outfits.js), the six looks on the runway
-// and every piece their people wear (js/looks.js), and the headers that keep the page to
-// itself. No network.
+// The try-on page: the catalog and its shop links (js/outfits.js), the looks on the runway, the
+// kinds of show they are for and every piece their people wear (js/looks.js), and the headers
+// that keep the page to itself. No network.
 //
 //   node --test test/tryon.test.mjs
 import { test } from 'node:test';
@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUTFITS, CATS, SHOPS, buyLink, shopPage, imgOf, outfit } from '../js/outfits.js';
-import { LOOKS, photoOf, piecesOf, genderOf } from '../js/looks.js';
+import { LOOKS, STYLES, RUNWAY, styleOf, photoOf, piecesOf, genderOf, totalOf, looksFor, stylesFor } from '../js/looks.js';
+import { EVENTS } from '../js/events.js';
 import { securityHeaders } from '../scripts/security-headers.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
@@ -39,9 +40,13 @@ test('every catalog piece has the shop’s own picture, page (or a search for it
   }
 });
 
-test('the catalog holds only the pieces the looks wear, each worn once', () => {
-  const worn = LOOKS.flatMap(l => l.pins.map(p => p.item));
-  assert.equal(new Set(worn).size, worn.length, 'a piece in two looks');
+test('the catalog holds only the pieces the looks wear, and a look wears each once', () => {
+  for (const look of LOOKS) {
+    const items = look.pins.map(p => p.item);
+    assert.equal(new Set(items).size, items.length, `${look.id}: a piece twice`);
+  }
+  // Two looks may share a piece (Backstage and Headliner wear the same loafers).
+  const worn = new Set(LOOKS.flatMap(l => l.pins.map(p => p.item)));
   assert.deepEqual([...worn].sort(), OUTFITS.map(o => o.id).sort());
 });
 
@@ -73,8 +78,8 @@ function webpSize(file) {
   return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
 }
 
-test('six looks, each a cut-out photo of the size the page reserves for it', () => {
-  assert.equal(LOOKS.length, 6);
+test('more looks than the runway holds, each a cut-out photo of the size the page reserves for it', () => {
+  assert.ok(LOOKS.length > RUNWAY, 'the grid under the runway has more to show');
   const ids = new Set();
   for (const look of LOOKS) {
     assert.ok(!ids.has(look.id), `${look.id} twice`); ids.add(look.id);
@@ -111,6 +116,44 @@ test('every piece the person wears is a dot on the photo, from the top down, and
     const g = genderOf(look);
     assert.ok(pieces.every(p => p.o.g === 'u' || p.o.g === g), `${look.id}: pieces for ${g}`);
   }
+});
+
+// ---------------------------------------------------------------- kinds of show
+
+test('every look is for a kind of show, and every kind of show has a look', () => {
+  const ids = STYLES.map(s => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const look of LOOKS) assert.ok(styleOf(look.style), `${look.id}: style ${look.style}`);
+  assert.equal(styleOf('nope'), null);
+  // A style with no look would be a chip that shows nothing.
+  for (const s of STYLES.filter(s => s.id !== 'classical')) assert.ok(looksFor('all', s.id).length, s.id);
+});
+
+test('every concert names a kind of show; films and fights do not', () => {
+  for (const e of EVENTS) {
+    if (e.type) assert.equal(e.style, undefined, e.id);
+    else assert.ok(styleOf(e.style), `${e.id}: style ${e.style}`);
+  }
+});
+
+test('the filters pick looks by who and kind of show, and offer only kinds that have a look', () => {
+  assert.deepEqual(looksFor(), LOOKS);
+  const rock = looksFor('all', 'rock');
+  assert.ok(rock.length >= 3 && rock.every(l => l.style === 'rock'));
+  const men = looksFor('m');
+  assert.ok(men.length && men.every(l => genderOf(l) === 'm'));
+  assert.deepEqual(looksFor('m', 'rock'), rock.filter(l => genderOf(l) === 'm'));
+  for (const g of ['all', 'f', 'm']) {
+    const offered = stylesFor(g);
+    assert.ok(offered.every(s => looksFor(g, s.id).length), g);
+    assert.deepEqual(offered.map(s => s.id), STYLES.map(s => s.id).filter(id => looksFor(g, id).length), g);
+  }
+  // With every style on, the first runway's worth mixes the kinds of show.
+  assert.ok(new Set(LOOKS.slice(0, RUNWAY).map(l => l.style)).size >= 3);
+});
+
+test('a look comes to the sum of its pieces', () => {
+  for (const look of LOOKS) assert.equal(totalOf(look), piecesOf(look).reduce((n, p) => n + p.o.price, 0), look.id);
 });
 
 // ---------------------------------------------------------------- headers
