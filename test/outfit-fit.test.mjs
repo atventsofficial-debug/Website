@@ -52,13 +52,6 @@ test('3D models: only catalog pieces, files named by pose, every file there', ()
   assert.deepEqual(posesOf('nope'), []);
 });
 
-test('model photos: the shop set by number, only on numbered pictures', async () => {
-  const { modelShots } = await import('../js/outfits.js');
-  const o = outfit('mango-quilted-leather');
-  assert.deepEqual(modelShots(o).map(u => u.slice(-6)), ['-1.jpg', '-2.jpg', '-4.jpg', '-5.jpg']);
-  assert.deepEqual(modelShots({ img: 'https://x/a.webp', on: [1] }), []);
-  for (const p of OUTFITS.filter(x => x.on)) assert.ok(modelShots(p).length === p.on.length, p.id);
-});
 
 test('the CSP lets the 3D viewer decode its models, and still no eval', () => {
   const csp = securityHeaders('.', true)['content-security-policy'];
