@@ -1,7 +1,8 @@
 // #tryon: Try the look. Six looks, real people from the shops' own photos (js/looks.js), walk a
 // fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
-// two wait up it, smaller and dimmer, and the line moves on to the next look by itself. A strip
-// of light runs along each edge of the runway, brightest at the front. Tap the look in front to open it: it comes forward with a numbered dot on each piece in the photo, and
+// two wait up it, smaller and dimmer, and the line moves on to the next look as the page scrolls
+// down (the stage stays put meanwhile). A strip of light runs along each edge of the runway,
+// brightest at the front. Tap the look in front to open it: it comes forward with a numbered dot on each piece in the photo, and
 // Turn around shows the shop's own photos of the same person from the side and the back
 // (js/looks.js, turn). On the right, In this look: its pieces (js/outfits.js), each with the
 // sizes the shop sells (and the one to take from the fan's height and weight, js/outfit-fit.js),
@@ -16,13 +17,10 @@ import { esc, icon, state, campaign } from './ui.js';
 
 const BODY_KEY = 'atv-outfit-body';
 const CLICKS = 'atv-outfit-clicks';
-// How long each look stays in front before the runway moves on, and how long it waits after
-// the fan touched it.
-const STEP = 5000, IDLE = 12000;
 
 const SIDES = { front: 'Front view', side: 'Side view', back: 'Back view' };
 const ui = { at: 0, open: false, turn: -1, piece: '', fitFor: '', body: { height: '', weight: '', fit: 'regular' }, bound: false };
-let timer = 0, viewer = null, viewerLoading = null, toastTimer = 0, swiped = false;
+let viewer = null, viewerLoading = null, toastTimer = 0, swiped = false, ticking = false;
 
 const el = id => document.getElementById(id);
 const rp = n => `Rp${Number(n).toLocaleString('id-ID')}`;
@@ -48,15 +46,16 @@ export function renderTryOn() {
     setTimeout(() => stage.classList.remove('is-intro'), 1600);
   }
   paint();
-  play();
+  follow();
 }
 
 function shell() {
-  return `<div class="tl-stage" id="tl-stage" tabindex="-1">
+  return `<div class="tl-sticky">
+    <div class="tl-stage" id="tl-stage" tabindex="-1">
       <div class="tl-scene" aria-hidden="true">${runway()}</div>
       <div class="tl-head">
         <h1>Dress for the show</h1>
-        <p>Six looks put together from Zalora and Blibli, worn by real people. Tap one to see every piece and where to get it.</p>
+        <p>Six looks put together from Zalora and Blibli, worn by real people. Scroll to bring the next one forward, tap one to see every piece and where to get it.</p>
       </div>
       <div class="tl-lookhead" aria-live="polite">
         <p class="tl-kicker" id="tl-kicker"></p>
@@ -99,7 +98,8 @@ function shell() {
         <a class="tl-golook" id="tl-golook" target="_blank" rel="sponsored noopener">Shop the piece in the photo ${icon('i-out')}</a>
         <p class="tl-aff">Each piece is bought on its shop’s own page. Some links earn us a commission; the price stays the same. <a href="#disclosure">How we earn</a></p>
       </div>
-    </aside>`;
+    </aside>
+  </div>`;
 }
 
 // ---------------------------------------------------------------- the runway
@@ -128,17 +128,16 @@ function paint() {
 }
 
 // Where each look stands: in front, then one, two and three places up the runway, with
-// [across, size, blur, opacity, how far back, how much of the light reaches it]; the one that has
-// walked leaves to the left. On a phone only the next one waits.
+// [across, size, blur, opacity, how far back, how much of the light reaches it]; the ones that
+// have walked leave to the left. On a phone only the next one waits.
 const QUEUE = [[0, 1, 0, 1, 0, 1], [13, 0.46, 0.8, 1, 56, 0.45], [-9, 0.32, 1.6, 0.9, 74, 0.3], [4, 0.24, 2.4, 0, 84, 0.2]];
 const GONE = [-46, 0.9, 2, 0, 0, 0.4];
 function paintRun() {
-  const n = LOOKS.length, small = phone();
+  const small = phone();
   el('tl-stage').classList.toggle('is-open', ui.open);
   document.querySelectorAll('.tl-look').forEach(li => {
     const i = +li.dataset.i;
-    let d = ((i - ui.at) % n + n) % n;
-    if (d > n / 2) d -= n;
+    const d = i - ui.at;
     const [x, s, b, o, y, l] = d < 0 ? GONE : QUEUE[Math.min(3, d)];
     const front = d === 0;
     li.style.setProperty('--x', String(x));
@@ -152,13 +151,14 @@ function paintRun() {
     li.querySelector('.tl-fig').tabIndex = (d === 0 || Math.abs(d) === 1) && !ui.open ? 0 : -1;
   });
   el('tl-turnbtn').hidden = !look().turn;
+  el('tl-prev').disabled = ui.at === 0;
   el('tl-kicker').textContent = `Look ${two(ui.at + 1)}`;
   el('tl-name').textContent = look().name;
   document.querySelectorAll('.tl-pin').forEach(p => p.classList.toggle('is-on', p.dataset.pin === ui.piece));
 }
 
 function paintSegs() {
-  el('tl-segs').innerHTML = LOOKS.map((l, i) => `<button type="button" class="tl-seg${i === ui.at ? ' is-at' : ''}" data-go="${i}" aria-current="${i === ui.at}">
+  el('tl-segs').innerHTML = LOOKS.map((l, i) => `<button type="button" class="tl-seg${i === ui.at ? ' is-at' : i < ui.at ? ' is-done' : ''}" data-go="${i}" aria-current="${i === ui.at}">
       <span class="tl-bar"><i></i></span><span class="tl-seg-tx">${two(i + 1)}${i === ui.at ? ` <b>${esc(l.name)}</b>` : ''}</span>
     </button>`).join('');
 }
@@ -219,19 +219,43 @@ function say(msg) {
 
 // ---------------------------------------------------------------- the runway moving on
 
-function play(wait = STEP) {
-  clearTimeout(timer);
-  const stage = el('tl-stage');
-  const on = !ui.open && el('tl-3d').hidden && !still() && document.visibilityState !== 'hidden';
-  stage.classList.toggle('is-playing', on && wait === STEP);
-  if (!on) return;
-  timer = setTimeout(() => { go(ui.at + 1); play(); }, wait);
+// The runway walks with the page. The page is as tall as one stage plus one step of scrolling
+// per look (css: .tl); the stage stays put while it scrolls (.tl-sticky), each look holds the
+// front for its step, and its bar fills as the fan scrolls through it.
+// On a phone the page scrolls inside <body>, not the window (css/mobile.css).
+const scroller = () => (getComputedStyle(document.documentElement).overflowY === 'hidden' ? document.body : document.scrollingElement);
+function track() {
+  const root = el('tl-root'), box = root.firstElementChild;
+  const r = root.getBoundingClientRect(), top = parseFloat(getComputedStyle(box).top) || 0;
+  return { y: top - r.top, step: (r.height - box.offsetHeight) / LOOKS.length, start: scroller().scrollTop + r.top - top };
 }
-// The fan took over: the runway waits a while before it moves on again.
-const touched = () => { el('tl-stage').classList.remove('is-playing'); play(IDLE); };
+function follow() {
+  if (document.body.dataset.view !== 'tryon') return;
+  const { y, step } = track();
+  if (!(step > 0)) return;
+  const t = Math.min(LOOKS.length - 0.001, Math.max(0, y / step)), i = Math.floor(t);
+  el('tl-stage').style.setProperty('--p', (t - i).toFixed(3));
+  if (i === ui.at) return;
+  // Scrolling on to another look puts away the open one first.
+  if (!el('tl-3d').hidden) close3d();
+  closeTurn();
+  ui.open = false;
+  go(i);
+}
+const onScroll = () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => { ticking = false; follow(); });
+};
+// The buttons, a swipe and the arrow keys scroll the page to the look; the scrolling moves it.
+function walkTo(i) {
+  i = Math.max(0, Math.min(LOOKS.length - 1, i));
+  const { step, start } = track();
+  scroller().scrollTo({ top: start + i * step + 2, behavior: still() ? 'auto' : 'smooth' });
+}
 
 function go(i) {
-  ui.at = (i + LOOKS.length) % LOOKS.length;
+  ui.at = i;
   ui.piece = '';
   ui.fitFor = '';
   paintRun();
@@ -244,21 +268,18 @@ function openLook() {
   ui.piece = piecesOf(look())[0]?.o.id || '';
   paintRun();
   paintSide();
-  play();
   el('tl-close').focus({ preventScroll: true });
 }
 function closeLook() {
   closeTurn();
   ui.open = false;
   paintRun();
-  touched();
 }
 
 async function open3d(id) {
   const box = el('tl-3d'), load = el('tl-loading');
   box.hidden = false;
   load.hidden = false;
-  play();
   try {
     if (!viewer) {
       viewerLoading ||= import('./outfit-viewer.js').then(m => m.createViewer(el('tl-canvas')));
@@ -275,7 +296,6 @@ async function open3d(id) {
 function close3d() {
   el('tl-3d').hidden = true;
   viewer?.clear();
-  play();
 }
 
 // Turn around: the look in front, close up, from each side the shop photographed it.
@@ -290,7 +310,6 @@ function openTurn() {
   ui.turn = 0;
   el('tl-turn').hidden = false;
   el('tl-stage').classList.add('is-turning');
-  play();
   el('tl-closeturn').focus({ preventScroll: true });
 }
 function turnTo(i, dir) {
@@ -343,19 +362,19 @@ function bind(root) {
     const side = t.closest('[data-turn]');
     if (side) { turnTo(+side.dataset.turn, +side.dataset.turn > ui.turn ? -1 : 1); return; }
     if (t.closest('#tl-close')) { closeLook(); return; }
-    if (t.closest('#tl-prev')) { go(ui.at - 1); touched(); return; }
+    if (t.closest('#tl-prev')) { walkTo(ui.at - 1); return; }
     const seg = t.closest('[data-go]');
-    if (seg) { ui.open = false; closeTurn(); go(+seg.dataset.go); touched(); return; }
+    if (seg) { walkTo(+seg.dataset.go); return; }
     const fig = t.closest('[data-look]');
     if (fig) {
       const i = +fig.dataset.look;
-      if (i === ui.at) { if (!ui.open) openLook(); } else { go(i); touched(); }
+      if (i === ui.at) { if (!ui.open) openLook(); } else walkTo(i);
       return;
     }
     const pin = t.closest('[data-pin]');
     if (pin) { ui.piece = pin.dataset.pin; paintRun(); paintSide(); return; }
     const row = t.closest('[data-piece]');
-    if (row) { ui.piece = ui.piece === row.dataset.piece ? '' : row.dataset.piece; ui.fitFor = ''; paintRun(); paintSide(); if (!ui.open) touched(); return; }
+    if (row) { ui.piece = ui.piece === row.dataset.piece ? '' : row.dataset.piece; ui.fitFor = ''; paintRun(); paintSide(); return; }
     const fit = t.closest('[data-fit]');
     if (fit) { ui.fitFor = ui.fitFor === fit.dataset.fit ? '' : fit.dataset.fit; paintSide(); el('tl-fit')?.querySelector('input')?.focus(); return; }
     const d3 = t.closest('[data-3d]');
@@ -382,7 +401,7 @@ function bind(root) {
     if (x0 == null) return;
     const dx = e.clientX - x0;
     x0 = null;
-    if (Math.abs(dx) > 40) { swiped = true; setTimeout(() => { swiped = false; }, 0); go(ui.at + (dx < 0 ? 1 : -1)); touched(); }
+    if (Math.abs(dx) > 40) { swiped = true; setTimeout(() => { swiped = false; }, 0); walkTo(ui.at + (dx < 0 ? 1 : -1)); }
   });
   // Drag across the close-up to turn the look: a side every 64 pixels.
   const turnBox = el('tl-turn');
@@ -399,8 +418,6 @@ function bind(root) {
   turnBox.addEventListener('pointerup', endTurn);
   turnBox.addEventListener('pointercancel', endTurn);
   turnBox.addEventListener('pointerleave', endTurn);
-  stage.addEventListener('mouseenter', () => { clearTimeout(timer); stage.classList.remove('is-playing'); });
-  stage.addEventListener('mouseleave', () => play());
   root.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (!el('tl-3d').hidden) close3d();
@@ -410,16 +427,17 @@ function bind(root) {
     }
     if (ui.turn >= 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input, select, .tl-side')) { turnTo(ui.turn + (e.key === 'ArrowRight' ? 1 : -1), e.key === 'ArrowRight' ? -1 : 1); return; }
     if (ui.open || !el('tl-3d').hidden || e.target.closest('input, select, .tl-side')) return;
-    if (e.key === 'ArrowRight') { go(ui.at + 1); touched(); }
-    if (e.key === 'ArrowLeft') { go(ui.at - 1); touched(); }
+    if (e.key === 'ArrowRight') walkTo(ui.at + 1);
+    if (e.key === 'ArrowLeft') walkTo(ui.at - 1);
   });
-  document.addEventListener('visibilitychange', () => { if (document.body.dataset.view === 'tryon') play(); });
+  // Scrolling the window or <body>; capture, as a scroll inside an element does not bubble.
+  document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+  window.addEventListener('resize', onScroll, { passive: true });
   matchMedia('(max-width: 760px)').addEventListener?.('change', () => paintRun());
 }
 
-// Leaving the page: the runway stops and the 3D view stops drawing.
+// Leaving the page: the 3D view stops drawing.
 export function stopTryOn() {
-  clearTimeout(timer);
   viewer?.dispose();
   viewer = null;
   viewerLoading = null;
