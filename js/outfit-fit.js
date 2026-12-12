@@ -7,8 +7,19 @@
 
 const MEN = ['S', 'M', 'L', 'XL', 'XXL'];
 const WOMEN = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-// The sizes a piece comes in, as the page offers them: a hat is one size.
-export const sizesOf = (o, g = 'm') => (o?.cat === 'hat' ? ['One size'] : g === 'f' ? WOMEN : MEN);
+// Shoes come in EU sizes.
+const MEN_EU = ['39', '40', '41', '42', '43', '44', '45'];
+const WOMEN_EU = ['36', '37', '38', '39', '40', '41'];
+// The pieces sized by the body: the size finder (height and weight) answers for these.
+export const bodySized = o => ['top', 'outer', 'bottom', 'dress'].includes(o?.cat);
+// The sizes a piece comes in, as the page offers them: a hat is one size, shoes go by EU size,
+// and a belt or socks have their own chart on the shop page (none here).
+export const sizesOf = (o, g = 'm') => {
+  if (o?.cat === 'hat') return ['One size'];
+  if (o?.cat === 'shoes') return g === 'f' ? WOMEN_EU : MEN_EU;
+  if (!bodySized(o)) return [];
+  return g === 'f' ? WOMEN : MEN;
+};
 // The heaviest weight (kg) for each size, as the charts put it.
 const MEN_KG = [55, 65, 75, 85, Infinity];
 const WOMEN_KG = [43, 50, 57, 65, 75, Infinity];
@@ -24,6 +35,7 @@ export function checkBody({ height, weight } = {}) {
 // 'regular' or 'loose' (one size up).
 export function sizeFor(o, { g = 'm', height, weight, fit = 'regular' } = {}) {
   if (o?.cat === 'hat') return { size: 'One size', note: /beanie/i.test(o.id) ? 'Stretches to fit.' : 'Adjustable at the back.' };
+  if (o && !bodySized(o)) return { error: 'Check the size chart on the shop page.' };
   const body = checkBody({ height, weight });
   if (body.error) return { error: body.error, field: body.field };
   const women = g === 'f';
