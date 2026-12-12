@@ -1193,7 +1193,7 @@ export const EXACT = {
 "See it in 3D": "Lihat dalam 3D",
 "The 3D model did not load. Try again in a moment.": "Model 3D gagal dimuat. Coba lagi sebentar lagi.",
 "Dress for the show": "Outfit buat nonton konser",
-"Six looks put together from Zalora and Blibli, worn by real people. Tap one to see every piece and where to get it.": "Enam look dari Zalora dan Blibli, dipakai orang sungguhan. Ketuk satu untuk melihat tiap item dan tempat belinya.",
+"Six looks put together from Zalora and Blibli, worn by real people. Scroll to bring the next one forward, tap one to see every piece and where to get it.": "Enam look dari Zalora dan Blibli, dipakai orang sungguhan. Scroll untuk memajukan look berikutnya, ketuk satu untuk melihat tiap item dan tempat belinya.",
 "Tap a dot to see the piece": "Ketuk titik untuk melihat item-nya",
 "Turn around": "Putar",
 "Drag to turn · the shop’s own photos": "Geser untuk memutar · foto asli dari toko",
