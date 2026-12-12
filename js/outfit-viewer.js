@@ -12,7 +12,7 @@ export function createViewer(box) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.2;
   box.append(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -26,7 +26,7 @@ export function createViewer(box) {
   const key = new THREE.DirectionalLight(0xffffff, 2.2);
   key.position.set(2.5, 3, 2.5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffe2d0, 1.1);
+  const rim = new THREE.DirectionalLight(0xffe2d0, 2.4);
   rim.position.set(-3, 1.5, -2.5);
   scene.add(rim);
   // A soft round shadow under the piece.

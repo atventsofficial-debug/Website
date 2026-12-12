@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { sizeFor, stylingFor, checkBody, isNeutral } from '../js/outfit-fit.js';
 import { OUTFITS, outfit } from '../js/outfits.js';
 import { MODELS, posesOf, modelUrl } from '../js/outfit-3d.js';
+import { securityHeaders } from '../scripts/security-headers.mjs';
 
 const tee = { id: 't', cat: 'top', name: 'Tee' };
 
@@ -57,4 +58,12 @@ test('model photos: the shop set by number, only on numbered pictures', async ()
   assert.deepEqual(modelShots(o).map(u => u.slice(-6)), ['-1.jpg', '-2.jpg', '-4.jpg', '-5.jpg']);
   assert.deepEqual(modelShots({ img: 'https://x/a.webp', on: [1] }), []);
   for (const p of OUTFITS.filter(x => x.on)) assert.ok(modelShots(p).length === p.on.length, p.id);
+});
+
+test('the CSP lets the 3D viewer decode its models, and still no eval', () => {
+  const csp = securityHeaders('.', true)['content-security-policy'];
+  const dir = name => csp.split('; ').find(d => d.startsWith(name + ' ')) || '';
+  assert.ok(dir('script-src').includes("'wasm-unsafe-eval'"));
+  assert.ok(!/'unsafe-eval'/.test(dir('script-src')));
+  assert.ok(dir('connect-src').split(' ').includes('blob:'));
 });

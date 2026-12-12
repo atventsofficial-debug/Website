@@ -32,9 +32,12 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
   // beacon to the page it serves, and the beacon reports to cloudflareinsights.com. Cookieless.
   const cf = analytics ? ' https://static.cloudflareinsights.com' : '';
   const cfReport = analytics ? ' https://cloudflareinsights.com' : '';
+  // The outfit rack's 3D models (js/outfit-viewer.js) are packed with meshopt, whose decoder
+  // is WebAssembly: 'wasm-unsafe-eval' lets the page compile WebAssembly and nothing else (no
+  // eval of JavaScript). Their textures are read from blob: addresses made from the file.
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf} https://*.decart.ai`,
+    `script-src 'self' 'wasm-unsafe-eval' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf} https://*.decart.ai`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     `img-src 'self' data: blob: https://*.decart.ai https://www.static-src.com https://static-id.zacdn.com${qr}${gaImg}`,
@@ -42,7 +45,7 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
     // the setlist's song previews play straight from Apple or Deezer (worker/preview.mjs).
     "media-src 'self' blob: https://*.decart.ai https://*.apple.com https://*.dzcdn.net",
     // The free outfit try-on calls the model's Hugging Face demo from the page (js/tryon-free.js).
-    `connect-src 'self' https://*.hf.space https://*.decart.ai wss://*.decart.ai${ga}${cfReport}`,
+    `connect-src 'self' blob: https://*.hf.space https://*.decart.ai wss://*.decart.ai${ga}${cfReport}`,
     `frame-src ${pay ? pay + ' ' : ''}https://*.decart.ai`,
     "object-src 'none'",
     "base-uri 'self'",
