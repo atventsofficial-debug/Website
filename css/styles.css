@@ -3666,83 +3666,45 @@ html.lang-swap body { opacity: .35; }
 @media (prefers-reduced-motion: reduce) { .langpop, .langpop-card { animation: none; } .langpop-seg::before { transition: none; } }
 
 /* =====================================================================
-   Try the look (#tryon, js/tryon.js): six real people from the shops' own photos wait their
-   turn in a dark hall, and a follow spot lights the one in front. Three stagings while we pick
-   one (.tl[data-style]): panggung, a concert stage with the lighting truss above and the crowd
-   below; catwalk, a fashion-show runway running back to the door; tiket, the same dark stage
-   with the look's pieces printed on a paper ticket. The open look comes forward with a
-   numbered dot on each piece; Turn around shows the shop's own photos of it from the side and
-   the back; In this look lists the pieces, each with a button to its shop.
+   Try the look (#tryon, js/tryon.js): six real people from the shops' own photos walk a
+   fashion-show runway in a dark hall. The one in front is lit at the end of the runway, the next
+   ones wait up it, smaller and dimmer. Three finishes for the runway while we pick one
+   (.tl[data-runway]): garis, light lines along its edges; kaca, a glass floor that mirrors the
+   looks; putih, a white runway. The open look comes forward with a numbered dot on each piece;
+   Turn around shows the shop's own photos of it from the side and the back; In this look lists
+   the pieces, each with a button to its shop.
    ===================================================================== */
-@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url("../assets/fonts/archivo-latin-wdth-wght.woff2") format("woff2"); }
-@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("../assets/fonts/jetbrains-mono-latin-wght.woff2") format("woff2"); }
 /* The page sits straight on the site's own background: no frame of its own. */
 #view-tryon { position: relative; isolation: isolate; margin: 0; color: var(--text); }
-.tl { --tl-ease: cubic-bezier(.22, 1, .36, 1); --tl-line: rgba(255, 255, 255, .08); --tl-mute: #8f8682; --tl-soft: #aca39f; --tl-spot: 255, 234, 208; --tl-tint: 255, 236, 214; --tl-low: 112, 100, 94;
+.tl { --tl-ease: cubic-bezier(.22, 1, .36, 1); --tl-line: rgba(255, 255, 255, .08); --tl-mute: #8f8682; --tl-soft: #aca39f; --tl-spot: 226, 233, 255; --tl-tint: 236, 240, 255; --tl-low: 104, 108, 120;
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: clamp(600px, calc(100svh - 96px), 880px); color-scheme: dark; }
-.tl[data-style="catwalk"] { --tl-spot: 226, 233, 255; --tl-tint: 236, 240, 255; --tl-low: 104, 108, 120; }
 .tl :where(button) { font-family: var(--font); color: inherit; }
 .tl-stage { position: relative; min-width: 0; overflow: hidden; overflow: clip; outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 
-/* ---------- the hall ---------- */
+/* ---------- the runway ----------
+   Drawn in js/tryon.js (runway): a soft light at the far end, the runway, a sheen down its
+   middle, and its two edges with a glow. Each finish fills them its own way. */
 .tl-scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.tl-scene > * { display: none; }
-/* The stage floor: boards running back from the lip, lit only where the spot lands. */
-.tl-scene::before { content: ""; position: absolute; left: -30%; right: -30%; bottom: 11%; height: 46%; transform: perspective(520px) rotateX(58deg); transform-origin: 50% 100%;
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .028) 0 1px, transparent 1px 64px), linear-gradient(180deg, rgba(255, 244, 232, 0), rgba(255, 244, 232, .045));
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 60%); mask-image: linear-gradient(180deg, transparent, #000 60%); }
-/* The lip of the stage, catching a line of light. */
-.tl-scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 11%; height: 1px; background: linear-gradient(90deg, transparent, rgba(var(--tl-spot), .2) 30%, rgba(var(--tl-spot), .2) 70%, transparent); }
-/* The truss across the top, its lamps dark but the one on the look. */
-.tl-rig { position: absolute; top: 0; left: 0; width: 100%; height: 64px; }
-.tl-rig .chord { fill: none; stroke: #2b2523; stroke-width: 2.5; }
-.tl-rig .lattice { fill: none; stroke: #211c1a; stroke-width: 1.2; }
-.tl-rig g { fill: #141110; }
-.tl-rig .lens { fill: #231d1a; }
-.tl-lamp { position: absolute; top: 34px; left: calc(50% + var(--fx, 0) * 1%); width: 22px; height: 26px; translate: -50% 0; transition: left .9s var(--tl-ease); }
-.tl-lamp::before { content: ""; position: absolute; inset: 0 0 4px; background: #1a1513; clip-path: polygon(0 18%, 100% 18%, 84% 100%, 16% 100%); }
-.tl-lamp::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 14px; height: 14px; translate: -50% 0; border-radius: 50%;
-  background: radial-gradient(circle, #fffaf2 0 34%, rgba(var(--tl-spot), .95) 52%, rgba(var(--tl-spot), 0) 72%); box-shadow: 0 0 22px 8px rgba(var(--tl-spot), .38); }
-/* The follow spot: a cone of light from the lamp to the feet of the look in front, the haze
-   showing a few rays in it. Each time the line moves on, it dips and comes up on the next look. */
-.tl-beam { position: absolute; top: 48px; bottom: 15%; left: calc(50% + var(--fx, 0) * 1%); width: 90%; translate: -50% 0; transition: left .9s var(--tl-ease);
-  background: repeating-conic-gradient(from 166deg at 50% 0%, rgba(255, 255, 255, .02) 0deg .7deg, transparent .7deg 2.3deg),
-    conic-gradient(from 166deg at 50% 0%, rgba(var(--tl-spot), 0) 0deg, rgba(var(--tl-spot), .1) 6deg, rgba(var(--tl-spot), .17) 14deg, rgba(var(--tl-spot), .1) 22deg, rgba(var(--tl-spot), 0) 28deg, rgba(var(--tl-spot), 0) 360deg);
-  -webkit-mask-image: conic-gradient(from 166deg at 50% 0%, transparent 0deg, #000 5deg, #000 23deg, transparent 28deg, transparent 360deg), linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .7) 55%, #000 100%);
-  -webkit-mask-composite: source-in; mask-image: conic-gradient(from 166deg at 50% 0%, transparent 0deg, #000 5deg, #000 23deg, transparent 28deg, transparent 360deg), linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .7) 55%, #000 100%); mask-composite: intersect; }
-.tl-stage.is-cue .tl-beam, .tl-stage.is-cue .tl-lamp::after { animation: tl-cue .9s ease both; }
-@keyframes tl-cue { 0% { opacity: 1; } 30% { opacity: .15; } 100% { opacity: 1; } }
-.tl-stage.is-intro .tl-beam, .tl-stage.is-intro .tl-lamp::after { animation: tl-spot-on 1.2s .15s linear backwards; }
-@keyframes tl-spot-on { 0% { opacity: 0; } 14% { opacity: .85; } 22% { opacity: .1; } 34% { opacity: 1; } 44% { opacity: .45; } 60%, 100% { opacity: 1; } }
-/* Catwalk: the runway running back to the door, lights along its edges, the front row either side. */
 .tl-walk { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tl-walk .edge { fill: none; stroke: rgba(226, 233, 255, .16); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.tl-walk .lights { fill: rgba(232, 238, 255, .75); }
-.tl-walk .seats { fill: #0a0a0c; }
-.tl-walk .bar { fill: #24252b; }
-.tl-walk .door { fill: #dfe5f7; opacity: .42; filter: blur(3px); }
-.tl-walk .door-glow { opacity: .6; }
-/* The crowd in front of the stage, out of focus, a few phones up. */
-.tl-crowd { position: absolute; z-index: 15; left: 0; bottom: 0; width: 100%; height: clamp(84px, 18%, 150px); pointer-events: none; filter: blur(1px); transition: opacity .4s, translate .6s var(--tl-ease); }
-.tl-crowd .ppl { fill: url(#tl-crowdfill); }
-/* Light spilling off the front of the stage, so the heads show against it. */
-.tl[data-style="panggung"] .tl-stage::after { content: ""; position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 24%; pointer-events: none;
-  background: linear-gradient(0deg, rgba(var(--tl-spot), 0) 0%, rgba(var(--tl-spot), .075) 52%, rgba(var(--tl-spot), .03) 80%, rgba(var(--tl-spot), 0) 100%); }
-.tl-crowd .arm { fill: none; stroke: #0a0807; stroke-width: 9; stroke-linecap: round; }
-.tl-crowd .phone rect { fill: #0b0a0a; }
-.tl-crowd .phone .screen { fill: rgba(200, 212, 240, .42); }
-
-/* ---------- the three stagings ---------- */
-.tl[data-style="panggung"] .tl-rig, .tl[data-style="panggung"] .tl-lamp, .tl[data-style="panggung"] .tl-beam { display: block; }
-.tl:not([data-style="panggung"]) .tl-crowd { display: none; }
-.tl[data-style="catwalk"] .tl-scene::before, .tl[data-style="catwalk"] .tl-scene::after { display: none; }
-.tl[data-style="catwalk"] .tl-walk { display: block; }
-.tl[data-style="tiket"] .tl-beam { display: block; top: -40%; }
-.tl[data-style="tiket"] .tl-scene::after { display: none; }
+/* The front of the runway falls into the dark, so the controls along the bottom sit on black. */
+.tl-scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18%; background: linear-gradient(0deg, var(--frame) 12%, transparent); }
+.tl-walk .walk { fill: url(#tl-wk-dark); }
+.tl-walk .sheen, .tl-walk .glow { display: none; }
+.tl-walk :is(.edge, .glow) { fill: none; vector-effect: non-scaling-stroke; }
+/* Light lines: a strip of light along each edge, brightest at the front. */
+.tl[data-runway="garis"] .tl-walk .edge { stroke: url(#tl-wk-led); stroke-width: 2; }
+.tl[data-runway="garis"] .tl-walk .glow { display: inline; stroke: url(#tl-wk-led); stroke-width: 10; opacity: .22; filter: blur(5px); }
+/* Glass floor: a dark glossy runway with a sheen down the middle, mirroring the looks. */
+.tl[data-runway="kaca"] .tl-walk .walk { fill: url(#tl-wk-glass); }
+.tl[data-runway="kaca"] .tl-walk .sheen { display: inline; }
+.tl[data-runway="kaca"] .tl-walk .edge { stroke: rgba(255, 255, 255, .14); stroke-width: 1; }
+/* White runway: lit from the front, matte, each look with its own shadow. */
+.tl[data-runway="putih"] { --tl-low: 168, 170, 178; }
+.tl[data-runway="putih"] .tl-walk .walk { fill: url(#tl-wk-white); }
+.tl[data-runway="putih"] .tl-walk .edge { stroke: rgba(0, 0, 0, .35); stroke-width: 1.5; }
 
 /* ---------- the page's title, and in its place the open look's number and name ---------- */
 .tl-head, .tl-lookhead { position: absolute; z-index: 20; top: 40px; left: 40px; transition: opacity .3s; }
-.tl[data-style="panggung"] :is(.tl-head, .tl-lookhead) { top: 96px; }
 .tl-head h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1.02 var(--font); letter-spacing: -.03em; color: var(--text); }
 .tl-head p { max-width: 34ch; margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--tl-soft); }
 .tl-lookhead { opacity: 0; pointer-events: none; transition-delay: .1s; }
@@ -3751,37 +3713,40 @@ html.lang-swap body { opacity: .35; }
 .tl-stage.is-open .tl-head { opacity: 0; pointer-events: none; }
 .tl-stage.is-open .tl-lookhead { opacity: 1; }
 .tl-x { position: absolute; z-index: 22; top: 80px; right: 28px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid rgba(255, 255, 255, .22); border-radius: 50%; background: rgba(12, 10, 10, .6); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s, background .15s, border-color .15s; }
-.tl[data-style="panggung"] .tl-x { top: 88px; }
 .tl-x svg { width: 16px; height: 16px; }
 .tl-x:hover { border-color: rgba(255, 255, 255, .5); background: rgba(40, 34, 32, .8); }
 .tl-stage.is-open > .tl-x, .tl-x3d, .tl-xturn { opacity: 1; pointer-events: auto; }
 
-/* ---------- the runway ----------
+/* ---------- the looks ----------
    Each look's place comes from js/tryon.js (paintRun): --x across the stage, --s its size, --b
-   how soft, --o how faint, --l how much of the light reaches it, --y how far back it stands. */
+   how soft, --o how faint, --l how much of the light reaches it, --y how far up the runway. */
 .tl-run { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; list-style: none; container-type: inline-size; transition: opacity .4s; }
-.tl-look { position: absolute; left: 50%; bottom: 13%; height: 70%; transform-origin: 50% 100%; translate: calc(-50% + var(--x, 0) * 1cqw) calc(var(--y, 0) * -1%); scale: var(--s, 1); filter: blur(var(--b, 0)) brightness(var(--l, 1)); opacity: var(--o, 1);
+.tl-look { position: absolute; left: 50%; bottom: 7%; height: 74%; transform-origin: 50% 100%; translate: calc(-50% + var(--x, 0) * 1cqw) calc(var(--y, 0) * -1%); scale: var(--s, 1); filter: blur(var(--b, 0)) brightness(var(--l, 1)); opacity: var(--o, 1);
   transition: translate .9s var(--tl-ease), scale .9s var(--tl-ease), filter .9s var(--tl-ease), opacity .6s ease; }
-.tl[data-style="panggung"] .tl-look { bottom: 17%; height: 64%; }
-.tl[data-style="catwalk"] .tl-look { bottom: 7%; height: 74%; }
 /* Where the light lands: a pool on the floor, darkest right under the feet. */
 .tl-look::after { content: ""; position: absolute; z-index: -1; left: -75%; right: -75%; bottom: -6%; height: 12%; pointer-events: none;
   background: radial-gradient(18% 28% at 50% 50%, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0) 75%), radial-gradient(50% 50% at 50% 50%, rgba(var(--tl-spot), .26), rgba(var(--tl-spot), .07) 55%, rgba(var(--tl-spot), 0) 72%);
   opacity: .25; transition: opacity .7s ease; }
 .tl-look.is-front::after { opacity: 1; }
+/* The light comes on when the page opens: it flickers, then holds. */
 .tl-stage.is-intro .tl-look.is-front::after { animation: tl-spot-on 1.2s .15s linear backwards; }
 .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: tl-lit 1.2s .15s linear backwards; }
+@keyframes tl-spot-on { 0% { opacity: 0; } 14% { opacity: .85; } 22% { opacity: .1; } 34% { opacity: 1; } 44% { opacity: .45; } 60%, 100% { opacity: 1; } }
 @keyframes tl-lit { 0% { filter: brightness(.12); } 14% { filter: brightness(.8); } 22% { filter: brightness(.2); } 34% { filter: brightness(1); } 44% { filter: brightness(.6); } 60%, 100% { filter: brightness(1); } }
 .tl-fig { position: relative; display: block; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .tl-fig img { display: block; height: 100%; width: auto; pointer-events: none; }
-/* The light falls from above: brighter and warmer on the head and shoulders, darker at the feet. */
+/* The light falls from above: brighter on the head and shoulders, darker at the feet. */
 .tl-shade { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
   background: linear-gradient(180deg, rgb(var(--tl-tint)) 0%, rgb(var(--tl-tint)) 30%, rgb(var(--tl-low)) 84%, rgb(var(--tl-low)) 100%);
   -webkit-mask: var(--photo) 0 0 / 100% 100% no-repeat; mask: var(--photo) 0 0 / 100% 100% no-repeat; }
-/* A glossy floor: the look reflected under its feet, fading fast. */
-.tl-mirror { position: absolute; left: 0; top: 100%; width: 100%; height: 100%; transform: scaleY(-1); opacity: .2; filter: blur(1.5px); pointer-events: none;
+/* The look reflected in the runway under its feet, fading fast. */
+.tl-mirror { position: absolute; left: 0; top: 100%; width: 100%; height: 100%; transform: scaleY(-1); opacity: .16; filter: blur(1.5px); pointer-events: none;
   -webkit-mask-image: linear-gradient(0deg, #000 0%, transparent 24%); mask-image: linear-gradient(0deg, #000 0%, transparent 24%); }
-.tl[data-style="tiket"] .tl-mirror { display: none; }
+.tl[data-runway="kaca"] .tl-mirror { opacity: .36; filter: blur(.6px); }
+.tl[data-runway="putih"] .tl-mirror { display: none; }
+/* On the white runway the looks waiting up it stay lit, and each stands in its own shadow. */
+.tl[data-runway="putih"] .tl-look { filter: blur(var(--b, 0)) brightness(calc(.55 + var(--l, 1) * .45)); }
+.tl[data-runway="putih"] .tl-look::after { background: radial-gradient(22% 30% at 50% 50%, rgba(0, 0, 0, .55), rgba(0, 0, 0, 0) 80%), radial-gradient(48% 46% at 50% 50%, rgba(0, 0, 0, .22), rgba(0, 0, 0, 0) 75%); }
 .tl-look.is-front .tl-fig { cursor: zoom-in; }
 .tl-stage.is-open .tl-fig { cursor: default; }
 .tl-fig:focus-visible { outline: 2px solid var(--text); outline-offset: 6px; border-radius: 8px; }
@@ -3804,7 +3769,6 @@ html.lang-swap body { opacity: .35; }
 .tl-turnbtn svg { width: 16px; height: 16px; }
 .tl-turnbtn:hover { border-color: rgba(255, 255, 255, .5); background: rgba(40, 34, 32, .8); }
 .tl-turnbtn[hidden] { display: none; }
-.tl[data-style="panggung"] .tl-stage.is-open .tl-crowd { translate: 0 40%; opacity: .7; }
 /* The looks, 01 to 06: the one in front is longer, with its name, and fills while it waits. */
 .tl-prog { position: absolute; z-index: 20; left: 32px; bottom: 24px; display: flex; align-items: center; gap: 12px; transition: opacity .3s; }
 .tl-stage.is-open .tl-prog { opacity: 0; pointer-events: none; }
@@ -3830,9 +3794,9 @@ html.lang-swap body { opacity: .35; }
 .tl-turn:active { cursor: grabbing; }
 .tl-turn[hidden] { display: none; }
 .tl-stage.is-turning .tl-run { opacity: 0; }
-.tl-stage.is-turning :is(.tl-openbar, .tl-x:not(.tl-xturn), .tl-crowd) { opacity: 0; pointer-events: none; }
+.tl-stage.is-turning :is(.tl-openbar, .tl-x:not(.tl-xturn)) { opacity: 0; pointer-events: none; }
 /* Closer than on the runway: the photos are cut at the thigh, so the cut runs off the bottom. */
-.tl-turn-fig { position: absolute; left: calc(50% + var(--fx, 0) * 1%); bottom: 0; height: 86%; aspect-ratio: var(--ar, .7); translate: -50% 0; }
+.tl-turn-fig { position: absolute; left: 50%; bottom: 0; height: 86%; aspect-ratio: var(--ar, .7); translate: -50% 0; }
 .tl-turn-fig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; opacity: 0; pointer-events: none; }
 .tl-turn-fig img.is-on { opacity: 1; animation: tl-turn-in .42s var(--tl-ease) both; }
 .tl-turn-fig img.is-out { animation: tl-turn-out .32s ease-in both; }
@@ -3845,7 +3809,7 @@ html.lang-swap body { opacity: .35; }
 .tl-turn-note { position: absolute; z-index: 2; left: 40px; bottom: 34px; max-width: 22ch; margin: 0; font-size: 13px; line-height: 1.4; color: var(--tl-soft); }
 
 /* ---------- a piece in 3D, over the runway, under the same light ---------- */
-.tl-3d { position: absolute; inset: 0; z-index: 25; background: radial-gradient(40% 9% at 50% 86%, rgba(var(--tl-spot), .12), rgba(var(--tl-spot), 0) 70%), #0a0808; touch-action: none; }
+.tl-3d { position: absolute; inset: 0; z-index: 25; background: radial-gradient(40% 9% at 50% 86%, rgba(var(--tl-spot), .12), rgba(var(--tl-spot), 0) 70%), #0a0a0b; touch-action: none; }
 .tl-3d[hidden] { display: none; }
 .tl-canvas { position: absolute; inset: 0; cursor: grab; }
 .tl-canvas:active { cursor: grabbing; }
@@ -3860,7 +3824,6 @@ html.lang-swap body { opacity: .35; }
 
 /* ---------- In this look ---------- */
 .tl-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--tl-line); }
-.tl-ticket-head { display: none; }
 .tl-side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 40px 28px 16px; border-bottom: 1px solid var(--tl-line); }
 .tl-side-head h2 { margin: 0; font: 400 20px/1.1 var(--font); letter-spacing: -.01em; color: var(--text); }
 .tl-side-head span { font: 400 12px/1 var(--mono); color: var(--tl-mute); }
@@ -3909,31 +3872,7 @@ html.lang-swap body { opacity: .35; }
 .tl-aff { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-mute); }
 .tl-aff a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
-/* ---------- Tiket: In this look printed on a paper ticket ---------- */
-.tl[data-style="tiket"] .tl-side { --text: #1d1916; --tl-soft: #5a514a; --tl-mute: #776d65; --tl-line: rgba(29, 25, 22, .12);
-  position: relative; margin: 24px 24px 24px 0; border: 0; border-radius: 16px; background: #f5f2ee; color: var(--text); overflow: hidden;
-  -webkit-mask: radial-gradient(circle 6px at 0 12px, transparent 5.5px, #000 6px) 0 0 / 100% 24px repeat-y; mask: radial-gradient(circle 6px at 0 12px, transparent 5.5px, #000 6px) 0 0 / 100% 24px repeat-y; }
-.tl[data-style="tiket"] .tl-ticket-head { display: grid; gap: 8px; padding: 32px 28px 20px; border-bottom: 1.5px dashed rgba(29, 25, 22, .22); }
-.tl-ticket-head p { margin: 0; font: 400 12px/1 "JetBrains Mono", var(--mono); color: var(--tl-mute); font-variant-numeric: tabular-nums; }
-.tl-ticket-head h2 { margin: 0; font: 600 52px/.9 "Archivo", var(--font); font-stretch: 68%; letter-spacing: -.01em; color: var(--text); }
-.tl[data-style="tiket"] .tl-side-head { padding: 16px 28px 12px; }
-.tl[data-style="tiket"] .tl-side-head h2 { font: 400 12px/1 "JetBrains Mono", var(--mono); color: var(--tl-mute); }
-.tl[data-style="tiket"] .tl-side-head span { font-family: "JetBrains Mono", var(--mono); }
-.tl[data-style="tiket"] .tl-tx b { font: 500 14px/1.3 "JetBrains Mono", var(--mono); letter-spacing: -.01em; }
-.tl[data-style="tiket"] .tl-tx small, .tl[data-style="tiket"] .tl-total b { font-family: "JetBrains Mono", var(--mono); }
-.tl[data-style="tiket"] .tl-pic { background: #fff; box-shadow: inset 0 0 0 1px var(--tl-line); }
-.tl[data-style="tiket"] .tl-size { border-color: rgba(29, 25, 22, .2); }
-.tl[data-style="tiket"] .tl-size.is-fit, .tl[data-style="tiket"] .tl-buy { color: #f5f2ee; }
-.tl[data-style="tiket"] .tl-buy:hover { background: #000; }
-.tl[data-style="tiket"] .tl-fit input, .tl[data-style="tiket"] .tl-fit select { border-color: rgba(29, 25, 22, .18); background: #fff; }
-.tl[data-style="tiket"] .tl-row:has(.tl-num) .tl-tx i { color: var(--coral-3); }
-/* The stub: torn off along the dashed line, with a notch either side. */
-.tl[data-style="tiket"] .tl-foot { border-top: 1.5px dashed rgba(29, 25, 22, .22); }
-.tl[data-style="tiket"] .tl-foot::before, .tl[data-style="tiket"] .tl-foot::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--frame); }
-.tl[data-style="tiket"] .tl-foot::before { left: -10px; }
-.tl[data-style="tiket"] .tl-foot::after { right: -10px; }
-
-/* ---------- picking a staging (only while we choose one) ---------- */
+/* ---------- picking a runway (only while we choose one) ---------- */
 .tl-switch { position: absolute; z-index: 60; top: 16px; right: calc(360px + 20px); display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; background: rgba(18, 15, 14, .94); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
 .tl-switch button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; font: 500 13px/1 var(--font); color: var(--tl-soft); cursor: pointer; transition: background .15s, color .15s; }
 .tl-switch button b { font: 400 12px/1 var(--mono); color: var(--tl-mute); }
@@ -3945,17 +3884,10 @@ html.lang-swap body { opacity: .35; }
   .tl { grid-template-columns: minmax(0, 1fr); height: auto; }
   .tl-stage { height: min(80svh, 660px); }
   .tl-head, .tl-lookhead { top: 24px; left: 20px; right: 76px; }
-  .tl[data-style="panggung"] :is(.tl-head, .tl-lookhead) { top: 76px; }
   .tl-head h1 { font-size: 32px; }
   .tl-head p { font-size: 13px; }
   .tl-x { top: 20px; right: 16px; width: 44px; height: 44px; }
-  .tl[data-style="panggung"] .tl-x { top: 72px; }
-  .tl-rig { height: 52px; }
-  .tl-lamp { top: 26px; }
-  .tl-beam { top: 40px; }
-  .tl-look { bottom: 14%; height: 62%; }
-  .tl[data-style="panggung"] .tl-look { bottom: 16%; height: 52%; }
-  .tl[data-style="catwalk"] .tl-look { bottom: 7%; height: 66%; }
+  .tl-look { bottom: 7%; height: 66%; }
   .tl-prog { left: 12px; right: 12px; bottom: 16px; gap: 4px; }
   .tl-seg { width: 24px; }
   .tl-seg.is-at { width: 116px; }
@@ -3966,20 +3898,17 @@ html.lang-swap body { opacity: .35; }
   .tl-turn-note { display: none; }
   .tl-360 { top: 24px; left: 20px; }
   .tl-side { border-left: 0; border-top: 1px solid var(--tl-line); }
-  .tl[data-style="tiket"] .tl-side { margin: 12px 12px 24px; border-top: 0; }
   .tl-side-head { padding: 24px 20px 12px; }
   .tl-pieces { padding: 0 20px; overflow: visible; }
   .tl-row { grid-template-columns: 72px minmax(0, 1fr) 22px; gap: 12px; }
   .tl-pic { width: 72px; height: 72px; }
   .tl-foot { padding: 16px 20px 24px; }
-  .tl[data-style="tiket"] .tl-ticket-head { padding: 24px 20px 16px; }
-  .tl[data-style="tiket"] .tl-ticket-head h2 { font-size: 44px; }
   .tl-switch { position: static; order: -1; justify-self: center; margin: 4px 0 12px; box-shadow: none; }
   .tl-switch button { padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tl-stage.is-intro .tl-beam, .tl-stage.is-intro .tl-lamp::after, .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig, .tl-stage.is-cue .tl-beam, .tl-stage.is-cue .tl-lamp::after { animation: none; }
-  .tl-look, .tl-look::after, .tl-lamp, .tl-beam { transition-duration: .01s; }
+  .tl-stage.is-intro .tl-look.is-front::after, .tl-stage.is-intro .tl-look.is-front .tl-fig { animation: none; }
+  .tl-look, .tl-look::after { transition-duration: .01s; }
   .tl-stage.is-open .tl-look.is-front .tl-pin b::before { animation: none; }
   .tl-turn-fig img.is-on, .tl-turn-fig img.is-out { animation: none; }
 }

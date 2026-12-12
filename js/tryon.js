@@ -1,15 +1,15 @@
-// #tryon: Try the look. Six looks, real people from the shops' own photos (js/looks.js), wait
-// their turn in the dark; the one in front is lit, the ones behind are smaller, softer and
-// dimmer, and the line moves on to the next look by itself. Three ways to stage it, picked with
-// the switch at the bottom while we choose one (STYLES): a concert stage with a lighting rig,
-// a follow spot and the crowd in front; a fashion-show catwalk running back into the room; and
-// the same dark stage with the look's pieces on a paper ticket. Tap the look in front to open it: it comes
-// forward with a numbered dot on each piece in the photo, and Turn around shows the shop's own
-// photos of the same person from the side and the back (js/looks.js, turn). On the right, In this look: its
-// pieces (js/outfits.js), each with the sizes the shop sells (and the one to take from the fan's
-// height and weight, js/outfit-fit.js), its 3D model turning in 360° where there is one
-// (js/outfit-3d.js, js/outfit-viewer.js) and a button to the shop's page. Atvents sells nothing
-// itself: every piece is bought on its shop's page, through the shop's affiliate link.
+// #tryon: Try the look. Six looks, real people from the shops' own photos (js/looks.js), walk a
+// fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
+// two wait up it, smaller and dimmer, and the line moves on to the next look by itself. Three
+// finishes for the runway, picked with the switch at the top while we choose one (RUNWAYS):
+// light lines along its edges, a glass floor that mirrors the looks, or a white runway. Tap the
+// look in front to open it: it comes forward with a numbered dot on each piece in the photo, and
+// Turn around shows the shop's own photos of the same person from the side and the back
+// (js/looks.js, turn). On the right, In this look: its pieces (js/outfits.js), each with the
+// sizes the shop sells (and the one to take from the fan's height and weight, js/outfit-fit.js),
+// its 3D model turning in 360° where there is one (js/outfit-3d.js, js/outfit-viewer.js) and a
+// button to the shop's page. Atvents sells nothing itself: every piece is bought on its shop's
+// page, through the shop's affiliate link.
 import { SHOPS, buyLink, imgOf } from './outfits.js';
 import { LOOKS, photoOf, turnOf, piecesOf, genderOf } from './looks.js';
 import { sizeFor, sizesOf } from './outfit-fit.js';
@@ -22,10 +22,10 @@ const CLICKS = 'atv-outfit-clicks';
 // the fan touched it.
 const STEP = 5000, IDLE = 12000;
 
-const STYLES = [['panggung', 'Stage'], ['catwalk', 'Catwalk'], ['tiket', 'Ticket']];
-const STYLE_KEY = 'atv-tl-style';
+const RUNWAYS = [['garis', 'Light lines'], ['kaca', 'Glass floor'], ['putih', 'White runway']];
+const RUNWAY_KEY = 'atv-tl-runway';
 const SIDES = { front: 'Front view', side: 'Side view', back: 'Back view' };
-const ui = { at: 0, open: false, turn: -1, piece: '', fitFor: '', style: 'panggung', body: { height: '', weight: '', fit: 'regular' }, bound: false };
+const ui = { at: 0, open: false, turn: -1, piece: '', fitFor: '', runway: 'garis', body: { height: '', weight: '', fit: 'regular' }, bound: false };
 let timer = 0, viewer = null, viewerLoading = null, toastTimer = 0, swiped = false;
 
 const el = id => document.getElementById(id);
@@ -43,15 +43,16 @@ export function renderTryOn() {
   if (!root) return;
   if (!ui.bound) {
     try { Object.assign(ui.body, JSON.parse(localStorage.getItem(BODY_KEY) || '{}')); } catch { /* ignore */ }
-    const asked = new URLSearchParams(location.search).get('gaya');
+    const asked = new URLSearchParams(location.search).get('runway');
     let kept = '';
-    try { kept = localStorage.getItem(STYLE_KEY) || ''; } catch { /* ignore */ }
-    ui.style = STYLES.some(([k]) => k === asked) ? asked : STYLES.some(([k]) => k === kept) ? kept : 'panggung';
-    root.dataset.style = ui.style;
+    try { kept = localStorage.getItem(RUNWAY_KEY) || ''; } catch { /* ignore */ }
+    const known = k => RUNWAYS.some(([r]) => r === k);
+    ui.runway = known(asked) ? asked : known(kept) ? kept : 'garis';
+    root.dataset.runway = ui.runway;
     root.innerHTML = shell();
     bind(root);
     ui.bound = true;
-    // The spot flickers on the first time the page opens.
+    // The light on the look in front flickers on the first time the page opens.
     const stage = el('tl-stage');
     stage.classList.add('is-intro');
     setTimeout(() => stage.classList.remove('is-intro'), 1600);
@@ -62,7 +63,7 @@ export function renderTryOn() {
 
 function shell() {
   return `<div class="tl-stage" id="tl-stage" tabindex="-1">
-      <div class="tl-scene" aria-hidden="true">${rig()}${catwalk()}<span class="tl-lamp"></span><span class="tl-beam"></span></div>
+      <div class="tl-scene" aria-hidden="true">${runway()}</div>
       <div class="tl-head">
         <h1>Dress for the show</h1>
         <p>Six looks put together from Zalora and Blibli, worn by real people. Tap one to see every piece and where to get it.</p>
@@ -80,7 +81,6 @@ function shell() {
           <img class="tl-mirror" src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" draggable="false" decoding="async">
           ${l.pins.map((p, n) => `<button type="button" class="tl-pin" data-pin="${esc(p.item)}" style="left:${p.x * 100}%;top:${p.y * 100}%"><b>${n + 1}</b><span>${esc(pieceById(p.item)?.name || '')}</span></button>`).join('')}
         </li>`).join('')}</ul>
-      ${crowd()}
       <div class="tl-openbar"><p class="tl-tap">Tap a dot to see the piece</p><button type="button" class="tl-turnbtn" id="tl-turnbtn">${icon('i-turn')}Turn around</button></div>
       <div class="tl-turn" id="tl-turn" hidden>
         <div class="tl-turn-fig" id="tl-turn-fig"></div>
@@ -102,7 +102,6 @@ function shell() {
       <p class="tl-toast" id="tl-toast" role="status" hidden></p>
     </div>
     <aside class="tl-side" aria-label="In this look">
-      <div class="tl-ticket-head"><p id="tl-tkno"></p><h2 id="tl-tkname"></h2></div>
       <div class="tl-side-head"><h2>In this look</h2><span id="tl-npieces"></span></div>
       <ol class="tl-pieces" id="tl-pieces"></ol>
       <div class="tl-foot">
@@ -111,72 +110,30 @@ function shell() {
         <p class="tl-aff">Each piece is bought on its shop’s own page. Some links earn us a commission; the price stays the same. <a href="#disclosure">How we earn</a></p>
       </div>
     </aside>
-    <nav class="tl-switch" aria-label="Version">${STYLES.map(([k, name], n) => `<button type="button" data-style="${k}" aria-pressed="${k === ui.style}"><b>${n + 1}</b>${name}</button>`).join('')}</nav>`;
+    <nav class="tl-switch" aria-label="Runway">${RUNWAYS.map(([k, name], n) => `<button type="button" data-runway="${k}" aria-pressed="${k === ui.runway}"><b>${n + 1}</b>${name}</button>`).join('')}</nav>`;
 }
 
-// ---------------------------------------------------------------- the scenery
+// ---------------------------------------------------------------- the runway
 
-// The same people in the crowd every time: a small seeded random.
-function seeded(seed) {
-  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-const f1 = n => n.toFixed(1);
-
-// Stage: the lighting truss across the top, its fixtures off but the one over the look in front.
-function rig() {
-  let lattice = '', lamps = '';
-  for (let x = 0; x <= 1600; x += 28) lattice += `M${x} 10L${x + 14} 34L${x + 28} 10`;
-  for (let x = 40; x <= 1560; x += 128) {
-    if (Math.abs(x - 800) < 120) continue;
-    lamps += `<g transform="translate(${x} 34)"><rect x="-3" y="0" width="6" height="7" rx="1"/><path d="M-10 7h20l-3 18h-14z"/><circle cx="0" cy="25" r="6" class="lens"/></g>`;
-  }
-  return `<svg class="tl-rig" viewBox="0 0 1600 64" preserveAspectRatio="xMidYMin slice"><path class="chord" d="M0 10H1600M0 34H1600"/><path class="lattice" d="${lattice}"/>${lamps}</svg>`;
-}
-
-// Catwalk: the runway running back to the door the models come out of, lights along its edges,
-// the front row seated either side, and the lighting bar overhead.
-function catwalk() {
-  const rnd = seeded(11);
-  const L = t => 440 - 330 * t, R = t => 560 + 330 * t, Y = t => 300 + 700 * t;
-  let lights = '', seats = '', bar = '';
-  for (let i = 0; i <= 26; i++) {
-    const t = (i / 26) ** 1.7, r = 1.2 + 4.2 * t;
-    lights += `<ellipse cx="${f1(L(t) + 4 + 6 * t)}" cy="${f1(Y(t))}" rx="${f1(r * 0.8)}" ry="${f1(r * 0.5)}"/><ellipse cx="${f1(R(t) - 4 - 6 * t)}" cy="${f1(Y(t))}" rx="${f1(r * 0.8)}" ry="${f1(r * 0.5)}"/>`;
-  }
-  for (let row = 0; row < 3; row++) {
-    for (let i = 1; i <= 22; i++) {
-      const t = (i / 22) ** 1.5, r = 3 + 15 * t, off = (36 + row * 52) * (0.25 + t);
-      const y = Y(t) - r * 1.6 - row * 10 * t;
-      const j = (rnd() - 0.5) * 6 * t;
-      seats += `<circle cx="${f1(L(t) - off + j)}" cy="${f1(y)}" r="${f1(r)}"/><circle cx="${f1(R(t) + off - j)}" cy="${f1(y)}" r="${f1(r)}"/>`;
-    }
-  }
-  for (let x = 30; x < 1000; x += 47) bar += `<circle cx="${x}" cy="22" r="3"/>`;
+// The runway running back to a soft light at the far end, the floor in front lit. Every finish
+// is drawn; the page's runway decides which shows (css: .tl[data-runway]).
+function runway() {
+  const g = (id, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="1000">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
   return `<svg class="tl-walk" viewBox="0 0 1000 1000" preserveAspectRatio="none">
-    <defs><linearGradient id="tl-walkfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26262b"/><stop offset=".35" stop-color="#141417"/><stop offset="1" stop-color="#0d0d0f"/></linearGradient>
-    <radialGradient id="tl-door" cx=".5" cy=".9" r=".5"><stop offset="0" stop-color="#f4f6ff" stop-opacity=".95"/><stop offset=".6" stop-color="#c9d2ea" stop-opacity=".35"/><stop offset="1" stop-color="#c9d2ea" stop-opacity="0"/></radialGradient></defs>
-    <rect class="door-glow" x="340" y="60" width="320" height="280" fill="url(#tl-door)"/>
-    <rect class="door" x="476" y="186" width="48" height="114"/>
-    <path class="walk" d="M440 300L560 300L890 1000L110 1000Z" fill="url(#tl-walkfill)"/>
-    <path class="edge" d="M440 300L110 1000M560 300L890 1000"/>
-    <g class="lights">${lights}</g><g class="seats">${seats}</g><g class="bar">${bar}</g>
+    <defs>
+      <radialGradient id="tl-wk-end"><stop offset="0" stop-color="#dfe6ff" stop-opacity=".3"/><stop offset=".5" stop-color="#dfe6ff" stop-opacity=".08"/><stop offset="1" stop-color="#dfe6ff" stop-opacity="0"/></radialGradient>
+      ${g('tl-wk-dark', [[0, '#1f2026'], [0.45, '#15161a'], [1, '#0f0f12']])}
+      ${g('tl-wk-glass', [[0, '#272931'], [0.5, '#121318'], [1, '#0a0a0c']])}
+      ${g('tl-wk-white', [[0, '#4d4e54'], [0.3, '#8a8b91'], [1, '#d2d2d6']])}
+      ${g('tl-wk-led', [[0, '#e8eeff', 0.06], [0.5, '#e8eeff', 0.5], [1, '#e8eeff', 0.95]])}
+      ${g('tl-wk-sheen', [[0, '#fff', 0], [0.22, '#fff', 0.08], [0.7, '#fff', 0.02], [1, '#fff', 0]])}
+    </defs>
+    <ellipse class="end" cx="500" cy="300" rx="260" ry="170" fill="url(#tl-wk-end)"/>
+    <path class="walk" d="M452 300H548L910 1000H90Z"/>
+    <path class="sheen" d="M480 300H520L690 1000H310Z" fill="url(#tl-wk-sheen)"/>
+    <path class="glow" d="M452 300L90 1000M548 300L910 1000"/>
+    <path class="edge" d="M452 300L90 1000M548 300L910 1000"/>
   </svg>`;
-}
-
-// Stage: the crowd in front, out of focus, a few phones up.
-function crowd() {
-  const rnd = seeded(7);
-  let body = '', phones = '';
-  for (let x = -30; x < 1240; x += 30 + rnd() * 22) {
-    const h = 64 + rnd() * 26, r = 14 + rnd() * 5;
-    body += `<ellipse cx="${f1(x)}" cy="${f1(h)}" rx="${f1(r * 0.86)}" ry="${f1(r)}"/><path d="M${f1(x - r * 2.6)} 150C${f1(x - r * 2.4)} ${f1(h + r * 1.4)} ${f1(x - r)} ${f1(h + r * 0.9)} ${f1(x)} ${f1(h + r * 0.9)}S${f1(x + r * 2.4)} ${f1(h + r * 1.4)} ${f1(x + r * 2.6)} 150Z"/>`;
-    if (rnd() < 0.11) {
-      const top = 14 + rnd() * 18, side = rnd() < 0.5 ? -1 : 1, hx = x + side * r * 1.6;
-      body += `<path d="M${f1(x + side * r * 1.2)} ${f1(h + r * 1.2)}L${f1(hx)} ${f1(top + 22)}" class="arm"/>`;
-      phones += `<rect x="${f1(hx - 6)}" y="${f1(top)}" width="12" height="21" rx="2"/><rect class="screen" x="${f1(hx - 4.5)}" y="${f1(top + 1.6)}" width="9" height="17" rx="1"/>`;
-    }
-  }
-  return `<svg class="tl-crowd" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="tl-crowdfill" gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="132"><stop offset="0" stop-color="#1e1816"/><stop offset=".4" stop-color="#090706"/><stop offset="1" stop-color="#040303"/></linearGradient></defs><g class="ppl">${body}</g><g class="phone">${phones}</g></svg>`;
 }
 
 function paint() {
@@ -185,11 +142,9 @@ function paint() {
   paintSide();
 }
 
-// Where each look stands: in front, then one, two and three places back on either side, with
-// [across, size, blur, opacity, how far back, how much of the light reaches it]. On a phone the
-// ones behind stand to the right only. On the catwalk they wait in line up the runway instead,
-// and the ones that have walked leave to the left.
-const SPOTS = [[0, 1, 0, 1, 0, 1], [27, 0.8, 0.4, 1, 4, 0.34], [43, 0.66, 2.2, 0.9, 9, 0.22], [54, 0.56, 4.5, 0.7, 13, 0.15]];
+// Where each look stands: in front, then one, two and three places up the runway, with
+// [across, size, blur, opacity, how far back, how much of the light reaches it]; the one that has
+// walked leaves to the left. On a phone only the next one waits.
 const QUEUE = [[0, 1, 0, 1, 0, 1], [13, 0.46, 0.8, 1, 56, 0.45], [-9, 0.32, 1.6, 0.9, 74, 0.3], [4, 0.24, 2.4, 0, 84, 0.2]];
 const GONE = [-46, 0.9, 2, 0, 0, 0.4];
 function paintRun() {
@@ -199,21 +154,18 @@ function paintRun() {
     const i = +li.dataset.i;
     let d = ((i - ui.at) % n + n) % n;
     if (d > n / 2) d -= n;
-    const walk = ui.style === 'catwalk';
-    const [x, s, b, o, y, l] = walk ? (d < 0 ? GONE : QUEUE[Math.min(3, d)]) : SPOTS[Math.min(3, Math.abs(d))];
-    const side = small || walk ? 1 : Math.sign(d) || 1;
+    const [x, s, b, o, y, l] = d < 0 ? GONE : QUEUE[Math.min(3, d)];
     const front = d === 0;
-    li.style.setProperty('--x', `${small && !walk ? x * 0.85 + (front ? -14 : 8) : side * x}`);
+    li.style.setProperty('--x', String(x));
     li.style.setProperty('--s', String(ui.open && front ? 1.08 : s));
     li.style.setProperty('--b', `${ui.open && !front ? 8 : b}px`);
-    li.style.setProperty('--o', String((ui.open && !front) || (small && d < 0) || (small && walk && d > 1) ? 0 : o));
+    li.style.setProperty('--o', String((ui.open && !front) || (small && d > 1) ? 0 : o));
     li.style.setProperty('--y', String(y));
     li.style.setProperty('--l', String(l));
     li.style.zIndex = String(10 - Math.abs(d));
     li.classList.toggle('is-front', front);
     li.querySelector('.tl-fig').tabIndex = (d === 0 || Math.abs(d) === 1) && !ui.open ? 0 : -1;
   });
-  el('tl-stage').style.setProperty('--fx', small && ui.style !== 'catwalk' ? '-14' : '0');
   el('tl-turnbtn').hidden = !look().turn;
   el('tl-kicker').textContent = `Look ${two(ui.at + 1)}`;
   el('tl-name').textContent = look().name;
@@ -229,8 +181,6 @@ function paintSegs() {
 function paintSide() {
   const list = piecesOf(look()), g = genderOf(look());
   el('tl-npieces').textContent = `${list.length} pieces`;
-  el('tl-tkno').textContent = `Look ${two(ui.at + 1)} of ${two(LOOKS.length)}`;
-  el('tl-tkname').textContent = look().name;
   el('tl-whole').textContent = `Whole look · ${list.length} pieces`;
   el('tl-sum').textContent = rp(list.reduce((n, p) => n + (p.o.price || 0), 0));
   // The big button goes to the piece in the photo, the one the look is about.
@@ -296,10 +246,6 @@ function play(wait = STEP) {
 const touched = () => { el('tl-stage').classList.remove('is-playing'); play(IDLE); };
 
 function go(i) {
-  const stage = el('tl-stage');
-  stage.classList.remove('is-cue');
-  void stage.offsetWidth;
-  stage.classList.add('is-cue');
   ui.at = (i + LOOKS.length) % LOOKS.length;
   ui.piece = '';
   ui.fitFor = '';
@@ -404,13 +350,12 @@ function bind(root) {
   root.addEventListener('click', e => {
     if (swiped) { swiped = false; return; }
     const t = e.target;
-    const sw = t.closest('.tl-switch [data-style]');
+    const sw = t.closest('.tl-switch [data-runway]');
     if (sw) {
-      ui.style = sw.dataset.style;
-      root.dataset.style = ui.style;
-      try { localStorage.setItem(STYLE_KEY, ui.style); } catch { /* ignore */ }
-      root.querySelectorAll('.tl-switch [data-style]').forEach(b => b.setAttribute('aria-pressed', String(b === sw)));
-      paintRun();
+      ui.runway = sw.dataset.runway;
+      root.dataset.runway = ui.runway;
+      try { localStorage.setItem(RUNWAY_KEY, ui.runway); } catch { /* ignore */ }
+      root.querySelectorAll('.tl-switch [data-runway]').forEach(b => b.setAttribute('aria-pressed', String(b === sw)));
       return;
     }
     const shop = t.closest('[data-shop]');
