@@ -195,6 +195,8 @@ People given Atvents free (December 2026: up to 50, on the highest pass) are lis
 - **Opening a pass.** The sign-in also hands the device a team key marked `free`, so the checkout shows *Open free* above the ways to pay, and any concert, category and seat opens as a Plus pass paid at 0, exactly as a team pass (`POST /api/team/passes`). Signing out of My 3D passes drops that key.
 - **Taking it back.** Take the address off `FREE_EMAILS`: the key stops working at once, on every device. Passes already opened stay.
 
+Each email added to `FREE_EMAILS` gets one email from the site's own sender (`EMAIL_FROM`, through Resend) saying its access is on and how to open a pass. The Worker's cron (every 5 minutes, `wrangler.jsonc`) sends it, and D1 (`free_notices`) remembers who was told. Taking an email off the list and putting it back sends it again. The first run only notes the emails already on the list.
+
 ## Staging
 
 A second copy of the site, for checking changes before they reach atvents.com: its own Worker (`website-staging`), its own order book (D1 `atvents-orders-staging`) and its own variables, so it never touches live orders or keys. It always takes Sandbox payments (no `#paytest` needed), shows a yellow *STAGING · Sandbox* badge, and tells search engines to leave it out (`x-robots-tag: noindex`, set by the Worker, which runs before every file there). `wrangler.jsonc`, `env.staging`.
