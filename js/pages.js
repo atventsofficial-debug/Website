@@ -1825,16 +1825,19 @@ function freePick() {
     <ul class="free-list">${list.map(e => `<li><a href="#buy-${esc(e.id)}">${posterImg(e)}<span><b>${esc(e.title)}</b><small>${esc(pickLine(e))}</small></span>${icon('i-arrow')}</a></li>`).join('')}</ul></div>`;
 }
 
-// The concert page's Unlock button opens the venue in 3D first (#buy-<id>), seen from above.
-// A few seconds after it has loaded, the seat form rises over it as a popup, the 3D blurred
-// behind: the seat as printed on the ticket, the email and the pass. Its Continue turns the
-// same popup into the ways to pay, and once paid the popup goes, the blur lifts and the tour
-// flies to the seat (#tour-<pass id>). The popup can be closed to look round; the Unlock
-// button in the panel beside the venue opens it again. The popup holds the very same form and checkout as #unlock
-// (#unlock-body, moved in and put back on the way out), so the rules, the payment and the
-// pass are unchanged; only where they sit is new.
-const BUY_DELAY = 2500;
-const buy = { id: '', timer: 0, home: null, next: null, modal: null };
+// The concert page's Unlock button opens the venue in 3D first (#buy-<id>): once it has
+// loaded, the venue alone turns for a few seconds (buyIntro), then the seat form rises over it
+// as a popup, the 3D blurred behind: the seat as printed on the ticket, the email and the
+// pass. Its Continue turns the same popup into the ways to pay, and once paid the popup goes,
+// the blur lifts and the tour flies to the seat (#tour-<pass id>). Until then the venue is all
+// there is (html.in-buy): no panels, buttons, categories or labels over it, on a phone and on
+// a computer alike. Closing the popup goes back to the page the fan came from. The popup holds
+// the very same form and checkout as #unlock (#unlock-body, moved in and put back on the way
+// out), so the rules, the payment and the pass are unchanged; only where they sit is new.
+// The opening shot: the venue alone, a little closer, turning slowly for BUY_INTRO seconds.
+// Taps do nothing until it ends; then the seat form rises at once.
+const BUY_INTRO = 5;
+const buy = { id: '', timer: 0, tick: 0, home: null, next: null, modal: null, back: '', fromPage: false };
 
 // The pass in the popup: the seat view chosen, Plus beside it as one line.
 function buyPlans() {
@@ -1877,8 +1880,9 @@ function buyModal() {
       <div class="buy-slot"></div>
     </div>`;
   document.body.append(buy.modal);
+  // Only the cross closes it (or Escape): a stray tap beside the sheet does not leave.
   buy.modal.addEventListener('click', ev => {
-    if (ev.target === buy.modal || ev.target.closest('[data-buy-close]')) closeBuy();
+    if (ev.target.closest('[data-buy-close]')) closeBuy();
   });
   // An Unlock button in the 3D while the popup is closed: the address is already #buy-<id>.
   document.addEventListener('click', ev => {
@@ -1896,21 +1900,73 @@ function buyModal() {
 }
 
 // The concert's 3D has opened (#buy-<id>): the popup follows once the venue has loaded.
-export function startBuy(id) {
+export function startBuy(id, { fromViewer = false, plan = '' } = {}) {
   buyModal();
+  if (plan === 'seat' || plan === 'plus') unlock.plan = plan;
   const again = buy.id === id;
+  // The same address again while the venue turns or the popup is up: nothing to redo.
+  if (again && (!buy.modal.hidden || document.documentElement.classList.contains('buy-intro'))) return;
   clearTimeout(buy.timer);
   buy.id = id;
   const e = eventMeta(id);
   $('#buy-sub').textContent = e ? `${e.title} · ${whenOf(e).date}` : '';
-  if (again && !buy.modal.hidden) return;
+  if (!again) {
+    buy.fromPage = !!state.page;
+    buy.back = /^#(event-|passes)/.test(state.page || '') ? state.page : `#event-${id}`;
+  }
+  document.documentElement.classList.add('in-buy');
   const loaded = () => $('#loading')?.classList.contains('gone') && state.venue?.eventId === id;
+  // Already looking round this venue (the Unlock button inside the 3D): the popup at once,
+  // without the opening shot. From the concert page the shot plays every time.
+  const warm = again || (fromViewer && loaded() && !!state.scene);
+  const open = () => { if (buy.id === id && state.view === 'seats' && buy.modal.hidden) openBuy(); };
   const wait = () => {
     if (buy.id !== id || state.view !== 'seats') return;
     if (!loaded()) { buy.timer = setTimeout(wait, 250); return; }
-    buy.timer = setTimeout(() => { if (buy.id === id && state.view === 'seats' && buy.modal.hidden) openBuy(); }, again ? 300 : BUY_DELAY);
+    state.scene?.setFloorNames?.(false);
+    if (warm) { buy.timer = setTimeout(open, 300); return; }
+    buyIntro(id, open);
   };
   wait();
+}
+
+// The venue turning on its own, nothing over it, a little closer on a phone, which sees it
+// from further back. No skipping: the stage takes no taps until the turn ends. A small count
+// in the bottom right corner, as before a video, says how long it still runs.
+function buyIntro(id, then) {
+  const sc = state.scene, root = document.documentElement;
+  root.classList.add('buy-intro');
+  const still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (sc && !still) sc.orbit(55, BUY_INTRO, { push: (sc.camera?.aspect || 1) < 1 ? 0.68 : 0.82 });
+  const count = buyCount(BUY_INTRO);
+  buy.timer = setTimeout(() => {
+    root.classList.remove('buy-intro');
+    count.stop();
+    if (buy.id === id) then();
+  }, BUY_INTRO * 1000);
+}
+
+function buyCount(secs) {
+  let el = $('#buy-count');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'buy-count';
+    el.className = 'buy-count';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<span class="buy-count-t">Quick venue preview</span><b class="buy-count-n"></b>';
+    document.body.append(el);
+  }
+  const n = el.querySelector('.buy-count-n'), end = Date.now() + secs * 1000;
+  const tick = () => { n.textContent = String(Math.max(1, Math.ceil((end - Date.now()) / 1000))); };
+  tick();
+  el.style.setProperty('--buy-dur', `${secs}s`);
+  el.classList.remove('is-on');
+  void el.offsetWidth;   // the ring starts full again
+  el.classList.add('is-on');
+  el.hidden = false;
+  clearInterval(buy.tick);
+  buy.tick = setInterval(tick, 250);
+  return { stop() { clearInterval(buy.tick); el.hidden = true; el.classList.remove('is-on'); } };
 }
 
 function openBuy() {
@@ -1925,23 +1981,26 @@ function openBuy() {
   requestAnimationFrame(() => buy.modal.querySelector('.buy-x')?.focus({ preventScroll: true }));
 }
 
-// Closed: the 3D sharp again to look round; the panel's Unlock button opens the popup again.
+// Closed: back to the page the fan came from (the concert page, or My 3D passes), the way the
+// browser's own Back would; opened straight from a link, to the concert page.
 function closeBuy() {
-  if (!buy.modal || buy.modal.hidden) return;
-  buy.modal.hidden = true;
-  document.documentElement.classList.remove('has-buy');
+  if (!buy.id || !buy.modal || buy.modal.hidden) return;
+  if (buy.fromPage) history.back();
+  else location.replace(buy.back || `#event-${buy.id}`);
 }
 
 // Away from #buy-<id>: the popup goes and the form goes back to its own page.
 export function endBuy() {
   if (!buy.id) return;
   clearTimeout(buy.timer);
+  clearInterval(buy.tick);
+  if ($('#buy-count')) $('#buy-count').hidden = true;
   buy.id = '';
   if (buy.modal) buy.modal.hidden = true;
-  document.documentElement.classList.remove('has-buy');
+  document.documentElement.classList.remove('in-buy', 'has-buy', 'buy-intro');
   const body = $('#unlock-body');
   if (buy.home && body.parentNode !== buy.home) buy.home.insertBefore(body, buy.next && buy.next.parentNode === buy.home ? buy.next : null);
-  if (state.scene) state.scene.setFilter(state.filter || null);
+  if (state.scene) { state.scene.setFilter(state.filter || null); state.scene.setFloorNames?.(true); }
 }
 
 // Free access in the popup: the pass opens straight from the seat form.

@@ -3900,7 +3900,23 @@ html.lang-swap body { opacity: .35; }
    The concert's venue in 3D, and a few seconds later the seat form over it as a popup with
    the 3D blurred behind. Continue turns the same popup into the checkout, wider for the order
    beside the ways to pay. A card in the middle on wide screens, a sheet from the bottom on
-   phones. Closed, the Unlock button beside the venue opens it again. */
+   phones. Closed, the fan goes back to the page they came from. */
+/* From the Unlock tap until the pass opens (html.in-buy): the venue alone, no panels, labels,
+   categories or buttons over it, on a phone and on a computer. The stage takes no taps, so the
+   opening shot cannot be skipped and nothing behind the popup can be reached. */
+html.in-buy #stage > :not(#app-canvas):not(#loading) { opacity: 0 !important; visibility: hidden !important; }
+html.in-buy .scene-labels { opacity: 0 !important; }
+html.in-buy #stage { pointer-events: none; touch-action: none; }
+/* The opening shot's count, small in the bottom right corner, as before a video. */
+.buy-count { position: fixed; z-index: 170; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 4px 0 12px; border-radius: 999px; font: 600 11px/1 var(--font); letter-spacing: .01em; color: rgba(255, 255, 255, 0.86); background: rgba(16, 14, 14, 0.62); border: 1px solid rgba(255, 255, 255, 0.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; }
+.buy-count[hidden] { display: none; }
+.buy-count-n { --p: 1; position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: 700 11px/1 var(--mono); font-variant-numeric: tabular-nums; color: #fff; background: conic-gradient(var(--coral) calc(var(--p) * 360deg), rgba(255, 255, 255, 0.16) 0); }
+.buy-count-n::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: rgb(22, 20, 20); }
+.buy-count-n { isolation: isolate; }
+.buy-count-n::before { z-index: -1; }
+@property --p { syntax: "<number>"; inherits: false; initial-value: 1; }
+.buy-count.is-on .buy-count-n { animation: buy-count var(--buy-dur, 4s) linear forwards; }
+@keyframes buy-count { from { --p: 1; } to { --p: 0; } }
 html.has-buy #stage > * { filter: blur(9px) brightness(0.55) saturate(0.9); transition: filter .5s ease; pointer-events: none; }
 #stage > * { transition: filter .5s ease; }
 .buy-modal { position: fixed; inset: 0; z-index: 180; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.25); }
