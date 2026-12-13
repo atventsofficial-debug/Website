@@ -7,7 +7,7 @@ import { bindSoldOut } from './soldpop.js';
 import { PAYMENT_ID } from './rules.js';
 import { takePromo, startPromo, paintPromo } from './promo.js';
 import { watchIdle } from './account.js';
-import { stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
+import { stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, startBuy, endBuy, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
 import { startHero, stopHero, warmHero } from './hero.js';
 import { renderPartners } from './partners.js';
 import { renderAdmin } from './admin.js';
@@ -150,6 +150,8 @@ function parse(hash) {
   const form = /^unlock-(.+)--(seat|plus)$/.exec(h);
   if (form && isConcert(form[1])) return { view: 'unlock', id: form[1], plan: form[2], stage: 'form' };
   if (h.startsWith('unlock-') && isConcert(h.slice(7))) return { view: 'unlock', id: h.slice(7) };
+  // #buy-<id>: the concert's 3D, and the seat form over it as a popup (pages.js startBuy).
+  if (h.startsWith('buy-') && isConcert(h.slice(4))) return { view: 'seats', id: h.slice(4), buy: true };
   // 3D Pass Plus for a concert, and an upgrade to Plus of a pass on this device.
   if (h.startsWith('plus-') && isConcert(h.slice(5))) return { view: 'unlock', id: h.slice(5), plan: 'plus', stage: 'form' };
   if (h.startsWith('upgrade-') && /^[A-Za-z0-9_-]{3,40}$/.test(h.slice(8))) return { view: 'unlock', upgrade: h.slice(8) };
@@ -225,6 +227,7 @@ async function route() {
 
   if (r.view !== 'home') stopHero();
   if (r.view !== 'event') stopEventHero();
+  if (!r.buy) endBuy();
   if (!inApp) closeViewer();
   // The try-on page's runway and 3D view stop as soon as the fan leaves it.
   if (r.view !== 'tryon' && prev === 'tryon') import('./tryon.js').then(m => m.stopTryOn()).catch(() => {});
@@ -233,7 +236,7 @@ async function route() {
     case 'home': renderHome(); startHero(); break;
     case 'concerts': renderConcerts(); break;
     case 'event': renderEvent(r.id); warm3d(); break;   // likely next: the 3D venue
-    case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: state.page, tour: r.tour }); break;
+    case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: r.buy ? `#event-${r.id}` : state.page, tour: r.tour }); if (r.buy) startBuy(r.id); break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
     case 'tryon': import('./tryon.js').then(m => m.renderTryOn(r.style || '')).catch(() => toast('The try-on did not load. Refresh the page.')); break;
     case 'footage': renderFootage(); break;

@@ -2,7 +2,7 @@
 // questions. The partner page lives in partners.js, the admin in admin.js and the 3D
 // viewer in viewer.js.
 import { formatRpShort, crowdSeats, REAL_KEYS } from './layouts.js';
-import { loadScene3d } from './viewer.js';
+import { loadScene3d, sitOnNextTour } from './viewer.js';
 import { HERO_STILLS, HERO_STILL_W } from './herostills.js';
 import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice, isConcert, demoFor, onTiket, sellerOf, saleInfo, EVENT_TYPES, typeOf, optionsOf, isCard } from './events.js';
 import { cardImg, eventImg, kindCover, posterFig, posterImg, thumbImg, coverThumb } from './media.js';
@@ -606,7 +606,7 @@ export function renderEvent(id) {
           ${others.length ? `<p class="ev-dates">Also on ${others.map(x => `<a class="pill" href="#event-${x.id}">${esc(whenOf(x).block.dow)} ${whenOf(x).block.day} ${whenOf(x).block.mon}</a>`).join('')}</p>` : ''}
           ${live ? priceBox(e, from)
             : '<p class="ev-official">This concert has taken place. Its 3D venue stays open to look round.</p>'}
-          <div class="row-btns">${pass?.status === 'confirmed' ? `<a class="btn btn-coral" href="#tour-${esc(pass.id)}">Open my seat view ${icon('i-arrow')}</a>` : live ? `<a class="btn btn-coral ev-unlock-hero" href="#unlock-${id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>` : ''}${live ? buyLink(e, `Tickets on tiket.com ${out}`, 'btn btn-line') : ''}${live || pass?.status === 'confirmed' ? '' : `<a class="btn btn-line" href="#seats-${id}">Look round in 3D</a>`}</div>
+          <div class="row-btns">${pass?.status === 'confirmed' ? `<a class="btn btn-coral" href="#tour-${esc(pass.id)}">Open my seat view ${icon('i-arrow')}</a>` : live ? `<a class="btn btn-coral ev-unlock-hero" href="#buy-${id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>` : ''}${live ? buyLink(e, `Tickets on tiket.com ${out}`, 'btn btn-line') : ''}${live || pass?.status === 'confirmed' ? '' : `<a class="btn btn-line" href="#seats-${id}">Look round in 3D</a>`}</div>
         </div>
         <div class="ev-actions">
           <div class="row-btns">
@@ -647,7 +647,7 @@ export function renderEvent(id) {
         return live ? '<span class="ev-from"><small>Today</small><b>On now</b></span>' : '';
       })()}
       ${pass?.status === 'confirmed' ? `<a class="btn btn-coral ev-bar-go" href="#tour-${esc(pass.id)}"><span class="ev-bar-go-t">Open my seat view</span><span class="ev-bar-go-p">${icon('i-arrow')}</span></a>`
-        : live ? `<a class="btn btn-coral ev-bar-go" href="#unlock-${id}"><span class="ev-bar-go-t">Unlock 3D seat view</span><span class="ev-bar-go-p">${wasFee()}${formatFee()}</span></a>` : ''}
+        : live ? `<a class="btn btn-coral ev-bar-go" href="#buy-${id}"><span class="ev-bar-go-t">Unlock 3D seat view</span><span class="ev-bar-go-p">${wasFee()}${formatFee()}</span></a>` : ''}
     </div>`;
 
   tickCountdowns();
@@ -825,6 +825,7 @@ const PLAN_TEXT = {
 };
 // The pass chosen on the price list, in one row: its name, what it holds, the price, and Change.
 function planRow(change) {
+  if (buy.id) return buyPlans();
   const [name, what] = PLAN_TEXT[unlock.plan] || PLAN_TEXT.seat;
   return `<span class="uf-plan-t"><span class="uf-plan-name"><b>${name}</b><b class="uf-plan-fee">${wasFee(planOf(unlock.plan))}${formatFee(feeOf(unlock.plan, false))}</b></span><small>${what}</small></span>
     ${change ? `<a class="uf-plan-change" href="${change}">Change</a>` : ''}`;
@@ -982,6 +983,18 @@ function paintPlan(form) {
     if (change) change.hidden = true;
   }
   $('#pay-fee').textContent = formatFee(orderFee({ plan: unlock.plan, upgrade: !!up }));
+  const start = $('#pay-start');
+  start.dataset.label ||= start.innerHTML;
+  const free = !!buy.id && freeOn();
+  start.innerHTML = free ? `Open free ${icon('i-arrow')}` : start.dataset.label;
+  // Free access is already signed in on My 3D passes: no second sign-in or email here.
+  form.classList.toggle('is-free', free);
+  buy.modal?.classList.toggle('is-free', free);
+  if (free) {
+    const mail = state.store.teamKey.email || '';
+    form.email.value = mail;
+    if (line(form.name.value).length < 2) form.name.value = mail.split('@')[0].slice(0, 80) || 'Atvents fan';
+  }
   const was = $('#pay-fee-was');
   if (was) { was.textContent = formatFee(normalFee(unlock.plan, !!up)); was.hidden = !promoOn; }
 }
@@ -1270,6 +1283,8 @@ function showWays(form) {
   const data = unlock.data, sheet = $('#pay-sheet'), ways = waysOn();
   stopCheckout();
   if (!ways.some(m => m.id === unlock.method)) unlock.method = '';
+  // Bought from the 3D: QRIS, the way most fans pay, is chosen already.
+  if (buy.id && !unlock.method && ways.some(m => m.id === 'qris')) unlock.method = 'qris';
   openSheet(form);
   sheet.innerHTML = `${stepper(true)}
     <div class="co-top">
@@ -1284,8 +1299,8 @@ function showWays(form) {
       </div>
       ${orderCard(data, payMethod(unlock.method), { go: true })}
     </div>`;
-  // After the router's own scroll to the top of the page.
-  requestAnimationFrame(() => sheet.scrollIntoView({ block: 'start' }));
+  // After the router's own scroll to the top of the page; in the popup, its top.
+  requestAnimationFrame(() => { if (buy.id && !buy.modal?.hidden) buy.modal.querySelector('.buy-card').scrollTop = 0; else sheet.scrollIntoView({ block: 'start' }); });
 }
 
 // Free access (FREE_EMAILS): signed in on My 3D passes with an email on the list.
@@ -1305,7 +1320,7 @@ async function teamOpen(form, btn) {
   try {
     const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name });
     holdPass(p);
-    location.hash = `#paid-${p.id}`;
+    toPaid(p.id);
   } catch (e) {
     err.textContent = e.status === 401 ? (state.store.teamKey?.free ? 'Your free access has run out. Sign in again on My 3D passes.' : 'Sesi tim habis. Masuk lagi di halaman Admin.') : e.message || 'Tidak bisa membuka pass. Coba lagi.';
     err.hidden = false;
@@ -1370,7 +1385,7 @@ async function chooseWay(form, method, btn) {
       leaving = true;
       // A card without the client key: Midtrans' own card page, then back.
       if (held.method === 'card' && !state.store.clientKey && held.url) location.assign(held.url);
-      else location.hash = `#paid-${p.id}`;   // the checkout (renderPaid)
+      else toPaid(p.id);   // the checkout (renderPaid)
       return;
     }
     unlock.payment = p;
@@ -1651,6 +1666,7 @@ function backToForm(id, { ways = false } = {}) {
   stopCheckout();
   unlock.again = p ? { ...p, ways } : null;
   if (ways) unlock.method = '';   // another way: none chosen yet
+  if (buy.id && p?.eventId === buy.id) { renderUnlock(buy.id, { stage: 'form' }); return; }
   location.hash = p ? `#unlock-${p.eventId}` : '#unlock';
 }
 
@@ -1710,14 +1726,16 @@ function bindUnlock(form) {
     more.querySelector('span').textContent = open ? 'Hide the features' : `See what you get · ${[...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length} features`;
   });
   form.eventId.addEventListener('change', () => fillCats(form));
-  form.cat.addEventListener('change', () => fillSecs(form));
-  form.sec.addEventListener('change', () => fillRows(form));
+  form.cat.addEventListener('change', () => { fillSecs(form); buyLight(form); });
+  form.sec.addEventListener('change', () => { fillRows(form); buyLight(form); });
   form.row.addEventListener('change', () => fillNums(form));
   form.num.addEventListener('change', () => seatNote(form));
   form.addEventListener('input', () => ready(form));
   form.addEventListener('click', ev => {
     const sso = ev.target.closest('[data-sso]');
     if (sso) { signInWith(form, sso); return; }
+    const bp = ev.target.closest('[data-buy-plan]');
+    if (bp) { unlock.plan = planOf(bp.dataset.buyPlan); paintPlan(form); return; }
     if (ev.target.closest('#uf-event-change')) { location.hash = `#unlock-${unlock.plan}`; return; }
     if (ev.target.closest('#uf-type')) { unlock.typing = true; paintWho(form); ready(form); form.name.focus(); return; }
     if (ev.target.closest('#uf-change')) { unlock.who = null; form.name.value = ''; form.email.value = ''; paintWho(form); ready(form); }
@@ -1741,7 +1759,7 @@ function bindUnlock(form) {
     if (check) checkNow(check.dataset.id, check);
   });
   $('#pay-sheet').addEventListener('change', ev => { if (ev.target.name === 'pm') pickWay(ev.target.value); });
-  form.addEventListener('submit', ev => { ev.preventDefault(); startPayment(form); });
+  form.addEventListener('submit', ev => { ev.preventDefault(); if (buy.id && freeOn()) buyFree(form); else startPayment(form); });
   form.addEventListener('change', () => { $('#unlock-error').hidden = true; ready(form); });
 }
 
@@ -1777,6 +1795,7 @@ const waButtons = p => (p?.status === 'confirmed' ? waTiles(p.wa) : '');
 
 function showUnlocked(p, { emailed = false } = {}) {
   p = passes.get(p.id) || p;
+  if (buy.id && p.eventId === buy.id) { buyDone(p); return; }
   const e = eventMeta(p.eventId);
   const wa = waButtons(p);
   $('#unlock-body').hidden = true;
@@ -1794,6 +1813,163 @@ function showUnlocked(p, { emailed = false } = {}) {
       ${passCard(p, { actions: false })}
     </div>`);
   pageToTop();
+}
+
+// ---------------------------------------------------------------- buying from the 3D (#buy-<id>)
+
+// Free access, signed in on My 3D passes: the events on sale right there. A tap opens its 3D,
+// and the seat form over it opens the pass free, with no payment step.
+function freePick() {
+  const list = onSale().filter(e => typeOf(e) !== 'cinema');
+  return `<div class="empty-state free-pick"><h3>Free access is on. Pick your event.</h3><p>The venue opens in 3D, then fill in your seat as printed on your ticket and press Open free. No payment.</p>
+    <ul class="free-list">${list.map(e => `<li><a href="#buy-${esc(e.id)}">${posterImg(e)}<span><b>${esc(e.title)}</b><small>${esc(pickLine(e))}</small></span>${icon('i-arrow')}</a></li>`).join('')}</ul></div>`;
+}
+
+// The concert page's Unlock button opens the venue in 3D first (#buy-<id>), seen from above.
+// A few seconds after it has loaded, the seat form rises over it as a popup, the 3D blurred
+// behind: the seat as printed on the ticket, the email and the pass. Its Continue turns the
+// same popup into the ways to pay, and once paid the popup goes, the blur lifts and the tour
+// flies to the seat (#tour-<pass id>). The popup can be closed to look round; the Unlock
+// button in the panel beside the venue opens it again. The popup holds the very same form and checkout as #unlock
+// (#unlock-body, moved in and put back on the way out), so the rules, the payment and the
+// pass are unchanged; only where they sit is new.
+const BUY_DELAY = 2500;
+const buy = { id: '', timer: 0, home: null, next: null, modal: null };
+
+// The pass in the popup: the seat view chosen, Plus beside it as one line.
+function buyPlans() {
+  if (freeOn()) return `<p class="buy-free">${icon('i-check', 'lead')}<span><b>Free access</b> · ${esc(state.store.teamKey.email)}<small>This pass opens free as 3D Pass Plus. No payment.</small></span></p>`;
+  const opt = plan => {
+    const [name, what] = PLAN_TEXT[plan], on = unlock.plan === plan;
+    return `<button type="button" class="buy-plan${on ? ' is-on' : ''}" data-buy-plan="${plan}" aria-pressed="${on}">
+      <i class="buy-dot" aria-hidden="true"></i><span class="buy-plan-t"><b>${name}</b><small>${what}</small></span><b class="buy-plan-fee">${wasFee(plan)}${formatFee(feeOf(plan, false))}</b></button>`;
+  };
+  return `<div class="buy-plans" role="group" aria-label="Your pass">${opt('seat')}${plusOnSale() ? opt('plus') : ''}</div>`;
+}
+
+// The checkout of an order made in the popup stays in the popup, over the 3D.
+function toPaid(id) {
+  if (buy.id && buy.modal && !buy.modal.hidden) renderPaid(id);
+  else location.hash = `#paid-${id}`;
+}
+
+// The category and section chosen light up in the 3D behind the blur.
+function buyLight(form) {
+  const sc = state.scene;
+  if (!buy.id || !sc || state.venue?.eventId !== buy.id) return;
+  const cat = form.cat.value || null;
+  sc.setFilter(cat);
+  if (cat && sc.mode === 'overview') sc.frameCategory(cat, { sec: form.sec.value || null, dur: 1.2 });
+}
+
+function buyModal() {
+  if (buy.modal) return;
+  buy.modal = document.createElement('div');
+  buy.modal.className = 'buy-modal';
+  buy.modal.hidden = true;
+  buy.modal.innerHTML = `<div class="buy-card" role="dialog" aria-modal="true" aria-labelledby="buy-title">
+      <header class="buy-head">
+        <div><h2 id="buy-title">See the view from your seat</h2><small id="buy-sub"></small></div>
+        <button class="buy-x" type="button" data-buy-close aria-label="Close">${icon('i-x')}</button>
+      </header>
+      <ol class="buy-steps" aria-label="Steps"><li class="is-on"><i>1</i><span>Seat &amp; email</span></li><li><i>2</i><span>Pay</span></li><li><i>3</i><span>Your seat opens</span></li></ol>
+      <p class="buy-note">The 3D is an illustration from the promoter’s plan: close, not exact.</p>
+      <div class="buy-slot"></div>
+    </div>`;
+  document.body.append(buy.modal);
+  buy.modal.addEventListener('click', ev => {
+    if (ev.target === buy.modal || ev.target.closest('[data-buy-close]')) closeBuy();
+  });
+  // An Unlock button in the 3D while the popup is closed: the address is already #buy-<id>.
+  document.addEventListener('click', ev => {
+    const a = buy.id && ev.target.closest?.(`a[href="#buy-${buy.id}"]`);
+    if (a && location.hash === `#buy-${buy.id}`) { ev.preventDefault(); openBuy(); }
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && buy.modal && !buy.modal.hidden) closeBuy(); });
+  // The step the popup is on: the seat form, or paying.
+  new MutationObserver(() => {
+    const paying = $('#unlock-body')?.classList.contains('is-paying');
+    buy.modal.classList.toggle('is-paying', !!paying);
+    buy.modal.querySelectorAll('.buy-steps li').forEach((li, i) => li.classList.toggle('is-on', i === (paying ? 1 : 0)));
+    buy.modal.querySelectorAll('.buy-steps li').forEach((li, i) => li.classList.toggle('is-done', paying && i === 0));
+  }).observe($('#unlock-body'), { attributes: true, attributeFilter: ['class'] });
+}
+
+// The concert's 3D has opened (#buy-<id>): the popup follows once the venue has loaded.
+export function startBuy(id) {
+  buyModal();
+  const again = buy.id === id;
+  clearTimeout(buy.timer);
+  buy.id = id;
+  const e = eventMeta(id);
+  $('#buy-sub').textContent = e ? `${e.title} · ${whenOf(e).date}` : '';
+  if (again && !buy.modal.hidden) return;
+  const loaded = () => $('#loading')?.classList.contains('gone') && state.venue?.eventId === id;
+  const wait = () => {
+    if (buy.id !== id || state.view !== 'seats') return;
+    if (!loaded()) { buy.timer = setTimeout(wait, 250); return; }
+    buy.timer = setTimeout(() => { if (buy.id === id && state.view === 'seats' && buy.modal.hidden) openBuy(); }, again ? 300 : BUY_DELAY);
+  };
+  wait();
+}
+
+function openBuy() {
+  if (!buy.id) return;
+  const body = $('#unlock-body');
+  if (!buy.home) { buy.home = body.parentNode; buy.next = body.nextSibling; }
+  buy.modal.querySelector('.buy-slot').append(body);
+  if (!body.classList.contains('is-paying')) renderUnlock(buy.id, { plan: unlock.plan, stage: 'form' });
+  buy.modal.hidden = false;
+  document.documentElement.classList.add('has-buy');
+  buy.modal.querySelector('.buy-card').scrollTop = 0;
+  requestAnimationFrame(() => buy.modal.querySelector('.buy-x')?.focus({ preventScroll: true }));
+}
+
+// Closed: the 3D sharp again to look round; the panel's Unlock button opens the popup again.
+function closeBuy() {
+  if (!buy.modal || buy.modal.hidden) return;
+  buy.modal.hidden = true;
+  document.documentElement.classList.remove('has-buy');
+}
+
+// Away from #buy-<id>: the popup goes and the form goes back to its own page.
+export function endBuy() {
+  if (!buy.id) return;
+  clearTimeout(buy.timer);
+  buy.id = '';
+  if (buy.modal) buy.modal.hidden = true;
+  document.documentElement.classList.remove('has-buy');
+  const body = $('#unlock-body');
+  if (buy.home && body.parentNode !== buy.home) buy.home.insertBefore(body, buy.next && buy.next.parentNode === buy.home ? buy.next : null);
+  if (state.scene) state.scene.setFilter(state.filter || null);
+}
+
+// Free access in the popup: the pass opens straight from the seat form.
+async function buyFree(form) {
+  const data = checkForm(form), btn = $('#pay-start');
+  if (!data) return;
+  unlock.data = data;
+  btn.setAttribute('aria-disabled', 'true');
+  try {
+    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name });
+    holdPass(p);
+    renderPaid(p.id);
+  } catch (e) {
+    const err = $('#unlock-error');
+    err.textContent = e.status === 401 ? 'Your free access has run out. Sign in again on My 3D passes.' : e.message || 'Could not open your pass. Please try again.';
+    err.hidden = false;
+    ready(form);
+  }
+}
+
+// Paid: the popup goes, the blur lifts and the tour takes the fan to the seat.
+function buyDone(p) {
+  const form = $('#unlock-form');
+  closePay(form);
+  form.reset();
+  toast('Paid. Your seat view is open.');
+  sitOnNextTour();
+  location.hash = `#tour-${p.id}`;
 }
 
 // ---------------------------------------------------------------- my 3D passes
@@ -2020,7 +2196,7 @@ export function renderPasses({ check = false, after = false } = {}) {
   if (m) $('#passes-note').insertAdjacentHTML('beforeend', ` <span class="me-line">Signed in as <b>${esc(m.email)}</b> · <button class="link" type="button" id="me-out">Sign out</button></span>`);
   $('#passes-body').innerHTML = list.length
     ? `<div class="pass-grid${after ? ' is-arriving' : ''}">${list.map(p => passCard(p)).join('')}</div>`
-    : m && freeOn() ? `<div class="empty-state"><h3>Free access is on.</h3><p>Pick any event and your seat. At the checkout, press Open free: no payment, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Pick my seat ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find an event</a></div></div>`
+    : m && freeOn() ? freePick()
     : `<div class="empty-state"><h3>No 3D passes yet.</h3><p>Pick your event and your seat, pay ${formatFee()}, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Unlock my seat view ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find an event</a></div></div>`;
   // Ask the server how each check is going, once per visit to the page.
   if (check) list.forEach(p => refresh(p));
