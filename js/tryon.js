@@ -1,5 +1,6 @@
 // #tryon: Try the look. Looks for each kind of show (js/looks.js, STYLES), real people from the
-// shops' own photos. Chips over the stage pick who (All, Women, Men) and the kind of show;
+// shops' own photos. Over the stage, a choice of who (everyone, women, Muslimah, men) and of the
+// kind of show (a photo tile each; on a phone, from the address only) picks which looks walk;
 // up to six of those looks walk a fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
 // two wait up it, smaller and dimmer, and the line moves on to the next look as the page scrolls
 // down (the stage stays put meanwhile). A strip of light runs along each edge of the runway,
@@ -9,11 +10,9 @@
 // exact piece is not sold), with the sizes the shop sells (and the one to take from the fan's
 // height and weight, js/outfit-fit.js) and a button to the shop's page. Atvents sells nothing
 // itself: every piece is bought on its shop's page, through the shop's affiliate link.
-// Under the runway, All looks: every look for the choice of who, by kind of show; tapping one
-// brings it onto the runway, open. #tryon-<style> opens the page on that kind of show (the
-// concert pages link there).
+// #tryon-<style> opens the page on that kind of show (the concert pages link there).
 import { SHOPS, buyLink, imgOf } from './outfits.js';
-import { LOOKS, RUNWAY, photoOf, piecesOf, genderOf, totalOf, looksFor, stylesFor, styleOf } from './looks.js';
+import { LOOKS, RUNWAY, photoOf, piecesOf, genderOf, looksFor, stylesFor, styleOf } from './looks.js';
 import { sizeFor, sizesOf, bodySized } from './outfit-fit.js';
 import { esc, icon, state, campaign } from './ui.js';
 
@@ -45,7 +44,6 @@ export function renderTryOn(style = '') {
     try { Object.assign(ui.body, JSON.parse(localStorage.getItem(BODY_KEY) || '{}')); } catch { /* ignore */ }
     root.innerHTML = shell();
     bind(root);
-    el('tl-all')?.addEventListener('click', e => { const card = e.target.closest('[data-card]'); if (card) showLook(card.dataset.card); });
     ui.bound = true;
     // The light on the look in front flickers on the first time the page opens.
     const stage = el('tl-stage');
@@ -70,7 +68,6 @@ function choose(next) {
   el('tl-root').style.setProperty('--tl-n', String(run.length));
   el('tl-run').innerHTML = runHtml();
   paintFilters();
-  paintAll();
   paint();
   const hash = ui.style === 'all' ? '#tryon' : `#tryon-${ui.style}`;
   if (location.hash !== hash) history.replaceState(history.state, '', hash);
@@ -85,10 +82,7 @@ function shell() {
         <p>Looks for each kind of show, put together from Zalora and Blibli and worn by real people. Scroll to bring the next one forward, tap one to see every piece.</p>
         <div class="tl-filters">
           <p class="tl-for" id="tl-who" role="group" aria-label="Who"><span>For</span>${WHO.map(([g, label]) => `<button type="button" data-g="${g}">${label}</button>`).join('')}</p>
-          <div class="tl-set">
-            <p class="tl-set-cap"><span>Setlist</span><span>looks</span></p>
-            <ol class="tl-setlist" id="tl-chips" aria-label="Kind of show"></ol>
-          </div>
+          <ol class="tl-tiles" id="tl-chips" aria-label="Kind of show"></ol>
         </div>
       </div>
       <div class="tl-lookhead" aria-live="polite">
@@ -127,56 +121,21 @@ function runHtml() {
     </li>`).join('');
 }
 
-// Who, as a line of words, and the kinds of show as a setlist: numbered like the songs of the
-// night, each with how many looks it has for that choice of who.
+const absUrl = path => `url('${new URL(path, document.baseURI).href}')`;
+
+// Who, as a line of words, and the kinds of show as photo tiles, each with its first look (every
+// show: the first three side by side) and how many looks it has for that choice of who; the ones
+// not chosen wait in grey. A phone has no room for the tiles over the stage, so there the kind of
+// show comes from the address (#tryon-<style>, as the concert pages link).
 function paintFilters() {
   el('tl-who').querySelectorAll('[data-g]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.g === ui.g)); b.hidden = !looksFor(b.dataset.g).length; });
-  const rows = [{ id: 'all', label: 'Every show', n: looksFor(ui.g).length }, ...stylesFor(ui.g).map(s => ({ ...s, n: looksFor(ui.g, s.id).length }))];
-  el('tl-chips').innerHTML = rows.map((s, i) => `<li><button type="button" data-style="${s.id}" aria-pressed="${s.id === ui.style}"><i>${two(i)}</i><span>${esc(s.label)}</span><b>${s.n}</b></button></li>`).join('');
-}
-
-// All looks, under the runway: every look for the choice of who, by kind of show. Like a line-up
-// poster, each kind of show leads with one look, big, and the rest sit beside it; the lead
-// changes sides from one kind of show to the next.
-const brandsOf = l => [...new Set(piecesOf(l).map(p => p.o.brand))].join(' · ');
-const cardHtml = (l, lead = false) => `<button type="button" class="tl-card${lead ? ' is-lead' : ''}" data-card="${esc(l.id)}">
-  <span class="tl-card-pic"><img src="${photoOf(l)}" alt="" width="${l.size[0]}" height="${l.size[1]}" loading="lazy" decoding="async"></span>
-  <span class="tl-card-tx"><b>${esc(l.name)}</b><small>${l.pins.length} pieces · ${rp(totalOf(l))}</small>${lead ? `<em>${esc(brandsOf(l))}</em>` : ''}</span>
-</button>`;
-
-function paintAll() {
-  const box = el('tl-all');
-  if (!box) return;
-  const n = looksFor(ui.g).length;
-  box.innerHTML = `<div class="tl-all-head"><h2>All looks</h2><p>${n} looks · tap one to see it on the runway</p></div>
-    ${stylesFor(ui.g).map((s, k) => {
-      const [lead, ...rest] = looksFor(ui.g, s.id), count = rest.length + 1;
-      return `<section class="tl-style${k % 2 ? ' is-flip' : ''}" aria-label="${esc(s.label)}">
-        ${cardHtml(lead, true)}
-        <div class="tl-style-side">
-          <h3><i>${two(k + 1)}</i><span>${esc(s.label)}</span><small>${count} ${count === 1 ? 'look' : 'looks'}</small></h3>
-          <p class="tl-style-note">${esc(s.note)}</p>
-          ${rest.length ? `<ul class="tl-grid">${rest.map(l => `<li>${cardHtml(l)}</li>`).join('')}</ul>` : ''}
-        </div>
-      </section>`;
-    }).join('')}`;
-}
-
-// A look from the grid: its kind of show takes the runway, and the page scrolls up to it, open.
-function showLook(id) {
-  const l = LOOKS.find(x => x.id === id);
-  if (!l) return;
-  choose({ g: looksFor(ui.g).includes(l) ? ui.g : 'all', style: l.style });
-  if (!run.includes(l)) {
-    run = [l, ...run.filter(x => x !== l)].slice(0, RUNWAY);
-    el('tl-run').innerHTML = runHtml();
-  }
-  const i = run.indexOf(l), { start, step } = track();
-  scroller().scrollTo({ top: start + i * step + 2, behavior: 'auto' });
-  ui.at = i;
-  paintRun();
-  paintSegs();
-  openLook();
+  const every = looksFor(ui.g);
+  const rows = [{ id: 'all', label: 'Every show', looks: every }, ...stylesFor(ui.g).map(s => ({ ...s, looks: looksFor(ui.g, s.id) }))];
+  el('tl-chips').innerHTML = rows.map(s => {
+    const pics = (s.id === 'all' ? s.looks.slice(0, 3) : s.looks.slice(0, 1)).map((l, n) => `--p${n + 1}:${absUrl(photoOf(l))}`).join(';');
+    return `<li><button type="button" class="tl-tile${s.id === 'all' ? ' is-all' : ''}" data-style="${s.id}" aria-pressed="${s.id === ui.style}" style="${esc(pics)}">
+      <span class="tl-tile-pic"></span><span class="tl-tile-tx"><span>${esc(s.label)}</span><b>${s.looks.length}</b></span></button></li>`;
+  }).join('');
 }
 
 // ---------------------------------------------------------------- the runway
@@ -405,7 +364,7 @@ function bind(root) {
   // Swipe the runway, and the arrow keys.
   const stage = el('tl-stage');
   let x0 = null;
-  stage.addEventListener('pointerdown', e => { if (!ui.open) x0 = e.clientX; });
+  stage.addEventListener('pointerdown', e => { if (!ui.open && !e.target.closest('.tl-tiles')) x0 = e.clientX; });
   stage.addEventListener('pointerup', e => {
     if (x0 == null) return;
     const dx = e.clientX - x0;

@@ -79,7 +79,9 @@ function webpSize(file) {
 }
 
 test('more looks than the runway holds, each a cut-out photo of the size the page reserves for it', () => {
-  assert.ok(LOOKS.length > RUNWAY, 'the grid under the runway has more to show');
+  assert.ok(LOOKS.length > RUNWAY, 'more looks than one runway');
+  // Each kind of show fits on the runway, so picking it walks every one of its looks.
+  for (const s of STYLES) assert.ok(looksFor('all', s.id).length <= RUNWAY, `${s.id}: more looks than the runway holds`);
   const ids = new Set();
   for (const look of LOOKS) {
     assert.ok(!ids.has(look.id), `${look.id} twice`); ids.add(look.id);
@@ -125,7 +127,7 @@ test('every look is for a kind of show, and every kind of show has a few looks',
   assert.equal(new Set(ids).size, ids.length);
   for (const look of LOOKS) assert.ok(styleOf(look.style), `${look.id}: style ${look.style}`);
   assert.equal(styleOf('nope'), null);
-  // A style with no look would be a row of the setlist that shows nothing; one look is no choice.
+  // A style with no look would be a tile that shows nothing; one look is no choice.
   for (const s of STYLES) assert.ok(looksFor('all', s.id).length >= 3, s.id);
 });
 
