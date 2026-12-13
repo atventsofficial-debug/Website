@@ -77,7 +77,7 @@ function shell() {
   return `<div class="tl-sticky">
     <div class="tl-stage" id="tl-stage" tabindex="-1">
       <div class="tl-scene" aria-hidden="true">${runway()}</div>
-      <div class="tl-head">
+      <div class="tl-head" data-v="${DESIGN}">
         <h1>Dress for the show</h1>
         <p>Looks for each kind of show, put together from Zalora and Blibli and worn by real people. Scroll to bring the next one forward, tap one to see every piece.</p>
         <div class="tl-filters">
@@ -133,17 +133,23 @@ function runHtml() {
 //   f  mixer: a fader per kind of show, set to how many looks it has; the chosen one lit
 //   g  stage screen: one LED panel naming the kind of show, arrows and dots to change it
 //   h  vinyl: a record sleeve per kind of show with its first look; the chosen record slides out
-const DESIGN = (() => { try { const f = new URLSearchParams(location.search).get('f') || ''; return /^[a-h]$/.test(f) ? f : 'a'; } catch { return 'a'; } })();
+//   i  title: the title goes on with the chosen kind of show, the others in a line under it
+//   j  index: the names large, the chosen one lit with a photo of its first look
+//   k  tiles: a photo tile per kind of show, the chosen one in colour
+//   l  line-up: each kind of show with its looks standing in a row
+const DESIGN = (() => { try { const f = new URLSearchParams(location.search).get('f') || ''; return /^[a-l]$/.test(f) ? f : 'a'; } catch { return 'a'; } })();
 const absUrl = path => new URL(path, document.baseURI).href;
 
 // Who, as a line of words, and the kinds of show, each with how many looks it has for that
 // choice of who.
 function paintFilters() {
   el('tl-who').querySelectorAll('[data-g]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.g === ui.g)); b.hidden = !looksFor(b.dataset.g).length; });
-  const rows = [{ id: 'all', label: 'Every show', n: looksFor(ui.g).length, lead: null }, ...stylesFor(ui.g).map(s => {
+  const every = looksFor(ui.g);
+  const rows = [{ id: 'all', label: 'Every show', n: every.length, lead: null, looks: every }, ...stylesFor(ui.g).map(s => {
     const list = looksFor(ui.g, s.id);
-    return { ...s, n: list.length, lead: list[0] };
+    return { ...s, n: list.length, lead: list[0], looks: list };
   })];
+  const bg = l => `url('${absUrl(photoOf(l))}')`;
   const on = s => `data-style="${s.id}" aria-pressed="${s.id === ui.style}"`;
   const item = {
     a: (s, i) => `<button type="button" ${on(s)}><i>${two(i)}</i><span>${esc(s.label)}</span><b>${s.n}</b></button>`,
@@ -152,10 +158,20 @@ function paintFilters() {
     d: s => `<button type="button" ${on(s)}><span class="tl-face"${s.lead ? ` style="--photo:url('${absUrl(photoOf(s.lead))}')"` : ''}>${s.lead ? '' : `<b>${s.n}</b>`}</span><span>${esc(s.label)}</span>${s.lead ? `<small>${s.n}</small>` : ''}</button>`,
     e: s => `<button type="button" class="tl-band" ${on(s)}><span>${esc(s.label)}</span><b>${s.n}</b></button>`,
     f: s => `<button type="button" class="tl-ch" ${on(s)} style="--lv:${s.id === 'all' ? 1 : Math.min(1, s.n / RUNWAY)}"><b>${two(s.n)}</b><span class="tl-ch-track"><i></i></span><span>${esc(s.label)}</span></button>`,
+    j: s => `<button type="button" ${on(s)}><span>${esc(s.label)}</span><sup>${s.n}</sup><span class="tl-ix-pic" style="--photo:${bg(s.looks[0])}"></span></button>`,
+    k: s => `<button type="button" class="tl-tile${s.lead ? '' : ' is-all'}" ${on(s)} style="${s.lead ? `--p1:${bg(s.lead)}` : s.looks.slice(0, 3).map((l, n) => `--p${n + 1}:${bg(l)}`).join(';')}"><span class="tl-tile-pic"></span><span class="tl-tile-tx"><span>${esc(s.label)}</span><b>${s.n}</b></span></button>`,
+    l: s => `<button type="button" ${on(s)}><span class="tl-lu-name">${esc(s.label)}</span><span class="tl-lu-strip">${s.looks.slice(0, RUNWAY).map(l => `<i style="--photo:${bg(l)}"></i>`).join('')}</span><b>${s.n}</b></button>`,
     h: s => `<button type="button" class="tl-vinyl" ${on(s)}><span class="tl-disc"></span><span class="tl-sleeve"${s.lead ? ` style="--photo:url('${absUrl(photoOf(s.lead))}')"` : ''}>${s.lead ? '' : `<b>${s.n}</b>`}</span><span class="tl-vlabel">${esc(s.label)}</span>${s.lead ? `<small>${s.n}</small>` : ''}</button>`,
   }[DESIGN];
   const box = el('tl-chips');
-  box.className = { a: 'tl-setlist', b: 'tl-stubs', c: 'tl-bill', d: 'tl-faces', e: 'tl-bands', f: 'tl-mixer', g: 'tl-led', h: 'tl-vinyls' }[DESIGN];
+  box.className = { a: 'tl-setlist', b: 'tl-stubs', c: 'tl-bill', d: 'tl-faces', e: 'tl-bands', f: 'tl-mixer', g: 'tl-led', h: 'tl-vinyls', i: 'tl-say', j: 'tl-index', k: 'tl-tiles', l: 'tl-lineup' }[DESIGN];
+  if (DESIGN === 'i') {
+    // The title goes on with the chosen kind of show, in the accent; the others follow in a line.
+    const cur = rows.find(s => s.id === ui.style) || rows[0];
+    box.innerHTML = `<li class="tl-say-now"><span>${esc(cur.label)}</span><small>${cur.n} ${cur.n === 1 ? 'look' : 'looks'}</small></li>
+      <li class="tl-say-alt"><span>or</span>${rows.filter(s => s !== cur).map(s => `<button type="button" ${on(s)}>${esc(s.label)}<sup>${s.n}</sup></button>`).join('')}</li>`;
+    return;
+  }
   if (DESIGN === 'g') {
     // One panel: the chosen kind of show in lights, arrows to the one before and after, a dot each.
     const i = Math.max(0, rows.findIndex(s => s.id === ui.style)), cur = rows[i];
@@ -169,6 +185,12 @@ function paintFilters() {
     return;
   }
   box.innerHTML = rows.map((s, i) => `<li>${item(s, i)}</li>`).join('');
+  // Where the row runs sideways (a phone), the chosen one is brought into it.
+  const at = box.querySelector('[aria-pressed="true"]');
+  if (at && box.scrollWidth > box.clientWidth) {
+    const over = at.getBoundingClientRect().right - box.getBoundingClientRect().right + 24;
+    if (over > 0) box.scrollLeft += over;
+  }
 }
 
 // ---------------------------------------------------------------- the runway
