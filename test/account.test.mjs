@@ -150,3 +150,17 @@ test('FREE_EMAILS: signs in with no paid pass, by code or Google, and opens a pa
   assert.equal((await me({ FREE_EMAILS: FREE })).status, 200);
   assert.equal((await me({ FREE_EMAILS: '' })).status, 401);
 });
+
+test('ADMIN_EMAILS: the team signs in on My 3D passes too, and gets the free key there', async () => {
+  const TEAM = 'team.member@gmail.com';
+  const e = env({ ADMIN_EMAILS: TEAM, PASS_PLUS: 'on' });
+  assert.equal((await post('/api/me/code', { email: TEAM }, { env: e })).status, 200);
+  const g = await post('/api/me/session', { idToken: idToken({ email: TEAM }) }, { env: e });
+  assert.equal(g.status, 200);
+  const d = await g.json();
+  assert.equal(d.team.free, true);
+  assert.equal(d.team.email, TEAM);
+  assert.equal((await req('/api/team/me', { headers: { 'x-team-key': d.team.key }, env: e })).status, 200);
+  // Off the list: refused again, as any stranger.
+  assert.equal((await post('/api/me/session', { idToken: idToken({ email: TEAM }) }, { env: env({ ADMIN_EMAILS: '' }) })).status, 403);
+});
