@@ -23,7 +23,7 @@ A concert page's Unlock button (the hero and the buy bar) and the Unlock buttons
 - **Paid.** The popup goes and the tour flies straight into the seat, without its walk-through (`sitOnNextTour` in `js/viewer.js`). The pass email, My 3D passes and `#paid-<id>` links work as before.
 - **Closed.** The popup closes with ✕, Escape or a tap beside it, to look round; the panel's Unlock button opens it again.
 - **Free access.** Signed in on My 3D passes, the page lists the events on sale, each to `#buy-<id>`. The popup then asks only the seat: no second sign-in, no email and no payment step, and Open free opens the pass at once.
-- **Phones.** The popup is a sheet from the bottom, Pay pinned to its foot.
+- **Phones.** The popup is a sheet from the bottom, Pay pinned to its foot. Before a pass, the 3D on a phone is laid out like the tour: the rail is only Crowd and Chat, Directions and the setlist sit in the row at the foot of the panel (`dock({ capture: false })` in `js/viewer.js`), and the category bar sits right on the panel.
 
 The menu's Unlock 3D (`#unlock`) still opens the price list, the concerts and the form as its own page.
 
