@@ -96,8 +96,8 @@ export default {
       if (device) return method === 'POST' ? await addDevice(request, env, url, device[1]) : notAllowed('POST');
       if (path === '/api/midtrans/notify') return method === 'POST' ? await notified(request, env) : notAllowed('POST');
       if (path === '/pay/done') return backFromPayment(url);
-      // The outfit try-on's own address, to share apart from the 3D passes
-      if (path === '/try-on' || path === '/try-on/') return Response.redirect(`${url.origin}/${url.search}#tryon`, 302);
+      // The outfit page's own address, to share apart from the 3D passes (/try-on is its old name)
+      if (path === '/outfit' || path === '/outfit/' || path === '/try-on' || path === '/try-on/') return Response.redirect(`${url.origin}/${url.search}#tryon`, 302);
       if (path === '/api/team/session') return method === 'POST' ? await teamSession(request, env, url) : notAllowed('POST');
       if (path === '/api/team/me') return method === 'GET' ? await teamMe(request, env) : notAllowed('GET');
       if (path === '/api/team/passes') return method === 'POST' ? await teamPass(request, env, url) : notAllowed('POST');

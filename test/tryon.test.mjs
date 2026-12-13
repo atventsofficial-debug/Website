@@ -1,4 +1,4 @@
-// The try-on page: the catalog and its shop links (js/outfits.js), the looks on the runway, the
+// The outfit page (Check your outfit): the catalog and its shop links (js/outfits.js), the looks on the runway, the
 // kinds of show they are for and every piece their people wear (js/looks.js), and the headers
 // that keep the page to itself. No network.
 //
@@ -175,7 +175,7 @@ test('the page asks for no camera, microphone or outside try-on service', () => 
 
 // ---------------------------------------------------------------- the page script
 
-test('the try-on page calls only functions it declares or imports', () => {
+test('the outfit page calls only functions it declares or imports', () => {
   const src = fs.readFileSync(path.join(root, 'js/tryon.js'), 'utf8');
   const known = new Set();
   for (const [, names] of src.matchAll(/^import \{([^}]+)\}/gm)) names.split(',').forEach(n => known.add(n.trim()));
