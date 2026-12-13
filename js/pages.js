@@ -20,7 +20,7 @@ import { plusKind, plusList } from './plusfeatures.js';
 import { PAY_GROUPS, PAY_METHODS, payMethod, payDetails, wayName } from './paymethods.js';
 import { loadSnap, embedSnap, hideSnap } from './snap.js';
 import { FAQ_FANS, faqHtml } from './content.js';
-import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signOut, refreshMe } from './account.js';
+import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signInWithToken, signOut, refreshMe } from './account.js';
 import { looksFor } from './looks.js';
 import { forgetTeam } from './team.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
@@ -983,7 +983,8 @@ function paintPlan(form) {
     const change = $('#uf-event-change');
     if (change) change.hidden = true;
   }
-  $('#pay-fee').textContent = formatFee(orderFee({ plan: unlock.plan, upgrade: !!up }));
+  // The button only says what comes next: the price sits beside each pass above it and in the
+  // order beside the ways to pay.
   const start = $('#pay-start');
   start.dataset.label ||= start.innerHTML;
   const free = !!buy.id && freeOn();
@@ -996,8 +997,6 @@ function paintPlan(form) {
     form.email.value = mail;
     if (line(form.name.value).length < 2) form.name.value = mail.split('@')[0].slice(0, 80) || 'Atvents fan';
   }
-  const was = $('#pay-fee-was');
-  if (was) { was.textContent = formatFee(normalFee(unlock.plan, !!up)); was.hidden = !promoOn; }
 }
 
 // The concert. Chosen on the page before (#unlock-<id>), it is shown with its poster, date
@@ -1320,8 +1319,10 @@ async function teamOpen(form, btn) {
   err.hidden = true;
   try {
     const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name });
-    holdPass(p);
-    toPaid(p.id);
+    const held = holdPass(p);
+    // In the popup over the 3D: straight into the seat, nothing in between.
+    if (buy.id && held.eventId === buy.id) buyDone(held);
+    else toPaid(p.id);
   } catch (e) {
     const free = !!state.store.teamKey?.free;
     // A team key the Worker no longer takes (signed before the payment key changed, or an
@@ -1787,6 +1788,17 @@ async function signInWith(form, btn) {
     paintWho(form);
     ready(form);
     if (!who.name) form.name.focus();
+    // In the popup over the 3D, a Google account with free access (FREE_EMAILS) or on the
+    // team (ADMIN_EMAILS) turns the form into Open free there and then: the Worker signs it in
+    // to My 3D passes and hands back the free key. Anyone else just carries on to pay.
+    if (provider === 'google' && who.token && buy.id && accountOn() && !freeOn()) {
+      signInWithToken(who.token).then(() => {
+        if (!freeOn() || !buy.id) return;
+        paintPlan(form);
+        ready(form);
+        toast('Free access is on: open your seat free.');
+      }).catch(() => { /* no free access: the form stays as it is */ });
+    }
   } catch (e) {
     err.textContent = e?.reason === 'blocked'
       ? 'Your browser blocked the sign-in window. Allow pop-ups for atvents.com, or type your name and email.'
@@ -1844,7 +1856,7 @@ function freePick() {
 // The opening shot: the venue alone, a little closer, turning slowly for BUY_INTRO seconds.
 // Taps do nothing until it ends; then the seat form rises at once.
 const BUY_INTRO = 3;
-const buy = { id: '', timer: 0, tick: 0, home: null, next: null, modal: null, back: '', fromPage: false };
+const buy = { id: '', timer: 0, dog: 0, tick: 0, home: null, next: null, modal: null, back: '', drawn: false };
 
 // The pass in the popup: the seat view chosen, Plus beside it as one line.
 function buyPlans() {
@@ -1918,15 +1930,21 @@ export function startBuy(id, { fromViewer = false, plan = '' } = {}) {
   const e = eventMeta(id);
   $('#buy-sub').textContent = e ? `${e.title} · ${whenOf(e).date}` : '';
   if (!again) {
-    buy.fromPage = !!state.page;
-    buy.back = /^#(event-|passes)/.test(state.page || '') ? state.page : `#event-${id}`;
+    buy.drawn = false;
+    buy.back = state.page === '#passes' ? '#passes' : `#event-${id}`;
   }
   document.documentElement.classList.add('in-buy');
   const loaded = () => $('#loading')?.classList.contains('gone') && state.venue?.eventId === id;
   // Already looking round this venue (the Unlock button inside the 3D): the popup at once,
   // without the opening shot. From the concert page the shot plays every time.
   const warm = again || (fromViewer && loaded() && !!state.scene);
-  const open = () => { if (buy.id === id && state.view === 'seats' && buy.modal.hidden) openBuy(); };
+  const open = () => {
+    if (buy.id !== id || state.view !== 'seats' || !buy.modal.hidden) return;
+    openBuy();
+    // Should anything have kept it away, the popup is asked for again a moment later.
+    clearTimeout(buy.dog);
+    buy.dog = setTimeout(() => { if (buy.id === id && state.view === 'seats' && buy.modal.hidden) { document.documentElement.classList.remove('buy-intro'); openBuy(); } }, 1200);
+  };
   const wait = () => {
     if (buy.id !== id || state.view !== 'seats') return;
     if (!loaded()) { buy.timer = setTimeout(wait, 250); return; }
@@ -1944,13 +1962,20 @@ function buyIntro(id, then) {
   const sc = state.scene, root = document.documentElement;
   root.classList.add('buy-intro');
   const still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (sc && !still) sc.orbit(40, BUY_INTRO, { push: (sc.camera?.aspect || 1) < 1 ? 0.68 : 0.82 });
-  const count = buyCount(BUY_INTRO);
-  buy.timer = setTimeout(() => {
-    root.classList.remove('buy-intro');
-    count.stop();
-    if (buy.id === id) then();
-  }, BUY_INTRO * 1000);
+  // The first frames after the venue loads are the heavy ones (shaders, textures going up to
+  // the graphics card): the camera starts once they are drawn, so the turn does not stutter.
+  // It eases in and out, starting and ending at rest, the popup rising as it stops.
+  const begin = () => {
+    if (buy.id !== id) return;
+    if (sc && !still && state.scene === sc) sc.orbit(40, BUY_INTRO, { push: (sc.camera?.aspect || 1) < 1 ? 0.68 : 0.82, smooth: true });
+    const count = buyCount(BUY_INTRO);
+    buy.timer = setTimeout(() => {
+      root.classList.remove('buy-intro');
+      count.stop();
+      if (buy.id === id) then();
+    }, BUY_INTRO * 1000);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(() => { buy.timer = setTimeout(begin, 300); }));
 }
 
 function buyCount(secs) {
@@ -1976,30 +2001,40 @@ function buyCount(secs) {
   return { stop() { clearInterval(buy.tick); el.hidden = true; el.classList.remove('is-on'); } };
 }
 
+// The popup shows first and the form is drawn into it after, so nothing that goes wrong in
+// the form can keep the popup away. Each visit starts on a clean seat form: a checkout left
+// open on an earlier visit (or a team error) is not shown again.
 function openBuy() {
   if (!buy.id) return;
   const body = $('#unlock-body');
   if (!buy.home) { buy.home = body.parentNode; buy.next = body.nextSibling; }
   buy.modal.querySelector('.buy-slot').append(body);
-  if (!body.classList.contains('is-paying')) renderUnlock(buy.id, { plan: unlock.plan, stage: 'form' });
   buy.modal.hidden = false;
   document.documentElement.classList.add('has-buy');
+  try {
+    if (!buy.drawn) { unlock.again = null; renderUnlock(buy.id, { plan: unlock.plan, stage: 'form' }); }
+    buy.drawn = true;
+  } catch (e) {
+    console.error('buy popup:', e);
+    body.hidden = false;
+    $('#unlock-form').hidden = false;
+  }
   buy.modal.querySelector('.buy-card').scrollTop = 0;
   requestAnimationFrame(() => buy.modal.querySelector('.buy-x')?.focus({ preventScroll: true }));
 }
 
-// Closed: back to the page the fan came from (the concert page, or My 3D passes), the way the
-// browser's own Back would; opened straight from a link, to the concert page.
+// Closed: back to the concert page (or My 3D passes, for a free pick made there), in place of
+// #buy-<id> in the history, so Back does not open the popup again.
 function closeBuy() {
   if (!buy.id || !buy.modal || buy.modal.hidden) return;
-  if (buy.fromPage) history.back();
-  else location.replace(buy.back || `#event-${buy.id}`);
+  location.replace(buy.back || `#event-${buy.id}`);
 }
 
 // Away from #buy-<id>: the popup goes and the form goes back to its own page.
 export function endBuy() {
   if (!buy.id) return;
   clearTimeout(buy.timer);
+  clearTimeout(buy.dog);
   clearInterval(buy.tick);
   if ($('#buy-count')) $('#buy-count').hidden = true;
   buy.id = '';
@@ -2018,8 +2053,7 @@ async function buyFree(form) {
   btn.setAttribute('aria-disabled', 'true');
   try {
     const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name });
-    holdPass(p);
-    renderPaid(p.id);
+    buyDone(holdPass(p));
   } catch (e) {
     const err = $('#unlock-error');
     err.textContent = e.status === 401 ? 'Your free access has run out. Sign in again on My 3D passes.' : e.message || 'Could not open your pass. Please try again.';
@@ -2033,7 +2067,7 @@ function buyDone(p) {
   const form = $('#unlock-form');
   closePay(form);
   form.reset();
-  toast('Paid. Your seat view is open.');
+  toast(p.amount === 0 ? 'Your seat view is open.' : 'Paid. Your seat view is open.');
   sitOnNextTour();
   location.hash = `#tour-${p.id}`;
 }

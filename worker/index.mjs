@@ -45,7 +45,7 @@ import { igPicture } from './igcheck.mjs';
 import { mailerOf, passEmail, codeEmail, signInEmail } from './mail.mjs';
 import { noticeFree } from './freenotice.mjs';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
-import { googleEmail, onTeam, onFree, signTeam, readTeam, teamOf } from './team.mjs';
+import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
 import { ChatRoom, cleanName, signTicket, readTicket, shardOf, roomName } from './chat.mjs';
 
@@ -715,7 +715,7 @@ async function meCode(request, env, url) {
   const email = emailOf(d.email);
   if (!email) return fail(400, 'Type the email you paid with.', { field: 'email' });
   const orders = await paidOrders(env, email);
-  if (!orders.length && !onFree(env, email)) return fail(404, NOT_BOUGHT, { field: 'email', code: 'not-bought' });
+  if (!orders.length && !onTeam(env, email)) return fail(404, NOT_BOUGHT, { field: 'email', code: 'not-bought' });
   const c = await newSignCode(env, email, device);
   if (c.wait) return fail(429, `A code was just sent. Wait ${c.wait} seconds to ask for another.`, {}, { 'retry-after': String(c.wait) });
   await mailer.send({ to: orders.at(-1)?.email || email, ...signInEmail({ name: orders.at(-1)?.name, code: c.code, minutes: SIGN_MINUTES }) });
@@ -749,9 +749,10 @@ async function meSession(request, env, url) {
     if (r !== 'ok') return fail(400, 'That code has run out. Ask for a new one.', { field: 'code', expired: true });
   }
   const orders = await paidOrders(env, email);
-  // Free access (FREE_EMAILS): signed in with no paid pass, and a team key comes along, so
-  // the checkout opens any pass without paying (teamPass).
-  const free = onFree(env, email);
+  // Free access (FREE_EMAILS) and the team (ADMIN_EMAILS): signed in, paid pass or not, and a
+  // team key comes along, so the checkout opens any pass without paying (teamPass). The team
+  // needs no trip to #admin for it.
+  const free = onTeam(env, email);
   if (!orders.length && !free) {
     console.log('sign-in refused: no paid pass');
     return fail(403, NOT_BOUGHT, { code: 'not-bought' });

@@ -80,6 +80,8 @@ async function session(body) {
   }
 }
 export const signInWithCode = (email, code) => session({ email, code });
+// A Google sign-in already made (the seat form's Continue with Google): the Worker only.
+export const signInWithToken = idToken => session({ idToken });
 // Google's window, then the Worker. Must be called from the click itself.
 export async function signInWithGoogle() {
   const who = await signIn('google', state.store.sso.google);
