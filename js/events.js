@@ -199,7 +199,7 @@ const BTS_DAY = (n, dateISO, more = {}) => ({
   ...more,
 });
 
-// `style`: the kind of show, for the looks the try-on suggests for it (js/looks.js, STYLES).
+// `style`: the kind of show, for the looks the outfit page suggests for it (js/looks.js, STYLES).
 export const EVENTS = [
   {
     id: 'evt-bocelli-jakarta', venue: 'concert', featured: true, theme: 'bocelli', style: 'classical',

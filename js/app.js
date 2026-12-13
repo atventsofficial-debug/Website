@@ -141,7 +141,7 @@ function parse(hash) {
   if (HOME_ANCHORS.has(h)) return { view: 'home', anchor: h };
   if (PARTNER_ANCHORS.has(h)) return { view: 'partners', anchor: h };
   if (PAGES.has(h)) return { view: h };
-  // #tryon-<style>: the try-on on one kind of show (the concert pages link there).
+  // #tryon-<style>: the outfit page on one kind of show (the concert pages link there).
   if (/^tryon-[a-z]{2,12}$/.test(h)) return { view: 'tryon', style: h.slice(6) };
   // #unlock: the price list. #unlock-<id>: the price list for that concert (the concert page's
   // Unlock button). Choose on it: #unlock-seat / #unlock-plus, the concerts for that pass, or
@@ -215,7 +215,7 @@ async function route() {
   state.view = r.view;
   $$('[data-view-id]').forEach(v => { v.hidden = v.dataset.viewId !== r.view; });
   document.body.dataset.view = r.view;
-  // The outfit try-on is its own service, apart from the 3D passes
+  // The outfit page is its own service, apart from the 3D passes
   setSide(r.view === 'partners' ? 'partners' : 'fans');
   setMenu(false);
   const inApp = r.view === 'seats';
@@ -229,7 +229,7 @@ async function route() {
   if (r.view !== 'event') stopEventHero();
   if (!r.buy) endBuy();
   if (!inApp) closeViewer();
-  // The try-on page's runway and 3D view stop as soon as the fan leaves it.
+  // The outfit page's runway and 3D view stop as soon as the fan leaves it.
   if (r.view !== 'tryon' && prev === 'tryon') import('./tryon.js').then(m => m.stopTryOn()).catch(() => {});
 
   switch (r.view) {
@@ -238,7 +238,7 @@ async function route() {
     case 'event': renderEvent(r.id); warm3d(); break;   // likely next: the 3D venue
     case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: r.buy ? `#event-${r.id}` : state.page, tour: r.tour }); if (r.buy) startBuy(r.id); break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
-    case 'tryon': import('./tryon.js').then(m => m.renderTryOn(r.style || '')).catch(() => toast('The try-on did not load. Refresh the page.')); break;
+    case 'tryon': import('./tryon.js').then(m => m.renderTryOn(r.style || '')).catch(() => toast('The outfit page did not load. Refresh the page.')); break;
     case 'footage': renderFootage(); break;
     case 'passes': renderPasses({ check: true }); break;
     case 'partners': renderPartners(); break;
