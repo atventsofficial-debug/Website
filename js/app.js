@@ -1,13 +1,13 @@
 // Boot and routing. Fan pages are drawn by pages.js, the home page's hero by hero.js, the
 // partner page by partners.js, the admin by admin.js and the 3D seat view by viewer.js.
-import { getEvent, isConcert, demoFor } from './events.js';
+import { getEvent, eventMeta, isConcert, demoFor } from './events.js';
 import { LocalStore, PayStore } from './store.js';
 import { bindBuyLinks, importPass, passes, refresh } from './passes.js';
 import { bindSoldOut } from './soldpop.js';
 import { PAYMENT_ID } from './rules.js';
 import { takePromo, startPromo, paintPromo } from './promo.js';
 import { watchIdle } from './account.js';
-import { stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, startBuy, endBuy, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
+import { upcoming, stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, startBuy, endBuy, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
 import { startHero, stopHero, warmHero } from './hero.js';
 import { renderPartners } from './partners.js';
 import { renderAdmin } from './admin.js';
@@ -132,6 +132,9 @@ function stagingBadge() {
 // Hash routes are plain tokens: #event-<id>, #seats-<id>--<category>, #seats-<id>@<seat>,
 // #demo-<layout>, #unlock-<id>, #unlock-<plan>, #unlock-<id>--<plan>, #plus-<id>, #upgrade-<pass id>, #paid-<order id> (back from the payment page),
 // #pass-<id>-<token>.
+// A concert still to come: its passes are bought from its 3D (#buy-<id>). One that has taken
+// place keeps the old page, which says so.
+const onSaleId = id => isConcert(id) && upcoming(eventMeta(id));
 function parse(hash) {
   let h = hash.split('?')[0];
   if (LEGACY[h]) h = LEGACY[h];
@@ -146,14 +149,20 @@ function parse(hash) {
   // #unlock: the price list. #unlock-<id>: the price list for that concert (the concert page's
   // Unlock button). Choose on it: #unlock-seat / #unlock-plus, the concerts for that pass, or
   // straight to the seat form, #unlock-<id>--seat / #unlock-<id>--plus.
+  // Every way into one concert's form (#unlock-<id>, #unlock-<id>--seat / --plus, #plus-<id>,
+  // from the home page, the menu's list, the live chat, a pass to fill in again) now goes to
+  // that concert's #buy-<id>, the same for every concert in the catalogue: the plan chosen
+  // comes along.
   if (h === 'unlock-seat' || h === 'unlock-plus') return { view: 'unlock', plan: h.slice(7), stage: 'list' };
   const form = /^unlock-(.+)--(seat|plus)$/.exec(h);
+  if (form && onSaleId(form[1])) return { redirect: `#buy-${form[1]}`, plan: form[2] };
   if (form && isConcert(form[1])) return { view: 'unlock', id: form[1], plan: form[2], stage: 'form' };
+  if (h.startsWith('unlock-') && onSaleId(h.slice(7))) return { redirect: `#buy-${h.slice(7)}` };
   if (h.startsWith('unlock-') && isConcert(h.slice(7))) return { view: 'unlock', id: h.slice(7) };
+  if (h.startsWith('plus-') && onSaleId(h.slice(5))) return { redirect: `#buy-${h.slice(5)}`, plan: 'plus' };
   // #buy-<id>: the concert's 3D, and the seat form over it as a popup (pages.js startBuy).
   if (h.startsWith('buy-') && isConcert(h.slice(4))) return { view: 'seats', id: h.slice(4), buy: true };
-  // 3D Pass Plus for a concert, and an upgrade to Plus of a pass on this device.
-  if (h.startsWith('plus-') && isConcert(h.slice(5))) return { view: 'unlock', id: h.slice(5), plan: 'plus', stage: 'form' };
+  // An upgrade to Plus of a pass on this device.
   if (h.startsWith('upgrade-') && /^[A-Za-z0-9_-]{3,40}$/.test(h.slice(8))) return { view: 'unlock', upgrade: h.slice(8) };
   if (h.startsWith('paid-') && PAYMENT_ID.test(h.slice(5))) return { view: 'unlock', paid: h.slice(5), focus: 'pay-sheet' };
   if (h.startsWith('event-') && isConcert(h.slice(6))) return { view: 'event', id: h.slice(6) };
@@ -197,6 +206,7 @@ function setSide(side) {
   try { localStorage.setItem(SIDE, side); } catch { /* ignore */ }
 }
 
+let buyPlan = '';   // the plan an old #unlock-<id>--<plan> address chose, for #buy-<id>
 async function route() {
   // A pass link from another device. The token is a secret, so it leaves the address bar
   // and the history before anything else happens.
@@ -211,6 +221,8 @@ async function route() {
     } catch { to('passes'); toast('That pass link did not work. Write to us with your payment reference.'); }
   }
   const r = parse(location.hash.slice(1));
+  // An old address for a concert's form: on to its #buy-<id>, in place of it in the history.
+  if (r.redirect) { buyPlan = r.plan || ''; location.replace(r.redirect); return; }
   const prev = state.view;
   state.view = r.view;
   $$('[data-view-id]').forEach(v => { v.hidden = v.dataset.viewId !== r.view; });
@@ -236,7 +248,7 @@ async function route() {
     case 'home': renderHome(); startHero(); break;
     case 'concerts': renderConcerts(); break;
     case 'event': renderEvent(r.id); warm3d(); break;   // likely next: the 3D venue
-    case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: r.buy ? `#event-${r.id}` : state.page, tour: r.tour }); if (r.buy) startBuy(r.id); break;
+    case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: r.buy ? `#event-${r.id}` : state.page, tour: r.tour }); if (r.buy) { startBuy(r.id, { fromViewer: prev === 'seats', plan: buyPlan }); buyPlan = ''; } break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
     case 'tryon': import('./tryon.js').then(m => m.renderTryOn(r.style || '')).catch(() => toast('The outfit page did not load. Refresh the page.')); break;
     case 'footage': renderFootage(); break;

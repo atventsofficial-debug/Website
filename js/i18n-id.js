@@ -636,6 +636,7 @@ export const EXACT = {
 "Own it": "Miliki sepenuhnya",
 "Passes": "Pass",
 "Pay": "Bayar",
+"Quick venue preview": "Preview venue sekilas",
 // The seat form over the 3D (#buy-<id>, pages.js startBuy).
 "See the view from your seat": "Lihat view dari kursimu",
 "Seat & email": "Kursi & email",

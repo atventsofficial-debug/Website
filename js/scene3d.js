@@ -906,11 +906,18 @@ export class SeatScene {
     return out.copy(this.zones?.[s.cat] || MAP.free);
   }
 
+  // The names and prices written over the standing floors, off for a clean shot of the venue
+  // alone (the opening shot of buying from the 3D, js/pages.js buyIntro).
+  setFloorNames(on) {
+    this.hideNames = !on;
+    this.zoneFloors?.forEach(m => { if (m.userData.label) m.visible = on && !this.realColors; });
+  }
+
   refreshColors() {
     // Standing floors drawn in their category's colour: hidden from a seat, faded when the
     // map shows another category.
     this.zoneFloors?.forEach(m => {
-      m.visible = !this.realColors;
+      m.visible = !this.realColors && !(this.hideNames && m.userData.label);
       const dim = this.filterCat && this.filterCat !== m.userData.cat;
       m.material.opacity = m.userData.label ? (dim ? 0.2 : 0.95) : dim ? 0.1 : 0.5;
     });
