@@ -270,6 +270,16 @@
   .tour-act span { font-size: 11px; }
 }
 
+/* ---------- the 3D view on a phone before a pass, laid out like the tour ----------
+   From above, with no pass yet: the category bar sits right on the panel at the foot, and the
+   round buttons stand just above it at the left, as they do in a paid tour, instead of
+   floating over the middle of the venue with a gap under the category bar. */
+@media (max-width: 760px) {
+  body:not(.in-tour) .stage:not(.is-seat) .sections { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + var(--side-h, 132px) + 10px); }
+  .stage:has(#app-side .dock) .tools :is(#t-access, #set-btn, #show-btn, #eye-btn) { display: none; }
+  body:not(.in-tour) .stage:not(.is-seat) .tools { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + var(--side-h, 132px) + 94px); gap: 20px 16px; }
+}
+
 /* ---------- My passes: the facts in tidy rows on every size ---------- */
 .pass-facts { row-gap: 12px; }
 

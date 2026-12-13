@@ -390,7 +390,11 @@ export function paintViewer() {
       <h2>Look round, then sit down</h2>
       <p>Anyone can look round from above. The view from your own seat opens with a 3D pass: fill in your seat, your name and your email, and pay ${formatFee()}.</p>
       <div class="row-btns"><a class="btn btn-coral btn-sm" href="#buy-${e.id}">Unlock · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line btn-sm')}</div>
-      ${plusOnSale() ? `<p class="plus-note">${icon('i-eye')}<span>Still choosing? <a class="u" href="#plus-${e.id}">3D Pass Plus</a> adds ${plusList(v)} for ${formatFee(PLUS_FEE)}.</span></p>` : ''}`;
+      ${plusOnSale() ? `<p class="plus-note">${icon('i-eye')}<span>Still choosing? <a class="u" href="#plus-${e.id}">3D Pass Plus</a> adds ${plusList(v)} for ${formatFee(PLUS_FEE)}.</span></p>` : ''}
+      ${dock({ capture: false })}`;
+  // On a phone the locked view is laid out like the tour: Directions and the setlist in the
+  // row at the foot of the panel, the rail only Crowd and Chat (css/mobile.css).
+  syncDock();
   renderCats();
   state.scene?.setMine(markedIds());
   if (state.viewing) fillSeatCard(state.viewing);
@@ -982,10 +986,10 @@ function bindTabs() {
 // rail on the left keeps Crowd and Chat. The row's buttons stand in for the rail's (which keep the
 // state and open the panels) and copy how those look: on, locked, playing or hidden.
 const DOCK = { set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access' };
-function dock() {
+function dock({ capture = true } = {}) {
   const b = (key, ic, label) => `<button class="dock-b" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span></span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
   return `<div class="dock" role="group" aria-label="Seat tools">
-      <button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>
+      ${capture ? `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>` : ''}
       ${b('set', 'i-music', 'Setlist')}${b('show', 'i-show', 'Show')}${b('eye', 'i-eye', 'Height')}${b('access', 'i-pin', 'Directions')}
     </div>`;
 }
