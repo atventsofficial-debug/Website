@@ -44,7 +44,7 @@ import { checkFan, waLinksFor, waOf, SEAT_TAKEN } from '../js/fanrules.js';
 import { igPicture } from './igcheck.mjs';
 import { mailerOf, passEmail, codeEmail, signInEmail } from './mail.mjs';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
-import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
+import { googleEmail, onTeam, onFree, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
 import { ChatRoom, cleanName, signTicket, readTicket, shardOf, roomName } from './chat.mjs';
 
@@ -708,10 +708,10 @@ async function meCode(request, env, url) {
   const email = emailOf(d.email);
   if (!email) return fail(400, 'Type the email you paid with.', { field: 'email' });
   const orders = await paidOrders(env, email);
-  if (!orders.length) return fail(404, NOT_BOUGHT, { field: 'email', code: 'not-bought' });
+  if (!orders.length && !onFree(env, email)) return fail(404, NOT_BOUGHT, { field: 'email', code: 'not-bought' });
   const c = await newSignCode(env, email, device);
   if (c.wait) return fail(429, `A code was just sent. Wait ${c.wait} seconds to ask for another.`, {}, { 'retry-after': String(c.wait) });
-  await mailer.send({ to: orders.at(-1).email, ...signInEmail({ name: orders.at(-1).name, code: c.code, minutes: SIGN_MINUTES }) });
+  await mailer.send({ to: orders.at(-1)?.email || email, ...signInEmail({ name: orders.at(-1)?.name, code: c.code, minutes: SIGN_MINUTES }) });
   console.log('sign-in code sent');
   return json(200, { ok: true, sent: true, email: maskEmail(email), minutes: SIGN_MINUTES });
 }
@@ -742,13 +742,16 @@ async function meSession(request, env, url) {
     if (r !== 'ok') return fail(400, 'That code has run out. Ask for a new one.', { field: 'code', expired: true });
   }
   const orders = await paidOrders(env, email);
-  if (!orders.length) {
+  // Free access (FREE_EMAILS): signed in with no paid pass, and a team key comes along, so
+  // the checkout opens any pass without paying (teamPass).
+  const free = onFree(env, email);
+  if (!orders.length && !free) {
     console.log('sign-in refused: no paid pass');
     return fail(403, NOT_BOUGHT, { code: 'not-bought' });
   }
   await openAll(env, orders, device);
-  console.log('fan sign-in');
-  return json(200, { ...(await signFan(pay.key, email)), passes: await passKeys(pay, orders) });
+  console.log(free ? 'fan sign-in (free access)' : 'fan sign-in');
+  return json(200, { ...(await signFan(pay.key, email)), passes: await passKeys(pay, orders), ...(free ? { team: { ...(await signTeam(pay.key, email)), free: true } } : {}) });
 }
 
 // Signed in: the email's paid passes, each with its key, open on this device. A pass paid

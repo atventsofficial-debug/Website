@@ -14,6 +14,8 @@ export function teamKey() {
   return t && typeof t.key === 'string' && typeof t.email === 'string' && Date.parse(t.expiresAt) > Date.now() ? t : null;
 }
 export function forgetTeam() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+// Free access (FREE_EMAILS): the team key that comes with signing in on My 3D passes.
+export function keepTeam(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* this page view only */ } }
 
 const post = async (path, body, headers = {}) => {
   const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });

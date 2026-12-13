@@ -187,6 +187,14 @@ The owner and the people they name open every 3D pass without paying, to watch t
 - **Opening a pass.** Signed in, the device takes live payments even with a Sandbox key (no `#paytest` needed), and the checkout shows *Buka gratis (tim)* above the ways to pay. `POST /api/team/passes` checks the concert, category and seat like an order, then writes a row in the order book that is paid at 0 (`method = 'team'`), with no Midtrans and no pass email. From there it is a paid pass like any other: the seat tour, seat mates, the story, the two-device rule. Team passes are easy to find: `SELECT * FROM orders WHERE method = 'team'`.
 - Needs `GOOGLE_CLIENT_ID`, `ADMIN_EMAILS`, the server key and the order book; without any of them the box does not show and the endpoints answer 503.
 
+## Free access
+
+People given Atvents free (December 2026: up to 50, on the highest pass) are listed in `FREE_EMAILS` in the Cloudflare dashboard (Workers, `website`, Settings, Variables and Secrets): a plain-text variable, addresses comma-separated, apart from `ADMIN_EMAILS` so adding someone never means rotating the team's secret.
+
+- **Signing in.** They sign in on My 3D passes with Google or with the 6-digit code to their email, like any fan, but need no paid pass first (`onFree`, `worker/team.mjs`).
+- **Opening a pass.** The sign-in also hands the device a team key marked `free`, so the checkout shows *Open free* above the ways to pay, and any concert, category and seat opens as a Plus pass paid at 0, exactly as a team pass (`POST /api/team/passes`). Signing out of My 3D passes drops that key.
+- **Taking it back.** Take the address off `FREE_EMAILS`: the key stops working at once, on every device. Passes already opened stay.
+
 ## Staging
 
 A second copy of the site, for checking changes before they reach atvents.com: its own Worker (`website-staging`), its own order book (D1 `atvents-orders-staging`) and its own variables, so it never touches live orders or keys. It always takes Sandbox payments (no `#paytest` needed), shows a yellow *STAGING · Sandbox* badge, and tells search engines to leave it out (`x-robots-tag: noindex`, set by the Worker, which runs before every file there). `wrangler.jsonc`, `env.staging`.

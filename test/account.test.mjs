@@ -129,3 +129,24 @@ test('a fan key that is forged or out of time is refused', async () => {
   assert.equal((await req('/api/me/passes')).status, 401);
   assert.equal((await post('/api/me/code', { email: BUYER }, { headers: { origin: 'https://evil.example' } })).status, 403);
 });
+
+test('FREE_EMAILS: signs in with no paid pass, by code or Google, and opens a pass free', async () => {
+  const FREE = 'free.fan@gmail.com';
+  const e = env({ FREE_EMAILS: `someone@x.com, ${FREE}`, PASS_PLUS: 'on' });
+  assert.equal((await post('/api/me/code', { email: FREE }, { env: e })).status, 200);
+  assert.deepEqual([mails.at(-1).to].flat(), [FREE]);
+  const s = await post('/api/me/session', { email: FREE, code: codeIn() }, { env: e });
+  assert.equal(s.status, 200);
+  const d = await s.json();
+  assert.deepEqual(d.passes, []);
+  assert.equal(d.team.free, true);
+  assert.equal(d.team.email, FREE);
+  const g = await (await post('/api/me/session', { idToken: idToken({ email: FREE }) }, { env: e })).json();
+  assert.equal(g.team.free, true);
+  // The buyer gets no team key; a stranger is still refused; off the list, nothing opens.
+  assert.equal((await (await post('/api/me/session', { idToken: idToken() }, { env: e })).json()).team, undefined);
+  assert.equal((await post('/api/me/session', { idToken: idToken({ email: 'stranger@gmail.com' }) }, { env: e })).status, 403);
+  const me = more => req('/api/team/me', { headers: { 'x-team-key': d.team.key }, env: env(more) });
+  assert.equal((await me({ FREE_EMAILS: FREE })).status, 200);
+  assert.equal((await me({ FREE_EMAILS: '' })).status, 401);
+});

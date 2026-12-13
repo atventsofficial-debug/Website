@@ -22,10 +22,16 @@ const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
 // The addresses on ADMIN_EMAILS, lower case. Gmail ignores dots and case in the name, but
 // only case is folded here: write each address the way the member's Google account shows it.
+// FREE_EMAILS, a plain-text variable in the same form, lists the people given Atvents free
+// (README, Free access): they sign in on My 3D passes like any fan, with no paid pass needed,
+// and open every 3D pass without paying, as the team does. Both lists count for a team key.
+const listOf = v => String(v || '').split(/[\s,;]+/).map(s => s.trim().toLowerCase()).filter(s => EMAIL.test(s));
+export const freeOf = env => new Set(listOf(env?.FREE_EMAILS));
 export function teamOf(env) {
-  return new Set(String(env?.ADMIN_EMAILS || '').split(/[\s,;]+/).map(s => s.trim().toLowerCase()).filter(s => EMAIL.test(s)));
+  return new Set([...listOf(env?.ADMIN_EMAILS), ...freeOf(env)]);
 }
 export const onTeam = (env, email) => typeof email === 'string' && teamOf(env).has(email.trim().toLowerCase());
+export const onFree = (env, email) => typeof email === 'string' && freeOf(env).has(email.trim().toLowerCase());
 
 // ---------------------------------------------------------------- Google's ID token
 
