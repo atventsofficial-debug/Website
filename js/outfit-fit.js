@@ -1,4 +1,4 @@
-// The size to take, for the try-on's pieces (js/tryon.js). Pure functions, no page: tested in
+// The size to take, for the outfit page's pieces (js/tryon.js). Pure functions, no page: tested in
 // test/outfit-fit.test.mjs.
 //
 // Size: from the fan's height, weight and how they like it to fit, the size most Indonesian
