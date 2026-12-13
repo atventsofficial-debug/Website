@@ -1288,9 +1288,12 @@ function showWays(form) {
   requestAnimationFrame(() => sheet.scrollIntoView({ block: 'start' }));
 }
 
+// Free access (FREE_EMAILS): signed in on My 3D passes with an email on the list.
+const freeOn = () => !!state.store?.teamKey?.free;
 // A member of the team (js/team.js), signed in on #admin: the pass opens without paying.
 const teamBlock = () => {
   const t = state.store.teamKey;
+  if (!t) return accountOn() ? `<p class="co-free-hint">Got free access? <a class="u" href="#passes">Sign in on My 3D passes</a> with that email, then come back here to open it free.</p>` : '';
   return t ? `<div class="co-team"><p><b>${t.free ? 'Free access' : 'Akses tim'}</b> · ${esc(t.email)}<small>${t.free ? 'This pass opens free, with no payment.' : 'Pass ini terbuka tanpa bayar dan tanpa Midtrans.'}</small></p>
     <button class="btn btn-coral" type="button" id="pay-team">${t.free ? 'Open free' : 'Buka gratis (tim)'} ${icon('i-arrow')}</button><p class="co-error" id="team-pay-error" role="alert" hidden></p></div>` : '';
 };
@@ -1867,11 +1870,11 @@ function signInParts() {
 // The passes waiting behind a lock, blurred, and the sign-in in front of them.
 function renderSignIn() {
   const x = signInParts();
-  $('#passes-note').textContent = 'Sign in with the email you paid with. Your 3D passes open on this device, wherever you bought them.';
+  $('#passes-note').textContent = 'Sign in with the email you paid with, or the email that was given free access. Your 3D passes open on this device, wherever you bought them.';
   const shows = onSale().filter(e => typeOf(e) === 'concert').slice(0, 3);
   $('#passes-body').innerHTML = `<div class="me-vault">
     <div class="me-ghosts" aria-hidden="true">${shows.map((e, i) => `<div class="me-ghost" style="--i:${i}">${posterImg(e)}<span class="me-ghost-t"><i>3D PASS</i><b>${esc(e.title)}</b><small>CAT · Row · Seat</small></span></div>`).join('')}</div>
-    <div class="me-box me-box-float panel-box"><div class="me-lock">${icon('i-lock')}</div><div class="me-hello"><p class="eyebrow">My 3D passes</p><h2>Your passes are waiting.</h2><p>Sign in with the email you paid with and they open here, wherever you bought them.</p></div>${x.idle}${x.google}${x.or}${x.form}${x.foot}</div></div>`;
+    <div class="me-box me-box-float panel-box"><div class="me-lock">${icon('i-lock')}</div><div class="me-hello"><p class="eyebrow">My 3D passes</p><h2>Your passes are waiting.</h2><p>Sign in with the email you paid with, or the email that was given free access, and they open here.</p></div>${x.idle}${x.google}${x.or}${x.form}${x.foot}</div></div>`;
 }
 const IDLE_TEXT = '30 minutes';
 const meError = (msg, field) => {
@@ -2013,10 +2016,11 @@ export function renderPasses({ check = false, after = false } = {}) {
   if (!after && wait.el?.isConnected) { finishWait(check); return; }
   $('#passes-note').textContent = list.length
     ? `${plural(list.length, 'pass', 'passes')} on this device${open < list.length ? `, ${open} open` : ''}. Each opens the seat views of its concert.`
-    : m ? 'No paid 3D pass for this email yet.' : 'Passes you unlock appear here, on the device you unlocked them on.';
+    : m ? (freeOn() ? 'Free access is on for this email.' : 'No paid 3D pass for this email yet.') : 'Passes you unlock appear here, on the device you unlocked them on.';
   if (m) $('#passes-note').insertAdjacentHTML('beforeend', ` <span class="me-line">Signed in as <b>${esc(m.email)}</b> · <button class="link" type="button" id="me-out">Sign out</button></span>`);
   $('#passes-body').innerHTML = list.length
     ? `<div class="pass-grid${after ? ' is-arriving' : ''}">${list.map(p => passCard(p)).join('')}</div>`
+    : m && freeOn() ? `<div class="empty-state"><h3>Free access is on.</h3><p>Pick any event and your seat. At the checkout, press Open free: no payment, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Pick my seat ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find an event</a></div></div>`
     : `<div class="empty-state"><h3>No 3D passes yet.</h3><p>Pick your event and your seat, pay ${formatFee()}, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Unlock my seat view ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find an event</a></div></div>`;
   // Ask the server how each check is going, once per visit to the page.
   if (check) list.forEach(p => refresh(p));
