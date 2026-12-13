@@ -22,6 +22,7 @@ import { loadSnap, embedSnap, hideSnap } from './snap.js';
 import { FAQ_FANS, faqHtml } from './content.js';
 import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signOut, refreshMe } from './account.js';
 import { looksFor } from './looks.js';
+import { forgetTeam } from './team.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
 
 const DAY = 864e5;
@@ -1322,7 +1323,13 @@ async function teamOpen(form, btn) {
     holdPass(p);
     toPaid(p.id);
   } catch (e) {
-    err.textContent = e.status === 401 ? (state.store.teamKey?.free ? 'Your free access has run out. Sign in again on My 3D passes.' : 'Sesi tim habis. Masuk lagi di halaman Admin.') : e.message || 'Tidak bisa membuka pass. Coba lagi.';
+    const free = !!state.store.teamKey?.free;
+    // A team key the Worker no longer takes (signed before the payment key changed, or an
+    // address taken off the list): forgotten here too, and the way to a fresh one.
+    if (e.status === 401 && !free) {
+      forgetTeam();
+      err.innerHTML = 'Sesi tim habis. <a class="u" href="#admin">Masuk lagi dengan Google di halaman Admin</a>, lalu buka lagi event ini.';
+    } else err.textContent = e.status === 401 ? 'Your free access has run out. Sign in again on My 3D passes.' : e.message || 'Tidak bisa membuka pass. Coba lagi.';
     err.hidden = false;
     btn.disabled = false;
   }
@@ -1836,7 +1843,7 @@ function freePick() {
 // out), so the rules, the payment and the pass are unchanged; only where they sit is new.
 // The opening shot: the venue alone, a little closer, turning slowly for BUY_INTRO seconds.
 // Taps do nothing until it ends; then the seat form rises at once.
-const BUY_INTRO = 5;
+const BUY_INTRO = 3;
 const buy = { id: '', timer: 0, tick: 0, home: null, next: null, modal: null, back: '', fromPage: false };
 
 // The pass in the popup: the seat view chosen, Plus beside it as one line.
@@ -1937,7 +1944,7 @@ function buyIntro(id, then) {
   const sc = state.scene, root = document.documentElement;
   root.classList.add('buy-intro');
   const still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (sc && !still) sc.orbit(55, BUY_INTRO, { push: (sc.camera?.aspect || 1) < 1 ? 0.68 : 0.82 });
+  if (sc && !still) sc.orbit(40, BUY_INTRO, { push: (sc.camera?.aspect || 1) < 1 ? 0.68 : 0.82 });
   const count = buyCount(BUY_INTRO);
   buy.timer = setTimeout(() => {
     root.classList.remove('buy-intro');
