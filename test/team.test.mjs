@@ -145,3 +145,4 @@ test('the staging copy tells search engines to leave it out; the live site does 
   assert.equal((await req('/', { env: env({ STAGING: '1' }) })).headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.equal((await req('/')).headers.get('x-robots-tag'), null);
 });
+

@@ -6,6 +6,7 @@
 // The fan key is kept here with the passes it brought. Signing out, by hand or after
 // IDLE_MINUTES with no tap, click, key or scroll on the site (in any of its tabs), forgets
 // the key and takes those passes off this device again; passes bought on this device stay.
+import { teamKey, keepTeam, forgetTeam } from './team.js';
 import { signIn } from './sso.js';
 import { state, emit } from './ui.js';
 import { passes, importPass } from './passes.js';
@@ -31,6 +32,7 @@ export function me() {
 export function signOut({ idle = false } = {}) {
   const m = read();
   write(null);
+  if (teamKey()?.free) forgetTeam();
   for (const id of m?.brought || []) passes.remove(id);
   meNews.idle = idle;
   emit('me');
@@ -51,6 +53,7 @@ async function take(r) {
   const list = r.passes || [];
   for (const p of list) if (!before.has(p.id)) brought.add(p.id);
   touch(true);
+  if (r.team) keepTeam(r.team);
   write({ key: r.key ?? old?.key, email: r.email, expiresAt: r.expiresAt, ids: list.map(p => p.id), brought: [...brought] });
   meNews.loading = (meNews.loading || 0) + 1;
   meNews.signing = false;

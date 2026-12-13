@@ -1291,8 +1291,8 @@ function showWays(form) {
 // A member of the team (js/team.js), signed in on #admin: the pass opens without paying.
 const teamBlock = () => {
   const t = state.store.teamKey;
-  return t ? `<div class="co-team"><p><b>Akses tim</b> · ${esc(t.email)}<small>Pass ini terbuka tanpa bayar dan tanpa Midtrans.</small></p>
-    <button class="btn btn-coral" type="button" id="pay-team">Buka gratis (tim) ${icon('i-arrow')}</button><p class="co-error" id="team-pay-error" role="alert" hidden></p></div>` : '';
+  return t ? `<div class="co-team"><p><b>${t.free ? 'Free access' : 'Akses tim'}</b> · ${esc(t.email)}<small>${t.free ? 'This pass opens free, with no payment.' : 'Pass ini terbuka tanpa bayar dan tanpa Midtrans.'}</small></p>
+    <button class="btn btn-coral" type="button" id="pay-team">${t.free ? 'Open free' : 'Buka gratis (tim)'} ${icon('i-arrow')}</button><p class="co-error" id="team-pay-error" role="alert" hidden></p></div>` : '';
 };
 async function teamOpen(form, btn) {
   const data = unlock.data, err = $('#team-pay-error');
@@ -1304,7 +1304,7 @@ async function teamOpen(form, btn) {
     holdPass(p);
     location.hash = `#paid-${p.id}`;
   } catch (e) {
-    err.textContent = e.status === 401 ? 'Sesi tim habis. Masuk lagi di halaman Admin.' : e.message || 'Tidak bisa membuka pass. Coba lagi.';
+    err.textContent = e.status === 401 ? (state.store.teamKey?.free ? 'Your free access has run out. Sign in again on My 3D passes.' : 'Sesi tim habis. Masuk lagi di halaman Admin.') : e.message || 'Tidak bisa membuka pass. Coba lagi.';
     err.hidden = false;
     btn.disabled = false;
   }
