@@ -43,6 +43,7 @@ import { hasFans, fansList, catView, forgetFans, saveFan, dropFan, dropConcert, 
 import { checkFan, waLinksFor, waOf, SEAT_TAKEN } from '../js/fanrules.js';
 import { igPicture } from './igcheck.mjs';
 import { mailerOf, passEmail, codeEmail, signInEmail } from './mail.mjs';
+import { noticeFree } from './freenotice.mjs';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
 import { googleEmail, onTeam, onFree, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
@@ -120,6 +121,12 @@ export default {
     const out = new Response(res.body, res);
     out.headers.set('x-robots-tag', 'noindex, nofollow');
     return out;
+  },
+  // The cron (wrangler.jsonc): new emails on FREE_EMAILS get told their access is on.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(noticeFree(env, mailerOf(env)).then(r => {
+      if (r.sent.length || r.noted) console.log(`free access emails: ${r.sent.length} sent, ${r.noted} noted`);
+    }, err => console.error(`free access emails: ${err?.stack || err}`)));
   },
 };
 

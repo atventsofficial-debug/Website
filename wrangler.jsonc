@@ -40,6 +40,8 @@
   // Variables set in the dashboard survive a deploy: the secrets above, and the public
   // MIDTRANS_CLIENT_KEY, GOOGLE_CLIENT_ID and MICROSOFT_CLIENT_ID (README, Payments), and
   // FANBASE_WA, the WhatsApp fan group's invite link that paid passes see (README, Seat mates).
+  // Every 5 minutes: emails new on FREE_EMAILS get told their access is on (worker/freenotice.mjs).
+  "triggers": { "crons": ["*/5 * * * *"] },
   "keep_vars": true,
   // 3D Pass Plus is on sale (README, 3D Pass Plus). Set here, so every deploy and preview
   // has it; "off" takes it off sale again.

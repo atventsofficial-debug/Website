@@ -270,3 +270,48 @@ export function signInEmail({ name, code, minutes }) {
 </td></tr></table></td></tr></table></body></html>`;
   return { subject, html, text };
 }
+
+// Free access (FREE_EMAILS): the email that tells someone their 3D access is on, and how to
+// open a pass (worker/freenotice.mjs). In Indonesian, like the people it goes to.
+export function freeAccessEmail({ origin }) {
+  const link = `${origin}/#passes`;
+  const subject = 'Akses 3D Pass gratis kamu di Atvents sudah aktif';
+  const steps = [
+    `Buka ${link} (halaman My 3D passes).`,
+    'Masuk pakai email ini, lewat tombol Google atau kode 6 digit yang kami kirim ke email ini.',
+    'Pilih event dan kursi yang kamu mau.',
+    'Di halaman checkout, tekan tombol "Open free". Tidak ada pembayaran.',
+  ];
+  const text = [
+    'Halo!',
+    '',
+    'Kabar baik: email ini sudah dapat akses gratis ke 3D Pass Atvents, sampai paket tertinggi (3D Pass Plus). Kamu bisa lihat view dari kursimu dalam 3D tanpa bayar.',
+    '',
+    'Cara membukanya:',
+    ...steps.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    'Pass-nya langsung terbuka dan tersimpan di My 3D passes.',
+    '',
+    'Penting: harus masuk dulu di langkah 2. Kalau langsung ke checkout tanpa masuk, yang muncul pilihan pembayaran.',
+    '',
+    'Ada kendala? Balas saja email ini.',
+    '',
+    'Salam,',
+    'Tim Atvents',
+  ].join('\n');
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#0c0c0c;color:#f2f2f2;font-family:Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0c0c0c"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">
+<tr><td style="font-size:15px;line-height:1.6;color:#f2f2f2">
+<p style="margin:0 0 16px">Halo!</p>
+<p style="margin:0 0 16px">Kabar baik: email ini sudah dapat <b>akses gratis ke 3D Pass Atvents</b>, sampai paket tertinggi (3D Pass Plus). Kamu bisa lihat view dari kursimu dalam 3D tanpa bayar.</p>
+<p style="margin:0 0 8px">Cara membukanya:</p>
+<ol style="margin:0 0 16px;padding-left:20px">${steps.map(s => `<li style="margin:0 0 6px">${esc(s)}</li>`).join('')}</ol>
+<p style="margin:0 0 24px"><a href="${esc(link)}" style="display:inline-block;background:#ff5a1f;color:#0c0c0c;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Buka My 3D passes</a></p>
+<p style="margin:0 0 16px">Pass-nya langsung terbuka dan tersimpan di My 3D passes.</p>
+<p style="margin:0 0 16px;color:#9a9a9a">Penting: harus masuk dulu di langkah 2. Kalau langsung ke checkout tanpa masuk, yang muncul pilihan pembayaran.</p>
+<p style="margin:0 0 16px;color:#9a9a9a">Ada kendala? Balas saja email ini.</p>
+<p style="margin:0;color:#9a9a9a">Salam,<br>Tim Atvents</p>
+</td></tr></table></td></tr></table></body></html>`;
+  return { subject, html, text };
+}
