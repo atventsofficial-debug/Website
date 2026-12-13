@@ -127,7 +127,7 @@ test('every look is for a kind of show, and every kind of show has a few looks',
   assert.equal(new Set(ids).size, ids.length);
   for (const look of LOOKS) assert.ok(styleOf(look.style), `${look.id}: style ${look.style}`);
   assert.equal(styleOf('nope'), null);
-  // A style with no look would be a row of the setlist that shows nothing; one look is no choice.
+  // A style with no look would be a tile that shows nothing; one look is no choice.
   for (const s of STYLES) assert.ok(looksFor('all', s.id).length >= 3, s.id);
 });
 

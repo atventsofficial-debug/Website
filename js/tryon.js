@@ -1,6 +1,6 @@
 // #tryon: Try the look. Looks for each kind of show (js/looks.js, STYLES), real people from the
 // shops' own photos. Over the stage, a choice of who (everyone, women, Muslimah, men) and of the
-// kind of show picks which looks walk;
+// kind of show (a photo tile each; on a phone, from the address only) picks which looks walk;
 // up to six of those looks walk a fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
 // two wait up it, smaller and dimmer, and the line moves on to the next look as the page scrolls
 // down (the stage stays put meanwhile). A strip of light runs along each edge of the runway,
@@ -75,27 +75,16 @@ function choose(next) {
 
 function shell() {
   return `<div class="tl-sticky">
-    <div class="tl-stage" id="tl-stage" tabindex="-1" data-m="${DESIGN === 'k' ? MOB : ''}">
+    <div class="tl-stage" id="tl-stage" tabindex="-1">
       <div class="tl-scene" aria-hidden="true">${runway()}</div>
-      <div class="tl-head" data-v="${DESIGN}">
+      <div class="tl-head">
         <h1>Dress for the show</h1>
         <p>Looks for each kind of show, put together from Zalora and Blibli and worn by real people. Scroll to bring the next one forward, tap one to see every piece.</p>
         <div class="tl-filters">
           <p class="tl-for" id="tl-who" role="group" aria-label="Who"><span>For</span>${WHO.map(([g, label]) => `<button type="button" data-g="${g}">${label}</button>`).join('')}</p>
-          <div class="tl-set" data-v="${DESIGN}">
-            <p class="tl-set-cap"><span>Setlist</span><span>looks</span></p>
-            ${DESIGN === 'k' ? '<button type="button" class="tl-pick" id="tl-pick" aria-expanded="false" aria-controls="tl-sheet"></button>' : ''}
-            <ol class="tl-setlist" id="tl-chips" aria-label="Kind of show"></ol>
-          </div>
+          <ol class="tl-tiles" id="tl-chips" aria-label="Kind of show"></ol>
         </div>
       </div>
-      ${DESIGN === 'k' ? `<div class="tl-sheet" id="tl-sheet" aria-hidden="true" inert>
-        <button type="button" class="tl-sheet-bg" data-sheet="close" tabindex="-1" aria-label="Close"></button>
-        <div class="tl-sheet-card" role="dialog" aria-label="Kind of show">
-          <p class="tl-sheet-head"><span>Choose a kind of show</span><button type="button" class="tl-sheet-x" data-sheet="close" aria-label="Close">${icon('i-x')}</button></p>
-          <ol class="tl-tiles" id="tl-chips-sheet"></ol>
-        </div>
-      </div>` : ''}
       <div class="tl-lookhead" aria-live="polite">
         <p class="tl-kicker" id="tl-kicker"></p>
         <h2 id="tl-name"></h2>
@@ -132,99 +121,27 @@ function runHtml() {
     </li>`).join('');
 }
 
-// Design options for the choice of kind of show, to pick from on the preview (?f=a, b, c or d):
-//   a  setlist: numbered like the songs of the night, each with its count
-//   b  tickets: a ticket stub per kind of show, the chosen one on paper
-//   c  line-up: the names set like a festival poster, bigger the more looks they have
-//   d  faces: a round photo of each kind's first look, like story highlights
-//   e  wristbands: a festival wristband per kind of show, the chosen one in colour
-//   f  mixer: a fader per kind of show, set to how many looks it has; the chosen one lit
-//   g  stage screen: one LED panel naming the kind of show, arrows and dots to change it
-//   h  vinyl: a record sleeve per kind of show with its first look; the chosen record slides out
-//   i  title: the title goes on with the chosen kind of show, the others in a line under it
-//   j  index: the names large, the chosen one lit with a photo of its first look
-//   k  tiles: a photo tile per kind of show, the chosen one in colour
-//   l  line-up: each kind of show with its looks standing in a row
-const DESIGN = (() => { try { const f = new URLSearchParams(location.search).get('f') || ''; return /^[a-l]$/.test(f) ? f : 'a'; } catch { return 'a'; } })();
-// On a phone, design k has three layouts (?m=1-3): 1 big cards in a row over the stage, 2 the
-// cards along the foot of the stage, 3 the chosen kind on one card that opens every card in a sheet.
-const MOB = (() => { try { const m = new URLSearchParams(location.search).get('m') || ''; return /^[1-3]$/.test(m) ? m : '1'; } catch { return '1'; } })();
-const absUrl = path => new URL(path, document.baseURI).href;
+const absUrl = path => `url('${new URL(path, document.baseURI).href}')`;
 
-// Who, as a line of words, and the kinds of show, each with how many looks it has for that
-// choice of who.
+// Who, as a line of words, and the kinds of show as photo tiles, each with its first look (every
+// show: the first three side by side) and how many looks it has for that choice of who; the ones
+// not chosen wait in grey. A phone has no room for the tiles over the stage, so there the kind of
+// show comes from the address (#tryon-<style>, as the concert pages link).
 function paintFilters() {
   el('tl-who').querySelectorAll('[data-g]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.g === ui.g)); b.hidden = !looksFor(b.dataset.g).length; });
   const every = looksFor(ui.g);
-  const rows = [{ id: 'all', label: 'Every show', n: every.length, lead: null, looks: every }, ...stylesFor(ui.g).map(s => {
-    const list = looksFor(ui.g, s.id);
-    return { ...s, n: list.length, lead: list[0], looks: list };
-  })];
-  const bg = l => `url('${absUrl(photoOf(l))}')`;
-  const on = s => `data-style="${s.id}" aria-pressed="${s.id === ui.style}"`;
-  const item = {
-    a: (s, i) => `<button type="button" ${on(s)}><i>${two(i)}</i><span>${esc(s.label)}</span><b>${s.n}</b></button>`,
-    b: s => `<button type="button" class="tl-stub" ${on(s)}><span>${esc(s.label)}</span><b>${s.n}</b></button>`,
-    c: s => `<button type="button" ${on(s)} style="--n:${s.id === 'all' ? 0 : s.n}"><span>${esc(s.label)}</span><sup>${s.n}</sup></button>`,
-    d: s => `<button type="button" ${on(s)}><span class="tl-face"${s.lead ? ` style="--photo:url('${absUrl(photoOf(s.lead))}')"` : ''}>${s.lead ? '' : `<b>${s.n}</b>`}</span><span>${esc(s.label)}</span>${s.lead ? `<small>${s.n}</small>` : ''}</button>`,
-    e: s => `<button type="button" class="tl-band" ${on(s)}><span>${esc(s.label)}</span><b>${s.n}</b></button>`,
-    f: s => `<button type="button" class="tl-ch" ${on(s)} style="--lv:${s.id === 'all' ? 1 : Math.min(1, s.n / RUNWAY)}"><b>${two(s.n)}</b><span class="tl-ch-track"><i></i></span><span>${esc(s.label)}</span></button>`,
-    j: s => `<button type="button" ${on(s)}><span>${esc(s.label)}</span><sup>${s.n}</sup><span class="tl-ix-pic" style="--photo:${bg(s.looks[0])}"></span></button>`,
-    k: s => `<button type="button" class="tl-tile${s.lead ? '' : ' is-all'}" ${on(s)} style="${s.lead ? `--p1:${bg(s.lead)}` : s.looks.slice(0, 3).map((l, n) => `--p${n + 1}:${bg(l)}`).join(';')}"><span class="tl-tile-pic"></span><span class="tl-tile-tx"><span>${esc(s.label)}</span><b>${s.n}</b></span></button>`,
-    l: s => `<button type="button" ${on(s)}><span class="tl-lu-name">${esc(s.label)}</span><span class="tl-lu-strip">${s.looks.slice(0, RUNWAY).map(l => `<i style="--photo:${bg(l)}"></i>`).join('')}</span><b>${s.n}</b></button>`,
-    h: s => `<button type="button" class="tl-vinyl" ${on(s)}><span class="tl-disc"></span><span class="tl-sleeve"${s.lead ? ` style="--photo:url('${absUrl(photoOf(s.lead))}')"` : ''}>${s.lead ? '' : `<b>${s.n}</b>`}</span><span class="tl-vlabel">${esc(s.label)}</span>${s.lead ? `<small>${s.n}</small>` : ''}</button>`,
-  }[DESIGN];
-  const box = el('tl-chips');
-  box.className = { a: 'tl-setlist', b: 'tl-stubs', c: 'tl-bill', d: 'tl-faces', e: 'tl-bands', f: 'tl-mixer', g: 'tl-led', h: 'tl-vinyls', i: 'tl-say', j: 'tl-index', k: 'tl-tiles', l: 'tl-lineup' }[DESIGN];
-  if (DESIGN === 'i') {
-    // The title goes on with the chosen kind of show, in the accent; the others follow in a line.
-    const cur = rows.find(s => s.id === ui.style) || rows[0];
-    box.innerHTML = `<li class="tl-say-now"><span>${esc(cur.label)}</span><small>${cur.n} ${cur.n === 1 ? 'look' : 'looks'}</small></li>
-      <li class="tl-say-alt"><span>or</span>${rows.filter(s => s !== cur).map(s => `<button type="button" ${on(s)}>${esc(s.label)}<sup>${s.n}</sup></button>`).join('')}</li>`;
-    return;
-  }
-  if (DESIGN === 'g') {
-    // One panel: the chosen kind of show in lights, arrows to the one before and after, a dot each.
-    const i = Math.max(0, rows.findIndex(s => s.id === ui.style)), cur = rows[i];
-    const prev = rows[(i - 1 + rows.length) % rows.length], next = rows[(i + 1) % rows.length];
-    box.innerHTML = `<li class="tl-led-panel">
-        <button type="button" class="tl-led-go" data-style="${prev.id}" aria-label="${esc(prev.label)}">${icon('i-back')}</button>
-        <p class="tl-led-now"><small>Now showing</small><b>${esc(cur.label)}</b><span>${cur.n} ${cur.n === 1 ? 'look' : 'looks'}</span></p>
-        <button type="button" class="tl-led-go is-next" data-style="${next.id}" aria-label="${esc(next.label)}">${icon('i-back')}</button>
-      </li>
-      <li class="tl-led-dots">${rows.map(s => `<button type="button" ${on(s)} aria-label="${esc(s.label)}"></button>`).join('')}</li>`;
-    return;
-  }
-  box.innerHTML = rows.map((s, i) => `<li>${item(s, i)}</li>`).join('');
-  if (DESIGN === 'k') {
-    const cur = rows.find(s => s.id === ui.style) || rows[0];
-    const pics = cur.lead ? `--p1:${bg(cur.lead)}` : cur.looks.slice(0, 3).map((l, n) => `--p${n + 1}:${bg(l)}`).join(';');
-    el('tl-pick').innerHTML = `<span class="tl-pick-pic${cur.lead ? '' : ' is-all'}" style="${pics}"></span><span class="tl-pick-tx"><small>${cur.n} looks</small><b>${esc(cur.label)}</b></span><span class="tl-pick-go">Change</span>`;
-    el('tl-chips-sheet').innerHTML = box.innerHTML;
-    sheet(false);
-  }
-  // Where the row runs sideways (a phone), the chosen one is brought into it.
-  const at = box.querySelector('[aria-pressed="true"]');
-  if (at && box.scrollWidth > box.clientWidth) {
-    const over = at.getBoundingClientRect().right - box.getBoundingClientRect().right + 24;
-    if (over > 0) box.scrollLeft += over;
-  }
+  const rows = [{ id: 'all', label: 'Every show', looks: every }, ...stylesFor(ui.g).map(s => ({ ...s, looks: looksFor(ui.g, s.id) }))];
+  el('tl-chips').innerHTML = rows.map(s => {
+    const pics = (s.id === 'all' ? s.looks.slice(0, 3) : s.looks.slice(0, 1)).map((l, n) => `--p${n + 1}:${absUrl(photoOf(l))}`).join(';');
+    return `<li><button type="button" class="tl-tile${s.id === 'all' ? ' is-all' : ''}" data-style="${s.id}" aria-pressed="${s.id === ui.style}" style="${esc(pics)}">
+      <span class="tl-tile-pic"></span><span class="tl-tile-tx"><span>${esc(s.label)}</span><b>${s.looks.length}</b></span></button></li>`;
+  }).join('');
 }
 
 // ---------------------------------------------------------------- the runway
 
 // The runway running back to a soft light at the far end, a strip of light along each edge,
 // brightest at the front, with a soft glow round it.
-// The sheet of every kind of show (design k, phone layout 3).
-function sheet(on) {
-  const box = el('tl-sheet');
-  if (!box) return;
-  el('tl-stage').classList.toggle('is-sheet', on);
-  el('tl-pick').setAttribute('aria-expanded', String(on));
-  box.setAttribute('aria-hidden', String(!on));
-  box.inert = !on;
-}
-
 function runway() {
   const g = (id, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="1000">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
   return `<svg class="tl-walk" viewBox="0 0 1000 1000" preserveAspectRatio="none">
@@ -413,10 +330,8 @@ function bind(root) {
     if (t.closest('#tl-close')) { closeLook(); return; }
     const who = t.closest('[data-g]');
     if (who) { if (who.dataset.g !== ui.g) { choose({ g: who.dataset.g }); toTrack(); } return; }
-    if (t.closest('#tl-pick')) { sheet(true); return; }
-    if (t.closest('[data-sheet="close"]')) { sheet(false); return; }
     const style = t.closest('[data-style]');
-    if (style) { if (style.dataset.style !== ui.style) { choose({ style: style.dataset.style }); toTrack(); } else sheet(false); return; }
+    if (style) { if (style.dataset.style !== ui.style) { choose({ style: style.dataset.style }); toTrack(); } return; }
     if (t.closest('#tl-prev')) { walkTo(ui.at - 1); return; }
     const seg = t.closest('[data-go]');
     if (seg) { walkTo(+seg.dataset.go); return; }
@@ -449,7 +364,7 @@ function bind(root) {
   // Swipe the runway, and the arrow keys.
   const stage = el('tl-stage');
   let x0 = null;
-  stage.addEventListener('pointerdown', e => { if (!ui.open && !e.target.closest('.tl-sheet, .tl-set')) x0 = e.clientX; });
+  stage.addEventListener('pointerdown', e => { if (!ui.open && !e.target.closest('.tl-tiles')) x0 = e.clientX; });
   stage.addEventListener('pointerup', e => {
     if (x0 == null) return;
     const dx = e.clientX - x0;
@@ -458,8 +373,7 @@ function bind(root) {
   });
   root.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (el('tl-stage').classList.contains('is-sheet')) sheet(false);
-      else if (ui.open) closeLook();
+      if (ui.open) closeLook();
       return;
     }
     if (ui.open || e.target.closest('input, select, .tl-side')) return;
