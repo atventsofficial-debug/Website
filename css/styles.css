@@ -3839,6 +3839,15 @@ html.lang-swap body { opacity: .35; }
 .tl-aff { margin: 0; font-size: 12px; line-height: 1.45; color: var(--tl-mute); }
 .tl-aff a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
+/* On a computer the stage takes the whole width, so the runway stands in the middle of the
+   screen, and the list of the look's pieces lies over its right side with nothing behind it, so
+   the runway shows through. The runway and the looks keep their shape on a wide screen. */
+@media (min-width: 901px) {
+  .tl-stage { grid-column: 1 / -1; grid-row: 1; }
+  .tl-side { position: relative; z-index: 30; grid-column: 2; grid-row: 1; border-left: 0; }
+  .tl-scene, .tl-run { width: min(100%, 1120px); margin-inline: auto; }
+  .tl-x { right: calc(360px + 28px); }
+}
 @media (max-width: 900px) {
   /* On a phone the stage fills the screen; the list of the look's pieces comes up under it when
      a look is open. */
