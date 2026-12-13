@@ -75,7 +75,7 @@ function choose(next) {
 
 function shell() {
   return `<div class="tl-sticky">
-    <div class="tl-stage" id="tl-stage" tabindex="-1">
+    <div class="tl-stage" id="tl-stage" tabindex="-1" data-m="${DESIGN === 'k' ? MOB : ''}">
       <div class="tl-scene" aria-hidden="true">${runway()}</div>
       <div class="tl-head" data-v="${DESIGN}">
         <h1>Dress for the show</h1>
@@ -84,10 +84,18 @@ function shell() {
           <p class="tl-for" id="tl-who" role="group" aria-label="Who"><span>For</span>${WHO.map(([g, label]) => `<button type="button" data-g="${g}">${label}</button>`).join('')}</p>
           <div class="tl-set" data-v="${DESIGN}">
             <p class="tl-set-cap"><span>Setlist</span><span>looks</span></p>
+            ${DESIGN === 'k' ? '<button type="button" class="tl-pick" id="tl-pick" aria-expanded="false" aria-controls="tl-sheet"></button>' : ''}
             <ol class="tl-setlist" id="tl-chips" aria-label="Kind of show"></ol>
           </div>
         </div>
       </div>
+      ${DESIGN === 'k' ? `<div class="tl-sheet" id="tl-sheet" aria-hidden="true" inert>
+        <button type="button" class="tl-sheet-bg" data-sheet="close" tabindex="-1" aria-label="Close"></button>
+        <div class="tl-sheet-card" role="dialog" aria-label="Kind of show">
+          <p class="tl-sheet-head"><span>Choose a kind of show</span><button type="button" class="tl-sheet-x" data-sheet="close" aria-label="Close">${icon('i-x')}</button></p>
+          <ol class="tl-tiles" id="tl-chips-sheet"></ol>
+        </div>
+      </div>` : ''}
       <div class="tl-lookhead" aria-live="polite">
         <p class="tl-kicker" id="tl-kicker"></p>
         <h2 id="tl-name"></h2>
@@ -138,6 +146,9 @@ function runHtml() {
 //   k  tiles: a photo tile per kind of show, the chosen one in colour
 //   l  line-up: each kind of show with its looks standing in a row
 const DESIGN = (() => { try { const f = new URLSearchParams(location.search).get('f') || ''; return /^[a-l]$/.test(f) ? f : 'a'; } catch { return 'a'; } })();
+// On a phone, design k has three layouts (?m=1-3): 1 big cards in a row over the stage, 2 the
+// cards along the foot of the stage, 3 the chosen kind on one card that opens every card in a sheet.
+const MOB = (() => { try { const m = new URLSearchParams(location.search).get('m') || ''; return /^[1-3]$/.test(m) ? m : '1'; } catch { return '1'; } })();
 const absUrl = path => new URL(path, document.baseURI).href;
 
 // Who, as a line of words, and the kinds of show, each with how many looks it has for that
@@ -185,6 +196,13 @@ function paintFilters() {
     return;
   }
   box.innerHTML = rows.map((s, i) => `<li>${item(s, i)}</li>`).join('');
+  if (DESIGN === 'k') {
+    const cur = rows.find(s => s.id === ui.style) || rows[0];
+    const pics = cur.lead ? `--p1:${bg(cur.lead)}` : cur.looks.slice(0, 3).map((l, n) => `--p${n + 1}:${bg(l)}`).join(';');
+    el('tl-pick').innerHTML = `<span class="tl-pick-pic${cur.lead ? '' : ' is-all'}" style="${pics}"></span><span class="tl-pick-tx"><small>${cur.n} looks</small><b>${esc(cur.label)}</b></span><span class="tl-pick-go">Change</span>`;
+    el('tl-chips-sheet').innerHTML = box.innerHTML;
+    sheet(false);
+  }
   // Where the row runs sideways (a phone), the chosen one is brought into it.
   const at = box.querySelector('[aria-pressed="true"]');
   if (at && box.scrollWidth > box.clientWidth) {
@@ -197,6 +215,16 @@ function paintFilters() {
 
 // The runway running back to a soft light at the far end, a strip of light along each edge,
 // brightest at the front, with a soft glow round it.
+// The sheet of every kind of show (design k, phone layout 3).
+function sheet(on) {
+  const box = el('tl-sheet');
+  if (!box) return;
+  el('tl-stage').classList.toggle('is-sheet', on);
+  el('tl-pick').setAttribute('aria-expanded', String(on));
+  box.setAttribute('aria-hidden', String(!on));
+  box.inert = !on;
+}
+
 function runway() {
   const g = (id, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="1000">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
   return `<svg class="tl-walk" viewBox="0 0 1000 1000" preserveAspectRatio="none">
@@ -385,8 +413,10 @@ function bind(root) {
     if (t.closest('#tl-close')) { closeLook(); return; }
     const who = t.closest('[data-g]');
     if (who) { if (who.dataset.g !== ui.g) { choose({ g: who.dataset.g }); toTrack(); } return; }
+    if (t.closest('#tl-pick')) { sheet(true); return; }
+    if (t.closest('[data-sheet="close"]')) { sheet(false); return; }
     const style = t.closest('[data-style]');
-    if (style) { if (style.dataset.style !== ui.style) { choose({ style: style.dataset.style }); toTrack(); } return; }
+    if (style) { if (style.dataset.style !== ui.style) { choose({ style: style.dataset.style }); toTrack(); } else sheet(false); return; }
     if (t.closest('#tl-prev')) { walkTo(ui.at - 1); return; }
     const seg = t.closest('[data-go]');
     if (seg) { walkTo(+seg.dataset.go); return; }
@@ -419,7 +449,7 @@ function bind(root) {
   // Swipe the runway, and the arrow keys.
   const stage = el('tl-stage');
   let x0 = null;
-  stage.addEventListener('pointerdown', e => { if (!ui.open) x0 = e.clientX; });
+  stage.addEventListener('pointerdown', e => { if (!ui.open && !e.target.closest('.tl-sheet, .tl-set')) x0 = e.clientX; });
   stage.addEventListener('pointerup', e => {
     if (x0 == null) return;
     const dx = e.clientX - x0;
@@ -428,7 +458,8 @@ function bind(root) {
   });
   root.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (ui.open) closeLook();
+      if (el('tl-stage').classList.contains('is-sheet')) sheet(false);
+      else if (ui.open) closeLook();
       return;
     }
     if (ui.open || e.target.closest('input, select, .tl-side')) return;

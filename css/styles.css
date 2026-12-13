@@ -3860,6 +3860,8 @@ html.lang-swap body { opacity: .35; }
 .tl-tile[aria-pressed="true"] .tl-tile-pic { filter: none; }
 .tl-tile[aria-pressed="true"] .tl-tile-tx { color: var(--text); }
 .tl-tile[aria-pressed="true"] .tl-tile-tx b { color: var(--coral); }
+/* The card for the chosen kind and the sheet of every card are for a phone (layout 3). */
+.tl-pick, .tl-sheet { display: none; }
 /* l: each kind of show with its looks standing in a row; the chosen row in colour. */
 .tl-set[data-v="l"] { width: min(340px, 100%); }
 .tl-lineup { margin: 0 0 0 -12px; padding: 0; list-style: none; }
@@ -4083,15 +4085,47 @@ html.lang-swap body { opacity: .35; }
   .tl-index .tl-ix-pic { display: none; }
   .tl-index button > span:not(.tl-ix-pic) { font-size: 22px; }
   .tl-index sup { margin-top: 2px; }
-  .tl-tiles { gap: 6px; }
-  .tl-tiles li { width: 72px; }
-  .tl-tile { aspect-ratio: 3 / 2; }
-  .tl-tile-pic { background-size: auto 280%; background-position: 50% 4px; }
-  .tl-tile.is-all .tl-tile-pic { background-size: auto 280%, auto 250%, auto 250%; }
-  .tl-tile::after { inset: 35% 0 0; }
-  .tl-tile-tx { left: 5px; right: 5px; bottom: 5px; }
-  .tl-tile-tx span { font-size: 10px; line-height: 1.15; }
-  .tl-tile-tx b { display: none; }
+  .tl-set[data-v="k"] { width: auto; }
+  .tl-tiles { gap: 8px; }
+  .tl-tiles li { width: 84px; }
+  .tl-tile-tx { left: 6px; right: 6px; bottom: 6px; }
+  .tl-tile-tx span { font-size: 11px; line-height: 1.15; }
+  /* k, layout 1: the cards as big as on a computer, in a row over the stage; the title on one
+     line and the looks a little smaller to make room. */
+  .tl-stage[data-m="1"] .tl-head h1 { font-size: 26px; }
+  .tl-stage[data-m="1"]:not(.is-open) .tl-look { height: 58%; }
+  /* k, layout 2: the cards along the foot of the stage, the looks walking above them. */
+  .tl-stage[data-m="2"] .tl-head { bottom: 52px; display: flex; flex-direction: column; pointer-events: none; }
+  .tl-stage[data-m="2"] .tl-head > * { pointer-events: auto; }
+  .tl-stage[data-m="2"] .tl-filters { flex: 1; display: flex; flex-direction: column; align-items: stretch; pointer-events: none; }
+  .tl-stage[data-m="2"] .tl-filters > * { pointer-events: auto; }
+  .tl-stage[data-m="2"] .tl-for { align-self: flex-start; }
+  .tl-stage[data-m="2"] .tl-set { margin-top: auto; }
+  .tl-stage[data-m="2"] .tl-tiles li { width: 72px; }
+  .tl-stage[data-m="2"]:not(.is-open) .tl-look { bottom: 168px; height: 50%; }
+  /* k, layout 3: the chosen kind on one card; Change brings up every card in a sheet. */
+  .tl-stage[data-m="3"] .tl-set { width: 100%; margin-right: 0; }
+  .tl-stage[data-m="3"] #tl-chips { display: none; }
+  .tl-stage[data-m="3"] .tl-pick { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; height: 60px; padding: 6px 14px 6px 6px; border: 0; border-radius: 12px; background: rgba(21, 20, 19, .92); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); text-align: left; cursor: pointer; }
+  .tl-pick-pic { width: 40px; height: 48px; border-radius: 7px; background: var(--p1) 50% 4px / auto 220% no-repeat, #201e1c; }
+  .tl-pick-pic.is-all { background: var(--p2) 50% 4px / auto 220% no-repeat, var(--p1) 0 8px / auto 200% no-repeat, var(--p3) 100% 8px / auto 200% no-repeat, #201e1c; }
+  .tl-pick-tx { display: grid; gap: 5px; min-width: 0; }
+  .tl-pick-tx small { font: 400 11px/1 var(--mono); color: var(--tl-mute); }
+  .tl-pick-tx b { overflow: hidden; font: 500 16px/1.1 var(--font); color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
+  .tl-pick-go { display: flex; align-items: center; gap: 8px; font: 400 13px/1 var(--font); color: var(--tl-soft); }
+  .tl-pick-go::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+  .tl-stage[data-m="3"] .tl-sheet { display: block; position: absolute; z-index: 40; inset: 0; pointer-events: none; }
+  .tl-sheet-bg { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: rgba(5, 5, 5, .6); opacity: 0; transition: opacity .3s; }
+  .tl-sheet-card { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 20px 24px; border-radius: 16px 16px 0 0; background: #131211; box-shadow: inset 0 1px rgba(255, 255, 255, .08); transform: translateY(100%); transition: transform .35s var(--tl-ease); }
+  .tl-sheet-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; font: 500 16px/1 var(--font); color: var(--text); }
+  .tl-sheet-x { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .06); cursor: pointer; }
+  .tl-sheet-x svg { width: 14px; height: 14px; }
+  .tl-sheet .tl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; overflow: visible; }
+  .tl-sheet .tl-tiles li { width: auto; }
+  .tl-sheet .tl-tile-tx span { font-size: 12px; }
+  .tl-stage.is-sheet .tl-sheet { pointer-events: auto; }
+  .tl-stage.is-sheet .tl-sheet-bg { opacity: 1; }
+  .tl-stage.is-sheet .tl-sheet-card { transform: none; }
   .tl-lineup { gap: 4px; margin-left: -10px; }
   .tl-lineup li + li { margin: 0; }
   .tl-lineup button { grid-template-columns: auto auto auto; gap: 8px; width: auto; height: 40px; padding: 0 10px; }

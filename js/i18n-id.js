@@ -1203,6 +1203,7 @@ export const EXACT = {
 "Classical": "Klasik",
 "Who": "Untuk siapa",
 "Kind of show": "Jenis konser",
+"Choose a kind of show": "Pilih genre",
 "Outfits for this show": "Outfit buat konser ini",
 "1 look": "1 look",
 "Tap a dot to see the piece": "Ketuk titik untuk melihat item-nya",
