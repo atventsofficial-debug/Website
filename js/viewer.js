@@ -185,7 +185,7 @@ function openFanCard(f) {
   const v = state.venue, s = seatOf(f.seat), box = $('#fan-card');
   if (!v || !box) return;
   box.classList.toggle('is-sheet', !f.locked && state.tour?.fan === f);
-  box.innerHTML = fanCardHtml(f, { cat: v.catById[f.cat]?.name || '', seat: s ? seatText(s) : '', unlock: `#unlock-${v.eventId}`, fee: formatFee() });
+  box.innerHTML = fanCardHtml(f, { cat: v.catById[f.cat]?.name || '', seat: s ? seatText(s) : '', unlock: `#buy-${v.eventId}`, fee: formatFee() });
   box.hidden = false;
   box.querySelector('.fan-card-in')?.focus?.();
   // Their real Instagram picture over the first letter, once it arrives.
@@ -227,7 +227,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   closePeek();
   if (state.venue?.eventId === id && state.scene) {
     // Back into the tour (from Compare too): the tray goes, so the tour's panel shows again.
-    if (state.tour) { state.compare = []; paintCompare(); startTour(); startIntro(); return; }
+    if (state.tour) { state.compare = []; paintCompare(); startTour(); arriveTour(); return; }
     state.filter = venue.catById[cat] ? cat : null;
     state.scene.setFilter(state.filter);
     // Back from the tour, which emptied the stands: the crowd as the fan had it.
@@ -287,7 +287,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   paintViewer();
   setMode('overview');
   loading.classList.add('gone');
-  if (state.tour) { startTour(); startIntro(); }
+  if (state.tour) { startTour(); arriveTour(); }
   showShared();
   paintCompare();
   syncCompareBtn();
@@ -389,8 +389,12 @@ export function paintViewer() {
       <p class="eyebrow">${icon('i-lock')}Seat views locked</p>
       <h2>Look round, then sit down</h2>
       <p>Anyone can look round from above. The view from your own seat opens with a 3D pass: fill in your seat, your name and your email, and pay ${formatFee()}.</p>
-      <div class="row-btns"><a class="btn btn-coral btn-sm" href="#unlock-${e.id}">Unlock · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line btn-sm')}</div>
-      ${plusOnSale() ? `<p class="plus-note">${icon('i-eye')}<span>Still choosing? <a class="u" href="#plus-${e.id}">3D Pass Plus</a> adds ${plusList(v)} for ${formatFee(PLUS_FEE)}.</span></p>` : ''}`;
+      <div class="row-btns"><a class="btn btn-coral btn-sm" href="#buy-${e.id}">Unlock · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line btn-sm')}</div>
+      ${plusOnSale() ? `<p class="plus-note">${icon('i-eye')}<span>Still choosing? <a class="u" href="#plus-${e.id}">3D Pass Plus</a> adds ${plusList(v)} for ${formatFee(PLUS_FEE)}.</span></p>` : ''}
+      ${dock({ capture: false })}`;
+  // On a phone the locked view is laid out like the tour: Directions and the setlist in the
+  // row at the foot of the panel, the rail only Crowd and Chat (css/mobile.css).
+  syncDock();
   renderCats();
   state.scene?.setMine(markedIds());
   if (state.viewing) fillSeatCard(state.viewing);
@@ -525,7 +529,7 @@ function fillSeatCard(seat) {
     $('#sc-actions').innerHTML = p?.status === 'confirmed'
       ? `<a class="btn btn-coral" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a>${up ? `<a class="btn btn-line" href="#upgrade-${esc(up.id)}">Upgrade to Plus · ${formatFee(UPGRADE_FEE)}</a>` : ''}`
       : p?.status === 'checking' ? `<a class="btn btn-line" href="#passes">${icon('i-clock')}Waiting for payment</a>`
-        : `<a class="btn btn-coral" href="#unlock-${e.id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line')}`;
+        : `<a class="btn btn-coral" href="#buy-${e.id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line')}`;
     $('#sc-actions').insertAdjacentHTML('beforeend', `<button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${esc(cmpLabel(seat))}</button>`);
     if (p?.status === 'confirmed') $('#sc-dist').textContent = mine ? 'Your own seat. Tap another seat to compare it with this one.' : 'Your pass opens your own seat. Tap Compare to set this one beside it.';
     return;
@@ -622,7 +626,7 @@ export function bindViewer() {
     // Closing a lit-up fan's card ends looking at them: colours and panels come back.
     if (e.target === e.currentTarget || act === 'close') { if (state.tour?.fan && e.currentTarget.classList.contains('is-sheet')) clearFan(); else closeFanCard(); }
     if (act === 'edit') { closeFanCard(); $('#app-side [data-mates="edit"]')?.click(); }
-    if (e.target.closest('a[href^="#unlock-"]')) closeFanCard();
+    if (e.target.closest('a[href^="#unlock-"], a[href^="#buy-"]')) closeFanCard();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (state.tour?.fan) clearFan(); else closeFanCard(); if (state.tour?.numOpen) setNumOpen(false); } });
   $('#sc-close').addEventListener('click', closePeek);
@@ -675,6 +679,17 @@ const STEPS = ['Your category', 'Your seat'];
 // on the whole venue from above, the category marked, with two buttons that stay the same until
 // the seat: My Category flies to the category (`framed`), My Seat sits the fan down. The
 // seat's numbering options wait for the seat itself.
+// Just paid in the popup over the 3D (pages.js buyDone): the tour skips its walk-through and
+// flies straight down into the fan's seat.
+let sitOnOpen = false;
+export const sitOnNextTour = () => { sitOnOpen = true; };
+function arriveTour() {
+  if (!sitOnOpen) { startIntro(); return; }
+  sitOnOpen = false;
+  const s = tourSeat();
+  if (s) setTimeout(() => { if (state.tour && state.scene) { state.tour.framed = true; tourPick(s); } }, 400);
+}
+
 function startTour() {
   const sc = state.scene, p = tourPass();
   if (!sc || !p) return;
@@ -971,10 +986,10 @@ function bindTabs() {
 // rail on the left keeps Crowd and Chat. The row's buttons stand in for the rail's (which keep the
 // state and open the panels) and copy how those look: on, locked, playing or hidden.
 const DOCK = { set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access' };
-function dock() {
+function dock({ capture = true } = {}) {
   const b = (key, ic, label) => `<button class="dock-b" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span></span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
   return `<div class="dock" role="group" aria-label="Seat tools">
-      <button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>
+      ${capture ? `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>` : ''}
       ${b('set', 'i-music', 'Setlist')}${b('show', 'i-show', 'Show')}${b('eye', 'i-eye', 'Height')}${b('access', 'i-pin', 'Directions')}
     </div>`;
 }

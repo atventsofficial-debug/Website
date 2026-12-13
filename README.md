@@ -14,6 +14,19 @@ Atvents does not sell tickets or take payments. Every **Buy on tiket.com** butto
 - **Brand**: the Arena emblem lockup, Inter everywhere, and the Backstage / Ember / Flame / Amber / Spotlight / Paper palette (last block of `css/styles.css`).
 
 
+## Buying from the 3D (December 2026)
+
+A concert page's Unlock button (the hero and the buy bar) and the Unlock buttons inside the 3D view go to `#buy-<id>`: the venue opens in 3D, seen from above, and once it has loaded the seat form rises over it as a popup (`startBuy` in `js/pages.js`, `BUY_DELAY` 2.5 s), the 3D blurred behind it (`html.has-buy`). The popup holds the very same form and checkout as `#unlock` (`#unlock-body` is moved into it and put back when the fan leaves `#buy-<id>`), so the seat rules, the Worker's checks and the payment are unchanged.
+
+- **Popup 1, seat and email.** The seat as printed on the ticket (category, section, row, seat), the pass (the seat view chosen, Plus beside it as one line, `buyPlans`), the name and email, the consent. Choosing a category or section frames it in the 3D behind the blur (`buyLight`).
+- **Popup 2, payment.** Continue turns the popup into the ways to pay, wider for the order beside them, QRIS already chosen. The order's checkout (`renderPaid`) stays in the popup instead of going to `#paid-<id>`.
+- **Paid.** The popup goes and the tour flies straight into the seat, without its walk-through (`sitOnNextTour` in `js/viewer.js`). The pass email, My 3D passes and `#paid-<id>` links work as before.
+- **Closed.** The popup closes with ✕, Escape or a tap beside it, to look round; the panel's Unlock button opens it again.
+- **Free access.** Signed in on My 3D passes, the page lists the events on sale, each to `#buy-<id>`. The popup then asks only the seat: no second sign-in, no email and no payment step, and Open free opens the pass at once.
+- **Phones.** The popup is a sheet from the bottom, Pay pinned to its foot. Before a pass, the 3D on a phone is laid out like the tour: the rail is only Crowd and Chat, Directions and the setlist sit in the row at the foot of the panel (`dock({ capture: false })` in `js/viewer.js`), and the category bar sits right on the panel.
+
+The menu's Unlock 3D (`#unlock`) still opens the price list, the concerts and the form as its own page.
+
 ## Check your outfit (December 2026)
 
 `#tryon` (*Check your outfit* in the menu, also at `/outfit`), *Dress for the show*, sits straight on the site's dark background with no frame of its own. Up to six looks at a time walk a fashion-show runway in a dark hall, a strip of light along each edge of it brightest at the front, real people in real pieces from the shops' own product photos, cut out of their backgrounds. The runway runs back to a soft light at the far end; the look in front stands lit at its near end, cool light falling on the head and shoulders and darker at the feet, with a pool of light where it stands, and flickers on when the page opens. The next two wait up the runway, smaller and dimmer, and the ones that have walked leave to the left (on a phone only the next one waits). The runway walks with the page: the stage stays put while the page scrolls, each look holds the front for one step of scrolling, and the numbered progress bar fills as you scroll through it (the page is one stage tall plus one step per look, `.tl` and `.tl-sticky`). Scrolling on to another look puts away the open one. The arrow, the progress bar, swipes and the arrow keys scroll the page to a look. On a computer the stage takes the whole width, so the runway stands in the middle of the screen, and the list of the look's pieces lies over its right side on frosted glass, so the runway shows through it, blurred (the runway keeps its shape up to 1120 px wide). On a phone the stage fills the screen and the list of the look's pieces comes up under it when a look is open. The front of the runway falls into the dark so the controls along the bottom sit on black.
