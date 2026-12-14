@@ -320,8 +320,9 @@ function stadiumRound() {
 // inner edge (92.7 by 67.7 m, 35 m up) to its outer edge (160 by 134 m, 30 m up), carried by 96
 // pairs of columns 18 m in from its outer edge. Row 30 of the lower tier sits 7.8 m over the
 // field, as fans measure it. A real chair is 0.5 m wide; a model seat stands for three in the
-// stands and two on the floor, so a ticket's seat number is placed by its distance along the
-// row (js/ticket.js), every row is there, and the model stays light enough for a phone.
+// stands and for one on the floor, chairs side by side as they are set out on the day, so a
+// ticket's seat number is placed by its distance along the row (js/ticket.js), every row is
+// there, and the model stays light enough for a phone.
 export const GBK = {
   p: 1,
   lower: { rx0: 91, rz0: 60, rows: 46, gap: 0.78, rise: 0.23, baseY: 1.13 },
@@ -330,7 +331,7 @@ export const GBK = {
   roof: { inner: [92.7, 67.7], outer: [160, 134], innerY: 35, outerY: 30, ribs: 96 },
   columns: [142, 116],
   track: { half: 42.2, r0: 36.5, r1: 46.26 },
-  chair: 0.5, stand: 1.5, floor: 1.0,
+  chair: 0.5, stand: 1.5, floor: 0.5,
 };
 
 // BTS at Gelora Bung Karno, after iME Indonesia's seat map for the Jakarta shows and fans'
@@ -378,10 +379,14 @@ function btsInside(x, z, margin = 0.5) {
   const cx = ax - (bx - r), cz = az - (bz - r);
   return cx <= 0 || cz <= 0 || Math.hypot(cx, cz) <= r - margin;
 }
-// The floor: rows out from the stage, a model seat every metre (two chairs), with an aisle down
-// the middle of each block. Seats number from the left of a fan facing the stage.
+// The floor: rows out from the stage, a model seat for every chair, half a metre apart, with an
+// aisle down the middle of each block. Seats number from the left of a fan facing the stage.
+// The chairs go in pairs on a one-metre grid, each pair kept or left out as a whole by where
+// its middle falls (clear of the stage and lanes, inside the barrier, VIP or Platinum Floor):
+// the floor covers just the ground it did when a model seat stood for two chairs, so a typed
+// ticket still lands where it did, the chairs are only set closer.
 function btsFloor(seats) {
-  const ROW = 0.95, FIRST = 15.35, SX = GBK.floor;
+  const ROW = 0.95, FIRST = 15.35, SX = GBK.floor, PAIR = 2 * SX;
   // [block, the way its chairs face, VIP rows, first wing row, last row, VIP half width, PF half width]
   for (const [w, f, vipRows, wing, last, vipHalf, pfHalf] of [
     ['A', [0, 1], 21, 16, 29, 35.5, 42.6],
@@ -394,12 +399,11 @@ function btsFloor(seats) {
     const pf = { sec: `P${w}`, secName: `Platinum Floor ${w}`, cat: 'plat', sx: SX, sz: ROW };
     for (let r = 1; r <= last; r++) {
       const d = FIRST + (r - 1) * ROW, inVip = [], inPf = [];
-      for (let u = 0.5 * SX + 0.2; u <= pfHalf; u += SX) {
+      for (let u = 0.5 * PAIR + 0.2; u <= pfHalf; u += PAIR) {
         for (const su of [-u, u]) {
-          const x = -fx * d + rx * su, z = -fz * d + rz * su;
-          if (!btsClear(x, z) || !btsInside(x, z)) continue;
-          if (r <= vipRows && u <= vipHalf) inVip.push([x, z, su]);
-          else if ((r >= wing && r <= vipRows) || r > vipRows) inPf.push([x, z, su]);
+          if (!btsClear(-fx * d + rx * su, -fz * d + rz * su) || !btsInside(-fx * d + rx * su, -fz * d + rz * su)) continue;
+          const to = r <= vipRows && u <= vipHalf ? inVip : (r >= wing && r <= vipRows) || r > vipRows ? inPf : null;
+          for (const cu of to ? [su - SX / 2, su + SX / 2] : []) to.push([-fx * d + rx * cu, -fz * d + rz * cu, cu]);
         }
       }
       for (const [o, row] of [[vip, inVip], [pf, inPf]]) {
