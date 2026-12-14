@@ -188,6 +188,8 @@ export const EXACT = {
 "Steady": "Nyala terus",
 "Wave": "Gelombang",
 "Crowd": "Penonton",
+"Add Instagram": "Tambah Instagram",
+"Instagram on your seat comes with a paid 3D pass. Add yours, then find the fans sitting in your category.": "Instagram di kursimu ikut dengan 3D pass berbayar. Tambahkan punyamu, lalu temukan fan yang duduk di kategorimu.",
 "As it is": "Seperti biasa",
 "Light-stick ocean": "Lautan lightstick",
 "Lights": "Lampu",

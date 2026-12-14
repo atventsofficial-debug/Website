@@ -254,6 +254,17 @@
 
 /* ---------- the 3D view's panels: solid enough that no section label shows through ---------- */
 .stage .app-side, .stage .sections { background: rgba(18, 17, 17, 0.98); }
+/* The tour's card on a phone is glass: the venue shows through it, blurred, under the text.
+   A tool that opens in the card's place (the setlist, show mode, eye height, directions,
+   compare) is the same glass in the same spot and comes up the same way, so the card reads as
+   turning into that tool, and its X turns it back. */
+@media (max-width: 960px) {
+  .in-tour .stage .app-side, .stage :is(.show-panel, .compare, .access) { background: rgba(18, 17, 17, 0.5); border-color: rgba(255, 255, 255, 0.14); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
+  .stage :is(.show-panel, .compare, .access):not([hidden]) { animation: num-up .22s ease-out; }
+  /* Comparing from the tour: the tray is the card, with nothing peeking out from under it. */
+  .stage.has-compare .tools { display: none; }
+}
+@media (max-width: 960px) and (prefers-reduced-motion: reduce) { .stage :is(.show-panel, .compare, .access):not([hidden]) { animation: none; } }
 /* The tour's three steps: each label on one line, never wrapped. */
 .tour-steps li span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
