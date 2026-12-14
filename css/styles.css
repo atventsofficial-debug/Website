@@ -1231,7 +1231,8 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   body.in-tour .ig-chip:not([hidden]) { display: inline-flex; cursor: pointer; }
   .in-tour .app-side > .mates:not(.is-compact) { display: none; }
   .ig-sheet .mates { padding-top: 0; border-top: 0; }
-  .ig-sheet .mates-scroll { max-height: 34svh; }
+  .ig-sheet .mates-scroll { max-height: 42svh; }
+  .in-tour .stage .app-side:has(.ig-sheet) { max-height: 74svh; }
   /* A sheet from the bottom (show mode, the setlist) takes the panel's place while open. */
   .stage:is(.show-open, .set-open, .eye-open) .app-side, .in-tour .stage.is-seat:is(.show-open, .set-open, .eye-open) .app-side { opacity: 0; pointer-events: none; }
   .tools .sq { width: 42px; height: 42px; }
