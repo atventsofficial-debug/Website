@@ -136,3 +136,12 @@ test('the way from each floor gate to the foot of the arm\'s steps has no seat o
     if (along > L) assert.ok(across > half + 0.5, `${s.id} stands in the lane (${along.toFixed(1)} m out, ${across.toFixed(1)} m off its line)`);
   }
 });
+
+test('floor chairs stand side by side, half a metre apart, and a ticket\'s seat number is that chair', () => {
+  const row = bts.seats.filter(s => s.sec === 'VA' && s.row === 'J').sort((a, b) => a.num - b.num);
+  for (let k = 1; k < 20; k++) {
+    assert.ok(Math.abs(Math.hypot(row[k].x - row[k - 1].x, row[k].z - row[k - 1].z) - 0.5) < 0.01, `${row[k].id} is not next to ${row[k - 1].id}`);
+  }
+  assert.equal(matchSeat(bts, 'vip', { sec: 'A', row: 'J', num: '20' }).id, 'VA-J20');
+  assert.equal(matchSeat(bts, 'plat', { sec: 'B', row: 'AG', num: '7' }).id, 'PB-AG7');
+});
