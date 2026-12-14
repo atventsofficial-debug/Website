@@ -32,6 +32,7 @@ const eyeLift = (seat, cm = EYE_REF_CM, up = false) => {
 const MAP_FOV = 42;
 // Frame pacing on a phone or tablet (frame): a scene nobody has touched for IDLE_MS runs at
 // IDLE_FPS, and one blurred behind the buy popup at BACKDROP_FPS and BACKDROP_RATIO.
+const DOT_PX_ON = 6, DOT_PX_OFF = 7.5;
 const IDLE_MS = 2500, IDLE_FPS = 30;
 const BACKDROP_FPS = 15, BACKDROP_RATIO = 0.5;
 const INPUTS = ['pointerdown', 'pointermove', 'wheel', 'keydown'];
@@ -330,6 +331,10 @@ export class SeatScene {
         m.dispose();
       });
     });
+    // The seat shape not in use at the time (_crowdDots) is not in the scene.
+    this.seatGeo?.dispose();
+    this.seatFar?.dispose();
+    this.seatGeo = this.seatFar = null;
     this.scene = null;
   }
 
@@ -511,6 +516,9 @@ export class SeatScene {
     };
     seatMat.customProgramCacheKey = () => `atv-seat-${style}`;
     this.seatMesh = new THREE.InstancedMesh(seatGeo, seatMat, n);
+    // Swapped in with the crowd's dots (_crowdDots).
+    this.seatGeo = seatGeo;
+    this.seatFar = this.small && style === 'shell' && n > Crowd.BIG ? seatGeometry(style, { far: true }) : null;
     this.seatMesh.receiveShadow = true;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     // A standing spot is the seat squashed flat: a coloured floor marker that still picks.
@@ -648,7 +656,10 @@ export class SeatScene {
     });
     let seed2 = 5;
     this.people = new Crowd(this.scene, spots, () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647),
-      { mood, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || (venue.day ? ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2'] : ['#0e7a3f', '#0e7a3f', '#0b5e31', '#f4f4f2', '#f4f4f2'])) : null });
+      { mood, dots: this.small, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || (venue.day ? ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2'] : ['#0e7a3f', '#0e7a3f', '#0b5e31', '#f4f4f2', '#f4f4f2'])) : null });
+    // How far the crowd reaches from the middle of the bowl: the nearest people to an overview
+    // camera are about this much closer than its target (_crowdDots).
+    this.crowdReach = spots.reduce((m, s) => Math.max(m, Math.hypot(s.x, s.z)), 0);
     this.people.uniforms.uRimCol.value.set(airOf(venue).rim);
     // From a seat on a phone, the light figures stop at the nearest 2,500 people.
     if (this.small) this.people.midMax = 2500;
@@ -1729,6 +1740,26 @@ export class SeatScene {
     if (this.bloom) this.bloom.strength = (0.25 + 0.5 * m) * (this.bloomK ?? 1);
   }
 
+  // On a phone, a whole-stadium overview shows its people a few pixels tall: there they are
+  // drawn as dots (Crowd.setDots), 6 vertices each instead of 33+, and the seats as flat cards. The bodies come back once
+  // the nearest people would stand more than DOT_PX_OFF tall, and always from a seat.
+  _crowdDots() {
+    const p = this.people;
+    if (!p?.dot) return;
+    let on = false;
+    if (this.mode === 'overview') {
+      const h = this.container.clientHeight || 1;
+      const d = Math.max(1, this.camera.position.distanceTo(this.controls.target) - this.crowdReach);
+      const px = 1.7 * h / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * d);
+      on = px < (p.dotsOn ? DOT_PX_OFF : DOT_PX_ON);
+    }
+    p.setDots(on);
+    if (this.seatFar) {
+      const geo = on ? this.seatFar : this.seatGeo;
+      if (this.seatMesh.geometry !== geo) this.seatMesh.geometry = geo;
+    }
+  }
+
   frame(now) {
     if (!this.scene || !this.ready) return;
     this._backdrop(document.documentElement.classList.contains('has-buy'));
@@ -1747,6 +1778,7 @@ export class SeatScene {
       this._applyMood(this.moodValue + THREE.MathUtils.clamp(this.moodTarget - this.moodValue, -step, step));
     }
     for (const fn of this.ticks) fn(time, dt);
+    this._crowdDots();
     this.people?.update(time, this.moodValue, this.camera, this.focus);
     this.band?.update(time);
     this.cast?.update(time, dt);

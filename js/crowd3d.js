@@ -15,6 +15,12 @@
 //
 // Two copies share the material: a detailed body (about 1,900 triangles) for the people near
 // the seat you sit in, and a coarse one (about 170) for everyone else.
+//
+// On a phone a stadium seen from far above (the overview) draws its people as dots: each one
+// a small upright card turned to the camera, trousers, shirt and hair from the bottom up, its
+// top lit by a raised light stick (dotGeometry, CROWD_DOT). There a person is three or four
+// pixels tall, and the lightest body still cost about 45 posed vertices each, 38,500 times a
+// frame at GBK: the dots are 6. Zoomed in, or from a seat, the bodies come back (setDots).
 import * as THREE from 'three';
 
 // Materials, as tagged on the vertices.
@@ -414,12 +420,35 @@ else vCrowdCol = vec3(0.035);
 if (act > 5.5 && act < 10.5) { vRimK = 0.; vSpec = 0.08; vCrowdCol *= 0.4; }
 `;
 
+// The dot's card, turned to the camera: its corners spread in view space, about as wide and tall
+// as the part of the person a seat back leaves in sight from above (the instance's scale; a hidden slot's zero scale leaves nothing).
+const DOT_PROJECT = /* glsl */`
+vec4 mvPosition = vec4(transformed, 1.0);
+mvPosition = modelViewMatrix * instanceMatrix * mvPosition;
+float dotK = length(instanceMatrix[0].xyz);
+mvPosition.xy += vec2(position.x * 0.2, (position.y - 0.5) * (0.75 + 0.35 * stand)) * dotK;
+gl_Position = projectionMatrix * mvPosition;
+`;
+
 const BEGIN = /* glsl */`
+#ifdef CROWD_DOT
+// A dot: the card's middle at the body's middle (project_vertex spreads its corners). A raised
+// light stick lights its top in the stick's colour, as the stick's head does (mat 6 above).
+vec3 transformed = vec3(0., 0.55 + 0.3 * stand, 0.);
+if (position.y > 0.9 && act == 2. && on > 0.3) {
+  float pulse = 1.5 + 0.7 * max(0., sin(beat * 2. * pi));
+  if (uStickFx > 1.5) { vec3 wp = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
+    pulse = 0.35 + 2.1 * pow(0.5 + 0.5 * sin(atan(wp.z - uStage.y, wp.x - uStage.x) * 2. - uTime * 2.4), 3.); }
+  if (uStickFx > 0.5 && uStickFx < 1.5) pulse = 1.85;
+  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), 0.7), uStickCol * 1.15, uStickMix) * pulse * on * 0.6;
+}
+#else
 vec3 rest = position + fem * aFem + heavy * aFat;
 vec3 transformed = mix(boneMove(aRig.x, rest), boneMove(aRig.y, rest), aRig.z);
 // Seated, a smaller body still sits on the seat.
 transformed.y += (1. - stand) * fem * ${(J.M.hipL[1] - J.F.hipL[1]).toFixed(4)};
 if (keep < 0.5) transformed = g_shoulderR;
+#endif
 // One fan picked from the list: they light up, everyone else fades back.
 vPicked = 0.;
 #ifdef USE_INSTANCING
@@ -432,8 +461,9 @@ transformed *= 1. + 0.3 * vPicked;
 // shader above. `rim`: the stage's light catching the edges of heads and shoulders.
 // `share`: another crowd material whose clock and lights this one follows (the band), with
 // its own pick, so the band never fades with the crowd.
-export function crowdMaterial(share = null) {
-  const uniforms = share ? { ...share.userData.crowd, uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 } } : {
+// `dot`: the dots' material (dotGeometry), on the same uniforms as `share`, its pick included.
+export function crowdMaterial(share = null, { dot = false } = {}) {
+  const uniforms = share && dot ? share.userData.crowd : share ? { ...share.userData.crowd, uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 } } : {
     uTime: { value: 0 }, uLive: { value: 0 }, uBpm: { value: 118 },
     uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() }, uCheer: { value: 0 },
     uRimDir: { value: new THREE.Vector3(0, 0, -1) }, uRimCol: { value: new THREE.Color('#ffb98a') },
@@ -441,11 +471,18 @@ export function crowdMaterial(share = null) {
   };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
   mat.userData.crowd = uniforms;
+  if (dot) mat.defines = { CROWD_DOT: '' };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERTEX_HEAD + sh.vertexShader
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + POSE)
       .replace('#include <begin_vertex>', BEGIN);
+    // A dot faces the camera: lit from the front, placed by its card's corners.
+    if (dot) {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <normal_vertex>', 'transformedNormal = vec3(0., 0., 1.);\n#include <normal_vertex>')
+        .replace('#include <project_vertex>', DOT_PROJECT);
+    }
     sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec;\n' + sh.fragmentShader
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         { float dimK = uPickOn * (1.0 - vPicked);
@@ -464,8 +501,28 @@ export function crowdMaterial(share = null) {
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => 'atv-crowd-9';
+  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-9-dot' : 'atv-crowd-9');
   return mat;
+}
+
+// A dot's card (CROWD_DOT): three rows of two corners, trousers, shirt and hair from the bottom
+// up, x from -1 to 1 and y from 0 to 1 (DOT_PROJECT sizes it). Rigged to nothing that moves.
+function dotGeometry() {
+  const rows = [[0, MAT.pants], [0.55, MAT.shirt], [1, MAT.hair]];
+  const P = [], N = [], rig = [], tag = [], idx = [];
+  rows.forEach(([y, m]) => {
+    for (const x of [-1, 1]) { P.push(x, y, 0); N.push(0, 0, 1); rig.push(0, 0, 0, 1); tag.push(m, 0); }
+  });
+  for (let r = 0; r < 2; r++) { const a = r * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  const g = new THREE.BufferGeometry(), n = P.length / 3;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('aRig', new THREE.Float32BufferAttribute(rig, 4));
+  g.setAttribute('aTag', new THREE.Float32BufferAttribute(tag, 2));
+  g.setAttribute('aFem', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute('aFat', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  g.setIndex(idx);
+  return g;
 }
 
 // ------------------------------------------------------------------ the crowd
@@ -494,7 +551,8 @@ export class Crowd {
   // dancing), 'sport' (watching, clapping, arms up for a goal or a knockdown, the odd phone)
   // or 'cinema' (everyone still, watching the screen). `shirts`: the crowd's own colours,
   // as a home end in the club's shirt.
-  constructor(scene, spots, rnd, { mood = 'concert', shirts = null } = {}) {
+  // `dots`: a phone, whose far overview may draw the people as dots (setDots).
+  constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false } = {}) {
     this.scene = scene;
     this.n = spots.length;
     this.material = crowdMaterial();
@@ -540,6 +598,7 @@ export class Crowd {
     this.hidden = -1;
     this.meshes = [];
     this.visible = true;
+    this.dotsOn = false;
     // The body arrives from its file; until then there is nobody, and a focus asked for in
     // the meantime is applied when it does. Three figures: the detailed body for the people
     // round the seat, a light one for the rest of the hall, and for a stadium's far stands a
@@ -549,7 +608,13 @@ export class Crowd {
       this.lods = lods;
       this.far = this._mesh(bodyGeometry(lods[1], false), n);
       this.tiny = lods[2] ? this._mesh(bodyGeometry(lods[2], false), n) : null;
-      for (const m of [this.far, this.tiny]) if (m) { m.visible = this.visible; this.meshes.push(m); scene.add(m); }
+      if (dots && n > Crowd.BIG) {
+        this.dotMat = crowdMaterial(this.material, { dot: true });
+        this.dot = this._mesh(dotGeometry(), n);
+        this.dot.material = this.dotMat;
+        this.dot.count = 0;
+      }
+      for (const m of [this.far, this.tiny, this.dot]) if (m) { m.visible = this.visible; this.meshes.push(m); scene.add(m); }
       this._assign();
       if (this.pendingFocus) this.focusOn(...this.pendingFocus);
     });
@@ -599,9 +664,21 @@ export class Crowd {
     } else {
       for (let k = 0; k < this.n; k++) if (!near[k]) mid.push(k);
     }
+    const asDots = this.dot && this.dotsOn && !this.midSlots;
     this._fill(this.far, mid);
-    this._fill(this.tiny, far);
-    if (this.tiny) this.tiny.visible = this.visible && far.length > 0;
+    this._fill(this.tiny, asDots ? [] : far);
+    this._fill(this.dot, asDots ? far : []);
+    if (this.tiny) this.tiny.visible = this.visible && this.tiny.count > 0;
+    if (this.dot) this.dot.visible = this.visible && this.dot.count > 0;
+  }
+
+  // The far overview's people as dots (on), or as bodies again. Only where the crowd was made
+  // with `dots`, and never from a seat, whose crowd focusOn shapes.
+  setDots(on) {
+    on = !!on;
+    if (on === this.dotsOn) return;
+    this.dotsOn = on;
+    if (this.dot) this._assign();
   }
 
   // Detailed figures for everyone within `radius` metres of `eye` (closest first, at most
@@ -750,6 +827,7 @@ export class Crowd {
     this.visible = on;
     if (this.far) this.far.visible = on;
     if (this.tiny) this.tiny.visible = on && this.tiny.count > 0;
+    if (this.dot) this.dot.visible = on && this.dot.count > 0;
     if (this.near) this.near.visible = on && this.nearSlots.length > 0;
   }
 
@@ -759,6 +837,8 @@ export class Crowd {
     const u = this.uniforms;
     u.uTime.value = time;
     u.uLive.value = live;
+    // The dots fade with the house lights as the bodies do (scene3d.js moods the body material).
+    if (this.dotMat) this.dotMat.envMapIntensity = this.material.envMapIntensity;
     u.uRimDir.value.copy(stage).sub(camera.position).normalize().transformDirection(camera.matrixWorldInverse);
   }
 
@@ -766,6 +846,7 @@ export class Crowd {
     this.disposed = true;
     for (const mesh of this.meshes) { mesh.geometry.dispose(); this.scene.remove(mesh); }
     this.material.dispose();
+    this.dotMat?.dispose();
   }
 }
 
