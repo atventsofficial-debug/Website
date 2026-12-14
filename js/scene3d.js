@@ -30,12 +30,10 @@ const eyeLift = (seat, cm = EYE_REF_CM, up = false) => {
   return seat.standing || up ? (SEATED_EYE + STAND_LIFT) * f : HIP_SEATED + (SEATED_EYE - HIP_SEATED) * f;
 };
 const MAP_FOV = 42;
-// Frame pacing on a phone or tablet (frame): a scene nobody has touched for IDLE_MS runs at
-// IDLE_FPS, and one blurred behind the buy popup at BACKDROP_FPS and BACKDROP_RATIO.
+// A scene blurred behind the buy popup draws at BACKDROP_FPS and BACKDROP_RATIO (frame).
+// Elsewhere it keeps its full pace: a capped 30 fps read as stutter on phones.
 const DOT_PX_ON = 6, DOT_PX_OFF = 7.5;
-const IDLE_MS = 2500, IDLE_FPS = 30;
-const BACKDROP_FPS = 15, BACKDROP_RATIO = 0.5;
-const INPUTS = ['pointerdown', 'pointermove', 'wheel', 'keydown'];
+const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
 const MAP = {
@@ -117,7 +115,6 @@ export class SeatScene {
     this.lens = { at: 0, to: 0 };   // see setShift
     this.frameGap = 1000 / fps;
     this.lastFrame = 0;
-    this.lastInput = 0;
     this.ready = false;
     this.running = false;
 
@@ -663,6 +660,7 @@ export class SeatScene {
     this.people.uniforms.uRimCol.value.set(airOf(venue).rim);
     // From a seat on a phone, the light figures stop at the nearest 2,500 people.
     if (this.small) this.people.midMax = 2500;
+    this.people.ready.then(() => this._warmCrowd());
     this.people.setVisible(this.showCrowd);
     // The bodies arrive from their file after the scene is built, so their material joins the
     // house-lights fade here rather than in load().
@@ -1092,10 +1090,6 @@ export class SeatScene {
       e.preventDefault();
       this.zoomSeatView(e.deltaY * 0.03);
     };
-    // Any touch, drag, wheel or key anywhere on the page (the canvas, or a slider or button
-    // that moves the camera) brings a phone's scene back to full pace (frame, IDLE_MS).
-    const onInput = () => { this.lastInput = performance.now(); };
-    for (const t of INPUTS) window.addEventListener(t, onInput, { passive: true, capture: true });
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
@@ -1107,7 +1101,6 @@ export class SeatScene {
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointerleave', onLeave);
       el.removeEventListener('wheel', onWheel);
-      for (const t of INPUTS) window.removeEventListener(t, onInput, { capture: true });
     };
   }
 
@@ -1740,6 +1733,21 @@ export class SeatScene {
     if (this.bloom) this.bloom.strength = (0.25 + 0.5 * m) * (this.bloomK ?? 1);
   }
 
+  // The crowd's figures arrive after the scene's shaders were compiled (_compile), and the
+  // dots and the lightest figure take turns as the camera zooms (_crowdDots). Both are
+  // compiled in the background now, so neither first appearance freezes a frame.
+  _warmCrowd() {
+    const p = this.people;
+    if (!p || !this.scene || !this.renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    for (const m of [p.far, p.tiny, p.dot]) {
+      if (!m) continue;
+      const vis = m.visible;
+      m.visible = true;
+      this.renderer.compileAsync(m, this.camera, this.scene).catch(() => {});
+      m.visible = vis;
+    }
+  }
+
   // On a phone, a whole-stadium overview shows its people a few pixels tall: there they are
   // drawn as dots (Crowd.setDots), 6 vertices each instead of 33+, and the seats as flat cards. The bodies come back once
   // the nearest people would stand more than DOT_PX_OFF tall, and always from a seat.
@@ -1764,11 +1772,8 @@ export class SeatScene {
     if (!this.scene || !this.ready) return;
     this._backdrop(document.documentElement.classList.contains('has-buy'));
     // Skip display refreshes beyond the frame-rate cap (120 Hz screens, the 30 fps hero).
-    // On a phone or tablet a scene left alone (no touch for IDLE_MS, no camera flight) runs
-    // at IDLE_FPS: the crowd and the lights still move, at half the work and heat.
     let gap = this.frameGap;
     if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
-    else if (this.small && !this.anim && now - this.lastInput > IDLE_MS) gap = Math.max(gap, 1000 / IDLE_FPS);
     if (now - this.lastFrame < gap - 4) return;
     this.lastFrame = now;
     const dt = Math.min(this.clock.getDelta(), 0.05);

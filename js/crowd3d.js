@@ -664,12 +664,18 @@ export class Crowd {
     } else {
       for (let k = 0; k < this.n; k++) if (!near[k]) mid.push(k);
     }
-    const asDots = this.dot && this.dotsOn && !this.midSlots;
     this._fill(this.far, mid);
-    this._fill(this.tiny, asDots ? [] : far);
-    this._fill(this.dot, asDots ? far : []);
-    if (this.tiny) this.tiny.visible = this.visible && this.tiny.count > 0;
-    if (this.dot) this.dot.visible = this.visible && this.dot.count > 0;
+    this._fill(this.tiny, far);
+    // The dots hold the same people as the lightest figure, so a switch between them
+    // (setDots, as the camera zooms) is only a change of which one shows.
+    this._fill(this.dot, this.midSlots ? [] : far);
+    this._showFar();
+  }
+
+  _showFar() {
+    const asDots = !!this.dot && this.dotsOn && this.dot.count > 0;
+    if (this.tiny) this.tiny.visible = this.visible && !asDots && this.tiny.count > 0;
+    if (this.dot) this.dot.visible = this.visible && asDots;
   }
 
   // The far overview's people as dots (on), or as bodies again. Only where the crowd was made
@@ -678,7 +684,7 @@ export class Crowd {
     on = !!on;
     if (on === this.dotsOn) return;
     this.dotsOn = on;
-    if (this.dot) this._assign();
+    if (this.dot) this._showFar();
   }
 
   // Detailed figures for everyone within `radius` metres of `eye` (closest first, at most
@@ -826,8 +832,7 @@ export class Crowd {
   setVisible(on) {
     this.visible = on;
     if (this.far) this.far.visible = on;
-    if (this.tiny) this.tiny.visible = on && this.tiny.count > 0;
-    if (this.dot) this.dot.visible = on && this.dot.count > 0;
+    if (this.far) this._showFar();
     if (this.near) this.near.visible = on && this.nearSlots.length > 0;
   }
 
