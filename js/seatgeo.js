@@ -21,7 +21,9 @@ export function dryRun(build) {
 }
 
 // `ri` is the row index from the front of the section; `standing` marks a spot on a
-// standing floor rather than a seat.
+// standing floor rather than a seat. A seat id always has a lettered row; `o.rowName(ri)`
+// gives the row as the venue's tickets print it where that is a number (`rowName`, shown
+// in place of `row`).
 export function pushSeat(out, o, row, num, x, y, z, fx, fz) {
   if (dry) return;
   const label = rowLabel(row);
@@ -31,6 +33,7 @@ export function pushSeat(out, o, row, num, x, y, z, fx, fz) {
     secName: o.secName || o.sec,
     cat: o.catAt ? o.catAt(row) : o.cat,
     row: label,
+    ...(o.rowName ? { rowName: o.rowName(row) } : {}),
     ri: row,
     num,
     ...(o.standing ? { standing: true } : {}),
@@ -134,6 +137,9 @@ export function evenCuts(rx, rz, p, from, to, n) {
   }
   return [...cuts, to];
 }
+
+// The row as a pass or a label shows it: the ticket's own number where the venue prints one.
+export const rowText = s => s.rowName || s.row;
 
 export const deg = d => d * Math.PI / 180;
 export const norm = a => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);

@@ -679,7 +679,7 @@ export function lookOf({ e, place, when, seat, cat, metres, artist, ticket = nul
   // The seat as the fan typed it from their ticket (js/ticket.js), else the model's.
   const secWord = t => (/^\d/.test(t.sec) && words?.number ? words.number : /^[A-Za-z]{1,2}$/.test(t.sec) && words?.letter ? words.letter : 'BLOCK').toUpperCase();
   const typed = ticket && !seat.standing ? [[secWord(ticket), ticket.sec], ['ROW', ticket.row], ['SEAT', ticket.num]].filter(([, v]) => v) : null;
-  const cells = (typed?.length ? typed : seat.standing ? [['AREA', seat.secName]] : [['BLOCK', seat.sec || seat.secName], ['ROW', seat.row], ['SEAT', seat.num]])
+  const cells = (typed?.length ? typed : seat.standing ? [['AREA', seat.secName]] : [['BLOCK', seat.sec || seat.secName], ['ROW', seat.rowName || seat.row], ['SEAT', seat.num]])
     .map(([l, v]) => [l, String(v).toUpperCase()]);
   const line1 = [ok ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : '', time].filter(Boolean).join('  |  ');
   const line2 = [venue, city && !venue.includes(city) ? city : ''].filter(Boolean).join(', ');

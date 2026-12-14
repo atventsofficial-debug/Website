@@ -2,7 +2,7 @@
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
 "Zone or block": "Zona atau blok",
-"e.g. 11, or A on the floor": "mis. 11, atau A untuk floor",
+"e.g. 11 or 4B, or A on the floor": "mis. 11 atau 4B, atau A untuk floor",
 "e.g. 7, or R on the floor": "mis. 7, atau R untuk floor",
 "e.g. 43": "mis. 43",
 "e.g. 56": "mis. 56",
@@ -10,7 +10,12 @@ export const EXACT = {
 "e.g. 12": "mis. 12",
 "e.g. 8": "mis. 8",
 "Type them exactly as printed on your ticket.": "Ketik persis seperti yang tertulis di tiketmu.",
-"Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.": "Tribun: zona, door, row dan seat. Tiket bertuliskan ZONE 11 | DOOR 43 | 7-56 berarti zona 11, door 43, row 7, seat 56. Floor (VIP Package, Platinum Floor): blok A sampai D, huruf row, lalu nomor seat.",
+"Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56; upper tier zones have a letter, as 4B. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.": "Tribun: zona, door, row dan seat. Tiket bertuliskan ZONE 11 | DOOR 43 | 7-56 berarti zona 11, door 43, row 7, seat 56; zona tribun atas pakai huruf, seperti 4B. Floor (VIP Package, Platinum Floor): blok A sampai D, huruf row, lalu nomor seat.",
+"Field, between the arms of the X stage: block A west, B north, C east, D south, rows A to U (A, C) or A to AJ (B, D)": "Lapangan, di antara lengan panggung X: blok A barat, B utara, C timur, D selatan, row A sampai U (A, C) atau A sampai AJ (B, D)",
+"Platinum Floor A to D behind and beside VIP on the field, and Platinum Tribune: rows 1 to 26 of the lower tier": "Platinum Floor A sampai D di belakang dan samping VIP di lapangan, dan Platinum Tribune: row 1 sampai 26 tribun bawah",
+"Lower tier, rows 27 to 46": "Tribun bawah, row 27 sampai 46",
+"Upper tier, rows 1 to 12": "Tribun atas, row 1 sampai 12",
+"Upper tier, rows 13 to 27": "Tribun atas, row 13 sampai 27",
 "A standing area: no section, row or seat number. Your tour stands you in the middle of it.": "Area berdiri: tanpa section, baris, atau nomor kursi. Tur 3D-mu menempatkanmu di tengahnya.",
 "Type the section (or zone) on your ticket.": "Ketik section (atau zona) sesuai tiketmu.",
 "Type the row on your ticket.": "Ketik baris sesuai tiketmu.",

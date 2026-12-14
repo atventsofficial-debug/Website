@@ -5,7 +5,8 @@
 //
 // A seat id is `<section>-<row><number>` (FWA-A1, FES-R-AV34). Each row is one category and
 // numbers its seats from its first to its last without gaps, so a row packs to
-// [category, first, last]. The build stops if any seat does not fit that, rather than ship
+// [category, first, last], with the row's name on the ticket last where it is not its letters
+// (GBK numbers its rows: row AD is "30"). The build stops if any seat does not fit that, rather than ship
 // a catalog that refuses real seats. Concerts on the same layout share one seat map.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +34,7 @@ export function workerCatalog() {
       const m = /^(.+)-([A-Z]+)(\d+)$/.exec(s.id);
       if (!m || m[1] !== s.sec || m[2] !== s.row || Number(m[3]) !== s.num) throw new Error(`${e.id}: seat id ${s.id} is not <section>-<row><number>`);
       const sec = (secs[s.sec] ||= { name: s.secName, ...(s.standing ? { standing: true } : {}), rows: {} });
-      const r = (sec.rows[s.row] ||= { cat: s.cat, first: s.num, last: s.num, n: 0 });
+      const r = (sec.rows[s.row] ||= { cat: s.cat, first: s.num, last: s.num, n: 0, name: s.rowName || '' });
       if (r.cat !== s.cat) throw new Error(`${e.id}: row ${s.sec} ${s.row} has two categories`);
       r.first = Math.min(r.first, s.num);
       r.last = Math.max(r.last, s.num);
@@ -42,7 +43,7 @@ export function workerCatalog() {
     for (const [sec, v] of Object.entries(secs)) {
       for (const [row, r] of Object.entries(v.rows)) {
         if (r.n !== r.last - r.first + 1) throw new Error(`${e.id}: row ${sec} ${row} has gaps in its numbers`);
-        v.rows[row] = [r.cat, r.first, r.last];
+        v.rows[row] = r.name ? [r.cat, r.first, r.last, r.name] : [r.cat, r.first, r.last];
       }
     }
     const key = JSON.stringify(secs);

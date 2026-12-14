@@ -84,7 +84,7 @@ function seatName(c) {
   const v = getEvent(c.eventId), i = v?.seatById.get(c.seat);
   if (i === undefined) return c.seat;
   const s = v.seats[i];
-  return s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.row} · Seat ${s.num}`;
+  return s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.rowName || s.row} · Seat ${s.num}`;
 }
 
 // A claim waiting for a person: what the fan entered next to the e-ticket they sent.

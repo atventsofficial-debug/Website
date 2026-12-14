@@ -38,7 +38,10 @@ export function toast(msg) {
 }
 
 // Row and seat of a spot. On a standing floor there is no seat: the spot is where the view is from.
-export const spotStats = s => (s.standing ? [['Entry', 'Standing'], ['Spot', `${s.row}${s.num}`]] : [['Row', s.row], ['Seat', s.num]]);
+export const spotStats = s => (s.standing ? [['Entry', 'Standing'], ['Spot', `${s.row}${s.num}`]] : [['Row', s.rowName || s.row], ['Seat', s.num]]);
+
+// Row and seat in one short line: "F12" where rows are letters, "Row 30 · Seat 7" where they are numbers (GBK).
+export const rowSeat = s => (s.rowName ? `Row ${s.rowName} · Seat ${s.num}` : `${s.row}${s.num}`);
 
 // "Rp 2.5M" as its sign and amount, for the big price type on tickets.
 const priceParts = n => { const [cur, amount] = formatRpShort(n).split(' '); return { cur, n: amount }; };

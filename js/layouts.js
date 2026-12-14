@@ -2,7 +2,8 @@
 // No browser or three.js dependency, so the Node server imports the same file
 // to check event ids and categories.
 
-import { superPoint, gridRows, bowl, deg, norm, dryRun, pushSeat } from './seatgeo.js';
+import { superPoint, gridRows, bowl, evenCuts, deg, norm, dryRun, pushSeat } from './seatgeo.js';
+import { btsLegacy } from './btslegacy.js';
 import { SEAT_COUNTS } from './seatcounts.js';
 import { REAL_BUILDERS } from './realvenues.js';
 import { CINEMA_BUILDERS } from './cinemas.js';
@@ -310,114 +311,169 @@ function stadiumRound() {
   };
 }
 
-// BTS at Gelora Bung Karno, after iME Indonesia's seat map for the Jakarta shows (May 2026;
-// reproduced by partikel.id): an X-shaped stage in the middle of the field, its square body
-// with a round lift and four broad arms out towards the corners of the field. Between the
-// arms, the four VIP Package blocks hug the stage, A on the north side (-z), B east (+x),
-// C south, D west; a narrow Platinum Floor band of the same letter runs behind each. The rest
-// of the field is clear. Round the field, the front rows of the lower tier are Platinum
-// Tribune and the rest CAT 1; the upper tier is CAT 2 in front and CAT 3 behind. FOH and
-// production stand on the field north and south of the floor, and at both ends. All seated.
-// The plan is to scale only roughly: distances here are read off it against the field.
+// Gelora Bung Karno Main Stadium as built, in metres from the middle of the field. x runs along
+// the stadium's long axis, north to +x; z across it, west to -z. Measured off a satellite photo
+// and OpenStreetMap: the field (the running track and its apron) reaches 91 m from the middle
+// at the north and south ends and 60 m at the sides, and the stands rise from there in an
+// ellipse. The lower tier has 46 rows and the upper tier 27, as fans' tickets number them; the
+// upper tier hangs over the last nine rows of the lower. The ring roof is 66 m deep, from its
+// inner edge (92.7 by 67.7 m, 35 m up) to its outer edge (160 by 134 m, 30 m up), carried by 96
+// pairs of columns 18 m in from its outer edge. Row 30 of the lower tier sits 7.8 m over the
+// field, as fans measure it. A real chair is 0.5 m wide; a model seat stands for three in the
+// stands and two on the floor, so a ticket's seat number is placed by its distance along the
+// row (js/ticket.js), every row is there, and the model stays light enough for a phone.
+export const GBK = {
+  p: 1,
+  lower: { rx0: 91, rz0: 60, rows: 46, gap: 0.78, rise: 0.23, baseY: 1.13 },
+  // Its front row over row 38 of the lower tier.
+  upper: { rx0: 91 + 37 * 0.78, rz0: 60 + 37 * 0.78, rows: 27, gap: 0.82, rise: 0.47, baseY: 16 },
+  roof: { inner: [92.7, 67.7], outer: [160, 134], innerY: 35, outerY: 30, ribs: 96 },
+  columns: [142, 116],
+  track: { half: 42.2, r0: 36.5, r1: 46.26 },
+  chair: 0.5, stand: 1.5, floor: 1.0,
+};
+
+// BTS at Gelora Bung Karno, after iME Indonesia's seat map for the Jakarta shows and fans'
+// ticket census: an X-shaped stage in the middle of the field, its square body with a round
+// lift and four arms out towards the corners of the field. Between the arms, the four VIP
+// Package blocks hug the stage, A on the west side (-z, in front of zones 12 and 1), B north
+// (+x), C east, D south; Platinum Floor of the same letter runs behind each and beside its last
+// rows (the "wings"). Floor rows are lettered out from the stage, 0.95 m apart: VIP A and C rows
+// A to U, B and D rows A to AJ; Platinum Floor A and C rows P to AC (P to U in the wings), B and
+// D rows AF to AZ (AF to AJ in the wings). The lower tier's rows 1 to 26 are Platinum Tribune and
+// 27 to 46 CAT 1; the upper tier is CAT 2 in rows 1 to 12 and CAT 3 in rows 13 to 27. FOH stands
+// on the track in front of the west and east stands, production at both ends. All seated.
 // Stage numbers (metres, centre (0, 0)) are read by the 3D builder (venues3d.js roundStage).
 export const BTS_STAGE = {
-  half: 13, lift: 6,
-  arm: { tip: [31, 22], w: 7.5 },
+  half: 12, lift: 6,
+  arm: { tip: [41.6, 28.8], w: 4.4 },
   // Towers holding the roof, clear of the arms: two on each side of the square body.
-  posts: [[14.2, 3.6], [14.2, -3.6], [-14.2, 3.6], [-14.2, -3.6], [3.6, 14.2], [-3.6, 14.2], [3.6, -14.2], [-3.6, -14.2]],
-  foh: [[0, -32.5], [0, 32.5]],
-  production: [[-50.5, 0], [50.5, 0]],
-  // The rest of the field on iME's plan sells nothing: the lanes the floor walks in by, from
-  // a gate in each corner out past the arm tips, and the barrier line round the blocks.
-  field: { deck: [52.5, 34], barrier: [47, 32], lane: 3, gates: 4 },
+  posts: [[13.2, 3.6], [13.2, -3.6], [-13.2, 3.6], [-13.2, -3.6], [3.6, 13.2], [-3.6, 13.2], [3.6, -13.2], [-3.6, -13.2]],
+  foh: [[0, -51], [0, 51]],
+  production: [[-73, 0], [73, 0]],
+  // The rest of the field sells nothing: the lanes the floor walks in by, from a gate in each
+  // corner out past the arm tips, and the barrier round the blocks (a rectangle with rounded
+  // corners).
+  // The lanes run in along the arms' line from the gates to where the blocks begin, `laneFrom`
+  // metres out from the middle, past the Platinum Floor wings at the arms' tips.
+  field: { deck: [66, 44.5], barrier: [64.6, 43.2], corner: 10, lane: 3, laneFrom: 59, gates: 4 },
 };
-// Clear of the stage: outside the square body and away from the arm in this quadrant.
+// Clear of the stage: outside the square body, away from the arm in this quadrant and its
+// steps, and out of the lane in from the floor gate.
 function btsClear(x, z, gap = 1.6) {
-  const { half, arm } = BTS_STAGE;
+  const { half, arm, field } = BTS_STAGE;
   if (Math.abs(x) < half + gap && Math.abs(z) < half + gap) return false;
   const ax = Math.abs(x), az = Math.abs(z), [tx, tz] = arm.tip, L = Math.hypot(tx, tz);
-  const t = Math.max(0, Math.min(1, (ax * tx + az * tz) / (L * L)));
-  return Math.hypot(ax - t * tx, az - t * tz) > arm.w / 2 + gap;
+  const along = (ax * tx + az * tz) / L, across = Math.abs(ax * tz - az * tx) / L;
+  if (along < 0) return true;
+  if (along <= L + 1.5) return Math.hypot(Math.max(0, along - L), across) > arm.w / 2 + 1.25;
+  return along < field.laneFrom - 1 || across > field.lane / 2 + 0.8;
+}
+// Inside the barrier round the floor.
+function btsInside(x, z, margin = 0.5) {
+  const [bx, bz] = BTS_STAGE.field.barrier, r = BTS_STAGE.field.corner;
+  const ax = Math.abs(x), az = Math.abs(z);
+  if (ax > bx - margin || az > bz - margin) return false;
+  const cx = ax - (bx - r), cz = az - (bz - r);
+  return cx <= 0 || cz <= 0 || Math.hypot(cx, cz) <= r - margin;
+}
+// The floor: rows out from the stage, a model seat every metre (two chairs), with an aisle down
+// the middle of each block. Seats number from the left of a fan facing the stage.
+function btsFloor(seats) {
+  const ROW = 0.95, FIRST = 15.35, SX = GBK.floor;
+  // [block, the way its chairs face, VIP rows, first wing row, last row, VIP half width, PF half width]
+  for (const [w, f, vipRows, wing, last, vipHalf, pfHalf] of [
+    ['A', [0, 1], 21, 16, 29, 35.5, 42.6],
+    ['B', [-1, 0], 36, 32, 52, 25.6, 33],
+    ['C', [0, -1], 21, 16, 29, 35.5, 42.6],
+    ['D', [1, 0], 36, 32, 52, 25.6, 33],
+  ]) {
+    const [fx, fz] = f, rx = -fz, rz = fx;
+    const vip = { sec: `V${w}`, secName: `VIP Package ${w}`, cat: 'vip', sx: SX, sz: ROW };
+    const pf = { sec: `P${w}`, secName: `Platinum Floor ${w}`, cat: 'plat', sx: SX, sz: ROW };
+    for (let r = 1; r <= last; r++) {
+      const d = FIRST + (r - 1) * ROW, inVip = [], inPf = [];
+      for (let u = 0.5 * SX + 0.2; u <= pfHalf; u += SX) {
+        for (const su of [-u, u]) {
+          const x = -fx * d + rx * su, z = -fz * d + rz * su;
+          if (!btsClear(x, z) || !btsInside(x, z)) continue;
+          if (r <= vipRows && u <= vipHalf) inVip.push([x, z, su]);
+          else if ((r >= wing && r <= vipRows) || r > vipRows) inPf.push([x, z, su]);
+        }
+      }
+      for (const [o, row] of [[vip, inVip], [pf, inPf]]) {
+        row.sort((p, q) => p[2] - q[2]).forEach(([x, z], k) => pushSeat(seats, o, r - 1, k + 1, x, 0, z, fx, fz));
+      }
+    }
+  }
+}
+// The stands: twelve zones of equal length round the lower tier's front row, zone 1 starting in
+// the middle of the west stand (-z) and counting on round to the south (zones 3 and 4 behind
+// the south end, 6 and 7 the east stand, 9 and 10 the north end), as GBK's own tickets have
+// them; in the upper tier each zone is in two halves, A then B. Rows and seats number the
+// same way round, from the left of a fan facing the field. Rows carry their ticket numbers.
+function gbkStands(seats) {
+  const { p, lower, upper } = GBK, SP = GBK.stand;
+  const from = deg(-90), to = deg(270);
+  const rowName = r => String(r + 1);
+  // The bowl's angles run the other way round from the zones: section s is zone 12 - s.
+  bowl(seats, { ...lower, p, from, to, sections: 12, even: true, aisle: 1.2, spacing: SP, tier: 1, reverse: true, rowName,
+    catOf: (t, row) => (row < 26 ? 'plat' : 'cat1'),
+    name: s => ({ code: `Z${12 - s}`, label: `Zone ${12 - s}` }) });
+  // The same zone ends in the upper tier: out from each cut in the lower front row, square to it.
+  const D = upper.rx0 - lower.rx0;
+  const cuts = evenCuts(lower.rx0, lower.rz0, p, from, to, 12).map(t => {
+    const c = Math.cos(t), s = Math.sin(t), nx = c / lower.rx0, nz = s / lower.rz0, l = Math.hypot(nx, nz);
+    const x = lower.rx0 * c + D * nx / l, z = lower.rz0 * s + D * nz / l;
+    const raw = Math.atan2(z / upper.rz0, x / upper.rx0);
+    return t + Math.atan2(Math.sin(raw - t), Math.cos(raw - t));
+  });
+  for (let s = 0; s < 12; s++) {
+    const n = 12 - s;
+    bowl(seats, { ...upper, p, from: cuts[s], to: cuts[s + 1], sections: 2, even: true, aisle: 1.2, spacing: SP, tier: 2, reverse: true, rowName,
+      catOf: (t, row) => (row < 12 ? 'cat2' : 'cat3'),
+      name: h => ({ code: `Z${n}${h ? 'A' : 'B'}`, label: `Zone ${n}${h ? 'A' : 'B'}` }) });
+  }
 }
 function gbkBts() {
   const seats = [];
-  const SX = 0.56, SZ = 0.95, AISLE = 0.7;
-  // Each block: the way its chairs face (towards the stage), where its rows start and end
-  // (metres out from the stage centre), and how far they reach either side of the middle.
-  // The Platinum bands round off at the corners like the plan's, inside an ellipse.
-  const inBand = (x, z) => (x / 46) ** 2 + (z / 31) ** 2 <= 1;
-  const blocks = [];
-  for (const [w, f, vip, plat] of [
-    ['A', [0, 1], [14.6, 22.6, 22], [24, 29.6, 26]],
-    ['B', [-1, 0], [14.6, 31, 17], [32.6, 43.6, 21]],
-    ['C', [0, -1], [14.6, 22.6, 22], [24, 29.6, 26]],
-    ['D', [1, 0], [14.6, 31, 17], [32.6, 43.6, 21]],
-  ]) {
-    blocks.push({ w, f, d: vip, sec: `VIP-${w}`, secName: `VIP Package ${w}`, cat: 'vip' });
-    blocks.push({ w, f, d: plat, sec: `PF-${w}`, secName: `Platinum Floor ${w}`, cat: 'plat', band: true });
-  }
-  for (const b of blocks) {
-    const [fx, fz] = b.f, rx = -fz, rz = fx, [d0, d1, across] = b.d;
-    const o = { sec: b.sec, secName: b.secName, cat: b.cat, sx: SX, sz: SZ };
-    let r = 0;
-    for (let d = d0; d <= d1 + 1e-6; d += SZ) {
-      const row = [];
-      for (let u = -across; u <= across + 1e-6; u += SX) {
-        if (Math.abs(u) < AISLE) continue;
-        const x = -fx * d + rx * u, z = -fz * d + rz * u;
-        if (!btsClear(x, z) || (b.band && !inBand(x, z))) continue;
-        row.push([x, z, u]);
-      }
-      if (!row.length) continue;
-      row.sort((p, q) => p[2] - q[2]).forEach(([x, z], k) => pushSeat(seats, o, r, k + 1, x, 0, z, fx, fz));
-      r++;
-    }
-  }
-  lowerBowl(seats, { catOf: (t, row) => (row < 4 ? 'plat' : 'cat1'), name: s => ({ code: `${s + 1}`.padStart(2, '0'), label: `Section ${s + 1}` }) });
-  const uppers = [[-38, 38, 'East', 4], [52, 128, 'South', 4], [142, 218, 'West', 4], [232, 308, 'North', 4]];
-  upperTiers(seats, uppers, (t, row) => (row < 6 ? 'cat2' : 'cat3'));
+  btsFloor(seats);
+  gbkStands(seats);
   return {
     key: 'gbk-bts',
     kind: 'stadium',
     show: 'round',
+    arch: 'gbk',
+    gbk: GBK,
     stage: BTS_STAGE,
     zoneColors: true,
-    uppers,
     label: 'Gelora Bung Karno, BTS 360 stage (iME plan)',
-    // How the e-tickets read (js/ticket.js), as fans' own tickets show it; the seat form takes
-    // these typed. The stands are in twelve zones round the stadium, zone 5 on the south side,
-    // with numbered rows: Platinum Tribune rows 1 to 26 and CAT 1 rows 27 to 46 in the lower
-    // tier, CAT 2 rows 1 to 12 and CAT 3 rows 13 to 27 in the upper, about a hundred seats to a
-    // zone. A ticket reads "ZONE 11 | DOOR 43 | 7-56": zone 11, door 43, row 7, seat 56. The
-    // floor is in blocks A to D with lettered rows, VIP Package first and Platinum Floor behind
-    // it. The model has fewer rows than the stadium: a ticket's row sits at the same share of
-    // the model's rows, so the 3D is close, not exact.
+    // How the e-tickets read (js/ticket.js), as fans' own tickets show them; the seat form takes
+    // these typed. A ticket that reads "ZONE 11 | DOOR 43 | 7-56" is zone 11, door 43, row 7,
+    // seat 56. The model has every row of the stadium, so a ticket's row is that row; its seat
+    // number is placed by distance along the row, half a metre a chair.
     ticket: {
       door: true,
       words: { number: 'Zone', letter: 'Block' },
-      zones: 12, zoneFrom: -45,
-      rows: {
-        plat: [1, 26], cat1: [27, 46], cat2: [1, 12], cat3: [13, 27],
-        'VIP-A': ['A', 'U'], 'VIP-C': ['A', 'U'], 'VIP-B': ['A', 'AJ'], 'VIP-D': ['A', 'AJ'],
-        'PF-A': ['P', 'AC'], 'PF-C': ['P', 'AC'], 'PF-B': ['AF', 'AZ'], 'PF-D': ['AF', 'AZ'],
-      },
-      seats: { cat1: 100, cat2: 100, cat3: 100 },
-      sec: 'Zone or block', secHint: 'e.g. 11, or A on the floor', rowHint: 'e.g. 7, or R on the floor', numHint: 'e.g. 56',
-      how: 'Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.',
+      seatWidth: GBK.chair,
+      sec: 'Zone or block', secHint: 'e.g. 11 or 4B, or A on the floor', rowHint: 'e.g. 7, or R on the floor', numHint: 'e.g. 56',
+      how: 'Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56; upper tier zones have a letter, as 4B. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.',
     },
+    // Seats on passes bought before this plan (js/btslegacy.js).
+    legacy: btsLegacy,
     event: { title: 'Stadium concert', venue: 'Gelora Bung Karno Main Stadium' },
     focus: [0, 5, 0],
-    overview: { pos: [0, 100, 108], target: [0, 0, 4], min: 40, max: 230 },
-    hero: { along: 49, look: [0, 13, 0], fov: 62 },
+    overview: { pos: [0, 165, 190], target: [0, 0, 6], min: 60, max: 400 },
+    hero: { along: 72, look: [0, 13, 0], fov: 62 },
     seatStyle: 'shell',
     seatColor: '#b8162b',
-    occupancy: { vip: 0.92, plat: 0.85, cat1: 0.55, cat2: 0.5, cat3: 0.45 },
+    occupancy: { vip: 0.92, plat: 0.85, cat1: 0.6, cat2: 0.55, cat3: 0.5 },
     categories: [
-      { id: 'vip', name: 'VIP Package', price: 4500000, color: '#b18cff', note: 'Field, between the arms of the X stage (A north, B east, C south, D west)' },
-      { id: 'plat', name: 'Platinum', price: 3650000, color: '#f2a7d8', note: 'Platinum Floor A to D behind VIP on the field, and Platinum Tribune: the front rows of the lower tier' },
-      { id: 'cat1', name: 'CAT 1', price: 2800000, color: '#56b6ff', note: 'Lower tier' },
-      { id: 'cat2', name: 'CAT 2', price: 2300000, color: '#ffb35c', note: 'Upper tier, front rows' },
-      { id: 'cat3', name: 'CAT 3', price: 1800000, color: '#6ee39a', note: 'Upper tier, back rows' },
+      { id: 'vip', name: 'VIP Package', price: 4500000, color: '#b18cff', note: 'Field, between the arms of the X stage: block A west, B north, C east, D south, rows A to U (A, C) or A to AJ (B, D)' },
+      { id: 'plat', name: 'Platinum', price: 3650000, color: '#f2a7d8', note: 'Platinum Floor A to D behind and beside VIP on the field, and Platinum Tribune: rows 1 to 26 of the lower tier' },
+      { id: 'cat1', name: 'CAT 1', price: 2800000, color: '#56b6ff', note: 'Lower tier, rows 27 to 46' },
+      { id: 'cat2', name: 'CAT 2', price: 2300000, color: '#ffb35c', note: 'Upper tier, rows 1 to 12' },
+      { id: 'cat3', name: 'CAT 3', price: 1800000, color: '#6ee39a', note: 'Upper tier, rows 13 to 27' },
     ],
     seats,
   };
@@ -562,13 +618,32 @@ export const VENUE_KEYS = Object.keys(builders);
 export const REAL_KEYS = [...Object.keys(REAL_BUILDERS), 'gbk-westlife', 'gbk-bts', ...Object.keys(CINEMA_BUILDERS)];
 const cache = {};
 
+// Seat id to its index in the venue's seats. A venue drawn again keeps its old seat ids working
+// (`venue.legacy(id, venue)` gives the seat each now stands for), so passes bought before still
+// open on their seat; the old ids are not listed when the map is walked.
+class SeatIndex extends Map {
+  constructor(venue) {
+    super(venue.seats.map((s, i) => [s.id, i]));
+    this.venue = venue;
+    this.old = new Map();
+  }
+  get(id) {
+    const i = super.get(id);
+    if (i !== undefined || !this.venue.legacy || typeof id !== 'string') return i;
+    if (!this.old.has(id)) this.old.set(id, this.venue.legacy(id, this.venue));
+    const to = this.old.get(id);
+    return to ? super.get(to) : undefined;
+  }
+  has(id) { return this.get(id) !== undefined; }
+}
+
 export function getVenue(key) {
   if (!builders[key]) throw new Error(`Unknown template: ${key}`);
   if (!cache[key]) {
     const v = builders[key]();
     v.eventId = `tpl-${v.key}`;
     v.catById = Object.fromEntries(v.categories.map(c => [c.id, c]));
-    v.seatById = new Map(v.seats.map((s, i) => [s.id, i]));
+    v.seatById = new SeatIndex(v);
     cache[key] = v;
   }
   return cache[key];

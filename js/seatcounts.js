@@ -7,7 +7,7 @@ export const SEAT_COUNTS = {
   'stadium': 14774,
   'stadium-end': 22307,
   'stadium-round': 21390,
-  'gbk-bts': 21156,
+  'gbk-bts': 38568,
   'stadium-tottenham': 23083,
   'gbk-westlife': 16503,
   'ina-byon': 15143,

@@ -18,5 +18,5 @@ export function seatOf(e, cat, id) {
   const map = catalog.maps[e.map], [, sec, row, n] = m, num = Number(n);
   const s = own(map, sec) ? map[sec] : null, r = s && own(s.rows, row) ? s.rows[row] : null;
   if (!r || r[0] !== cat || num < r[1] || num > r[2]) return null;
-  return { id, secName: s.name, row, num, standing: !!s.standing };
+  return { id, secName: s.name, row: r[3] || row, num, standing: !!s.standing };
 }

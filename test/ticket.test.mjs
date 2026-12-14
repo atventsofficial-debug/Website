@@ -36,29 +36,77 @@ test('a label reads back into the fields it was made from', () => {
   assert.equal(parseLabel(''), null);
 });
 
-test('VIP B row AB, beyond the rows the model has, sits towards the back of VIP B', () => {
+test('a floor ticket: the block letter, the row as lettered out from the stage', () => {
   const s = matchSeat(bts, 'vip', { sec: 'B', row: 'AB', num: '20' });
-  assert.equal(s.sec, 'VIP-B');
-  const rows = rowsOf('VIP-B', 'vip');
-  // AB is row 28 of A to AJ (36): the same share of the model's rows.
-  assert.ok(rows.indexOf(s.row) >= Math.floor(rows.length * 0.65), `row ${s.row} of ${rows.join('')}`);
-  assert.equal(matchSeat(bts, 'vip', { sec: 'Blok B', row: 'A', num: '1' }).row, rows[0]);
+  assert.equal(s.sec, 'VB');
+  assert.equal(s.row, 'AB');
+  // VIP A and C rows A to U, B and D rows A to AJ; Platinum Floor A and C rows P to AC, B and D AF to AZ.
+  assert.deepEqual([rowsOf('VA', 'vip')[0], rowsOf('VA', 'vip').at(-1)], ['A', 'U']);
+  assert.deepEqual([rowsOf('VD', 'vip')[0], rowsOf('VD', 'vip').at(-1)], ['A', 'AJ']);
+  assert.deepEqual([rowsOf('PC', 'plat')[0], rowsOf('PC', 'plat').at(-1)], ['P', 'AC']);
+  assert.deepEqual([rowsOf('PB', 'plat')[0], rowsOf('PB', 'plat').at(-1)], ['AF', 'AZ']);
+  for (const sec of ['VA', 'VB', 'VC', 'VD', 'PA', 'PB', 'PC', 'PD']) {
+    const rows = rowsOf(sec, sec[0] === 'V' ? 'vip' : 'plat');
+    assert.equal(rows.length, rowIndex(rows.at(-1)) - rowIndex(rows[0]) + 1, `${sec} skips a row: ${rows.join(' ')}`);
+  }
+  assert.equal(matchSeat(bts, 'vip', { sec: 'Blok B', row: 'A', num: '1' }).row, 'A');
+  assert.equal(matchSeat(bts, 'plat', { sec: 'PF D', row: 'AG', num: '10' }).sec, 'PD');
 });
 
-test('a stand ticket: the zone picks the section, the row its share of the category\'s rows', () => {
+test('a stand ticket: the zone picks the section, the row its number, the seat its chair', () => {
   const back = matchSeat(bts, 'cat1', { sec: '5', door: '16', row: '46', num: '20' });
   const front = matchSeat(bts, 'cat1', { sec: '5', door: '16', row: '27', num: '20' });
-  assert.equal(back.cat, 'cat1');
-  assert.equal(back.sec, front.sec);
-  const rows = rowsOf(back.sec, 'cat1');
-  assert.equal(back.row, rows.at(-1));
-  assert.equal(front.row, rows[0]);
-  // Platinum Tribune row 1 is the front of the lower tier.
-  const plat = matchSeat(bts, 'plat', { sec: '5', row: '1', num: '1' });
-  assert.equal(plat.row, rowsOf(plat.sec, 'plat')[0]);
-  // Twelve zones spread over the stands, in order round the stadium: different zones, different sections.
+  assert.equal(back.sec, 'Z5');
+  assert.equal(front.sec, 'Z5');
+  assert.equal(back.rowName, '46');
+  assert.equal(front.rowName, '27');
+  // Platinum Tribune is rows 1 to 26 of the lower tier: a CAT 1 ticket never sits there.
+  assert.equal(matchSeat(bts, 'plat', { sec: '5', row: '1', num: '1' }).rowName, '1');
+  assert.equal(matchSeat(bts, 'cat1', { sec: '5', row: '7' }).rowName, '27');
+  // Twelve zones, one section each.
   const secs = new Set(Array.from({ length: 12 }, (_, i) => matchSeat(bts, 'cat1', { sec: String(i + 1), row: '30' }).sec));
-  assert.ok(secs.size >= 10, `${secs.size} sections for 12 zones`);
+  assert.equal(secs.size, 12);
+  // A model seat stands for three chairs: seat 1 is the row's first, seat 20 about the seventh.
+  const row = bts.seats.filter(s => s.sec === 'Z5' && s.rowName === '30').sort((a, b) => a.num - b.num);
+  assert.equal(matchSeat(bts, 'cat1', { sec: '5', row: '30', num: '1' }).id, row[0].id);
+  assert.ok(Math.abs(matchSeat(bts, 'cat1', { sec: '5', row: '30', num: '20' }).num - 7) <= 1);
+  assert.equal(matchSeat(bts, 'cat1', { sec: '5', row: '30', num: '999' }).id, row.at(-1).id);
+});
+
+test('upper tier zones come in halves: 4B is 4B, a bare 4 its first half, 7B / 8A the first named', () => {
+  assert.equal(matchSeat(bts, 'cat2', { sec: '4B', row: '4' }).sec, 'Z4B');
+  assert.equal(matchSeat(bts, 'cat2', { sec: 'Zona 4 B', row: '4' }).sec, 'Z4B');
+  assert.equal(matchSeat(bts, 'cat2', { sec: '4', row: '4' }).sec, 'Z4A');
+  assert.equal(matchSeat(bts, 'cat3', { sec: '7B / 8A', row: '20' }).sec, 'Z7B');
+  assert.equal(matchSeat(bts, 'cat3', { sec: '12A', row: '27' }).rowName, '27');
+  assert.equal(matchSeat(bts, 'cat3', { sec: '12A', row: '2' }).rowName, '13');
+});
+
+test('the zones go round GBK as they do on the night: 12 and 1 west, 3 and 4 south, 9 and 10 north', () => {
+  const at = name => {
+    const row = bts.seats.filter(s => s.secName === name && s.rowName === '1');
+    const x = row.reduce((a, s) => a + s.x, 0) / row.length, z = row.reduce((a, s) => a + s.z, 0) / row.length;
+    return Math.atan2(z, x) * 180 / Math.PI;
+  };
+  // +x north, -z west, +z east, -x south.
+  for (const [zone, deg] of [['Zone 12', -71], ['Zone 1', -109], ['Zone 3', -168], ['Zone 4', 168], ['Zone 6', 109], ['Zone 7', 71], ['Zone 9', 12], ['Zone 10', -12]]) {
+    assert.ok(Math.abs(at(zone) - deg) < 6, `${zone} at ${at(zone).toFixed(0)}°`);
+  }
+});
+
+test('a pass bought before GBK was drawn again still finds its seat', () => {
+  const seat = id => { const i = bts.seatById.get(id); return i === undefined ? null : bts.seats[i]; };
+  assert.equal(seat('07-F12').sec, 'Z7');
+  assert.equal(seat('07-F12').cat, 'cat1');
+  assert.equal(seat('01-A1').id, 'Z1-A1');
+  assert.equal(seat('AE2-C5').cat, 'cat2');
+  assert.equal(seat('AN4-L20').cat, 'cat3');
+  assert.equal(seat('VIP-B-N12').sec, 'VB');
+  assert.equal(seat('VIP-B-N12').row, 'N');
+  assert.equal(seat('PF-A-C4').cat, 'plat');
+  assert.ok(bts.seatById.has('14-B3'));
+  assert.equal(bts.seatById.get('ZZ-Q1'), undefined);
+  assert.equal(bts.seatById.has('nope'), false);
 });
 
 test('every ticket finds a seat of its own category, typed or not', () => {

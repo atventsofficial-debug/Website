@@ -15,7 +15,7 @@ import { whenOf, isOver } from './when.js';
 import { buyLink, activePass, openPass, passes, canView, plusPass, plusOnSale, upgradable, toggleSeat, STATUS, refresh } from './passes.js';
 import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } from './seatflip.js';
 import { matchSeat, parseLabel } from './ticket.js';
-import { $, esc, icon, state, QUALITY, spotStats, share, toast } from './ui.js';
+import { $, esc, icon, state, QUALITY, spotStats, rowSeat, share, toast } from './ui.js';
 import { plusList, plusKind } from './plusfeatures.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
@@ -94,7 +94,7 @@ const chatChip = (cat, seat) => {
   const where = s ? (s.standing ? s.secName : `Sec ${secCode(s)}`) : '';
   return { label: [c?.name, where].filter(Boolean).join(' · '), color: c?.color || '#f4f0ee' };
 };
-const secCode = s => (s.tag || s.sec).replace(/^(RS|CS)-/, '$1 ').replace(/^VIP-/, 'VIP ').replace(/^FA-/, 'FA ');
+const secCode = s => (s.tag || s.sec).replace(/^(RS|CS)-/, '$1 ').replace(/^VIP-/, 'VIP ').replace(/^FA-/, 'FA ').replace(/^Z(?=\d)/, '');
 function blockPins(p) {
   const d = mates.data;
   if (!d) return [];
@@ -129,7 +129,7 @@ function paintMates() {
 // A tap on a fan in the list: the concert stays as it is, the whole picture turns grey, and
 // that one fan lights up green with their name and seat over them. From the seat the view
 // turns towards them; from above it flies close to them. Then their card.
-const fanTag = (f, s) => ({ name: f.name || '', sub: s.standing ? s.secName : `${secCode(s)} · Row ${s.row} · Seat ${s.num}` });
+const fanTag = (f, s) => ({ name: f.name || '', sub: s.standing ? s.secName : `${secCode(s)} · Row ${s.rowName || s.row} · Seat ${s.num}` });
 function showFanOnMap(f) {
   const s = seatOf(f.seat), sc = state.scene, t = state.tour;
   if (!s || !t || !sc) return;
@@ -212,7 +212,7 @@ function closeFanCard() {
   const box = $('#fan-card');
   if (box) { box.hidden = true; box.innerHTML = ''; }
 }
-const seatText = s => (s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.row} · Seat ${s.num}`);
+const seatText = s => (s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.rowName || s.row} · Seat ${s.num}`);
 const priceText = c => (c.price == null ? c.note || 'On tiket.com' : formatRpShort(c.price));
 
 // ---------------------------------------------------------------- open a venue
@@ -228,7 +228,9 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   if (state.venue?.eventId !== id) { state.compare = []; closeAccess(); }
   if (pair.length === 2) setCompare(pair);
   const p = tour ? passes.get(tour) : null;
-  state.tour = p && p.status === 'confirmed' && p.eventId === id && venue.seatById.has(p.seat) ? { id: p.id, step: 1 } : null;
+  // A pass with the seat typed from the ticket finds it from that (passSeat), even after the venue
+  // was drawn again and its old seat id is gone.
+  state.tour = p && p.status === 'confirmed' && p.eventId === id && (p.ticket || venue.seatById.has(p.seat)) ? { id: p.id, step: 1 } : null;
   if (state.tour) cat = null;
   closePeek();
   if (state.venue?.eventId === id && state.scene) {
@@ -559,7 +561,7 @@ function showTooltip(seat, ev) {
     : seat.cat !== tp.cat ? ' · not your category'
       : state.tour.step === 1 ? ' · your category, tap to open'
         : seat.id === tourSeat()?.id ? ' · your seat, tap to sit' : ' · not your seat';
-  tt.innerHTML = `<b>${esc(seat.secName)} · ${esc(seat.row)}${esc(String(seat.num))}</b> <span>${esc(cat.name)}${state.tour ? '' : ` · ${esc(priceText(cat))}`}${note}</span>`;
+  tt.innerHTML = `<b>${esc(seat.secName)} · ${esc(rowSeat(seat))}</b> <span>${esc(cat.name)}${state.tour ? '' : ` · ${esc(priceText(cat))}`}${note}</span>`;
   const r = $('#stage').getBoundingClientRect();
   tt.style.left = `${Math.min(ev.clientX - r.left, r.width - 280)}px`;
   tt.style.top = `${ev.clientY - r.top}px`;
@@ -669,7 +671,7 @@ export function bindViewer() {
       const v = state.venue, e2 = v.meta;
       share({
         title: e2.title,
-        text: e2.demo ? `The view from ${s.secName}, ${s.row}${s.num}, in 3D:` : `I'm in ${s.secName}, ${s.row}${s.num}, for ${e2.title} on ${whenOf(e2).date}. See where:`,
+        text: e2.demo ? `The view from ${s.secName}, ${rowSeat(s)}, in 3D:` : `I'm in ${s.secName}, ${rowSeat(s)}, for ${e2.title} on ${whenOf(e2).date}. See where:`,
         url: `${location.origin}${location.pathname}#${e2.demo ? `demo-${v.key}` : `seats-${v.eventId}`}@${s.id}`,
       });
     }

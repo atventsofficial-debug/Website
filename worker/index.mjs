@@ -231,7 +231,9 @@ async function createPayment(request, env, url) {
   // An upgrade keeps the seat of the pass it is bought on.
   const cat = base ? base.cat : line(d.cat);
   if (!Object.hasOwn(e.cats, cat)) return fail(400, 'Choose the category on your ticket.', { field: 'cat' });
-  const seat = seatOf(e, cat, base ? base.seat : line(d.seat));
+  // An upgrade keeps the seat of the pass it is bought on, even one bought before the venue was
+  // drawn again (its seat id is gone from the catalog; the page finds the seat from the ticket).
+  const seat = seatOf(e, cat, base ? base.seat : line(d.seat)) || (base && { id: base.seat, secName: e.cats[cat], legacy: true });
   if (!seat) return fail(400, 'Choose your seat.', { field: 'seat' });
   const { buyer, field, error } = checkBuyer(d);
   if (error) return fail(400, error, { field });
@@ -255,7 +257,7 @@ async function createPayment(request, env, url) {
   // The seat as the fan typed it from their ticket (js/ticket.js), which an upgrade keeps; the
   // model seat names it only when nothing was typed.
   const ticket = base ? base.ticket : cleanLabel(d.ticket);
-  const where = ticket || (seat.standing ? `${seat.secName}, standing` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`);
+  const where = ticket || (seat.standing || seat.legacy ? `${seat.secName}${seat.legacy ? '' : ', standing'}` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`);
   const order = {
     transaction_details: { order_id: id, gross_amount: amount },
     item_details: [{ id: base ? '3D-PLUS-UP' : plan === 'plus' ? '3D-PLUS' : '3D-PASS', price: amount, quantity: 1, name: `${base ? 'Upgrade to 3D Pass Plus' : plan === 'plus' ? '3D Pass Plus' : '3D seat view'}: ${e.title}`.slice(0, 50) }],
