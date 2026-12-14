@@ -354,20 +354,21 @@ export const BTS_STAGE = {
   // The rest of the field sells nothing: the lanes the floor walks in by, from a gate in each
   // corner out past the arm tips, and the barrier round the blocks (a rectangle with rounded
   // corners).
-  // The lanes run in along the arms' line from the gates to where the blocks begin, `laneFrom`
-  // metres out from the middle, past the Platinum Floor wings at the arms' tips.
-  field: { deck: [66, 44.5], barrier: [64.6, 43.2], corner: 10, lane: 3, laneFrom: 59, gates: 4 },
+  // Each lane is the artists' way to the stage too: it runs in along the arm's line from the gate
+  // all the way to the foot of the arm's steps, `laneFrom` metres out from the middle (the tip at
+  // 50.6 m, its three steps 1.5 m), with no seat on it.
+  field: { deck: [66, 44.5], barrier: [64.6, 43.2], corner: 10, lane: 3, laneFrom: 52.1, gates: 4 },
 };
 // Clear of the stage: outside the square body, away from the arm in this quadrant and its
-// steps, and out of the lane in from the floor gate.
+// steps, and out of the lane from the floor gate to the foot of those steps.
 function btsClear(x, z, gap = 1.6) {
   const { half, arm, field } = BTS_STAGE;
   if (Math.abs(x) < half + gap && Math.abs(z) < half + gap) return false;
   const ax = Math.abs(x), az = Math.abs(z), [tx, tz] = arm.tip, L = Math.hypot(tx, tz);
   const along = (ax * tx + az * tz) / L, across = Math.abs(ax * tz - az * tx) / L;
   if (along < 0) return true;
-  if (along <= L + 1.5) return Math.hypot(Math.max(0, along - L), across) > arm.w / 2 + 1.25;
-  return along < field.laneFrom - 1 || across > field.lane / 2 + 0.8;
+  if (along <= field.laneFrom) return Math.hypot(Math.max(0, along - L), across) > arm.w / 2 + 1.25;
+  return across > field.lane / 2 + 0.8;
 }
 // Inside the barrier round the floor.
 function btsInside(x, z, margin = 0.5) {

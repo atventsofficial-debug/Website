@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanTicket, cleanLabel, ticketLabel, parseLabel, matchSeat, rowIndex } from '../js/ticket.js';
-import { getVenue } from '../js/layouts.js';
+import { getVenue, BTS_STAGE } from '../js/layouts.js';
 
 const bts = getVenue('gbk-bts');
 const words = bts.ticket.words;
@@ -125,4 +125,14 @@ test('a venue with no ticket spec: the section and row typed, else the nearest',
   assert.equal(s.secName, 'Section 3');
   assert.equal(s.row, 'G');
   assert.equal(String(s.num), '5');
+});
+
+test('the way from each floor gate to the foot of the arm\'s steps has no seat on it', () => {
+  const [tx, tz] = BTS_STAGE.arm.tip, L = Math.hypot(tx, tz), half = BTS_STAGE.field.lane / 2;
+  for (const s of bts.seats) {
+    if (s.tier) continue;
+    const ax = Math.abs(s.x), az = Math.abs(s.z);
+    const along = (ax * tx + az * tz) / L, across = Math.abs(ax * tz - az * tx) / L;
+    if (along > L) assert.ok(across > half + 0.5, `${s.id} stands in the lane (${along.toFixed(1)} m out, ${across.toFixed(1)} m off its line)`);
+  }
 });
