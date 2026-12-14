@@ -221,7 +221,11 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   const venue = getEvent(id);
   // A tour opens only on a pass the Worker has just said is paid (passes.js).
   if (tour && passes.get(tour)?.status === 'verifying') await refresh(passes.get(tour));
-  $('#seats-back').href = tour ? '#passes' : back || (venue.meta.demo ? '#partner-demo' : `#event-${id}`);
+  // Compare opened from the tour keeps the tour as the way back: the arrow at the top (and closing
+  // the tray, bindCompare below) return to the fan's seat view, not to the view over the venue
+  // with the rail and the categories, nor to the concert's page.
+  if (tour || passes.get(cmpFrom)?.eventId !== id) cmpFrom = null;
+  $('#seats-back').href = tour ? '#passes' : cmpFrom ? `#tour-${cmpFrom}` : back || (venue.meta.demo ? '#partner-demo' : `#event-${id}`);
   // One seat a friend sent, or two to compare (seat~seat).
   const pair = tour ? [] : pairOf(seat).filter(id => venue.seatById.has(id));
   state.shared = pair.length === 1 ? pair[0] : null;
@@ -626,7 +630,7 @@ export function bindViewer() {
   const closeIg = () => { if (state.tour) { state.tour.igOpen = false; paintTour(); } };
   bindMates($('#ig-panel'), { pass: matesPass, repaint: paintViewer, onClose: closeIg });
   $('#ig-panel')?.addEventListener('click', e => { if (e.target.closest('[data-ig-close]')) closeIg(); });
-  bindCompare({ repaint: () => { syncCompareBtn(); state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); if (state.viewing || state.peek) fillSeatCard(state.viewing || state.peek); } });
+  bindCompare({ leave: backToTour, repaint: () => { syncCompareBtn(); state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); if (state.viewing || state.peek) fillSeatCard(state.viewing || state.peek); } });
   bindShow();
   bindSetlist();
   bindChat({ pass: matesPass, chip: chatChip });
@@ -769,6 +773,7 @@ let sitNext = null;
 function compareFromTour(seat, mine) {
   sitNext = seat.id;
   setCompare([mine.id]);
+  cmpFrom = state.tour?.id || null;
   location.hash = `#seats-${state.venue.eventId}`;
 }
 const plusHint = p => (p?.plan === 'plus' ? '<p class="fine">With 3D Pass Plus, tap any other seat to compare it with yours.</p>' : '');
@@ -989,15 +994,25 @@ function sitFor(what) {
   state.tour.numOpen = false;
   if (state.scene.mode === 'overview') state.scene.flyToSeat(s);
 }
+// The tour a fan left for Compare (bindTabs), and the way back to it once the tray closes.
+let cmpFrom = null;
+function backToTour() {
+  if (state.tour || !cmpFrom || passes.get(cmpFrom)?.eventId !== state.venue?.eventId) return false;
+  // Compare was a step forward from the tour's page (#tour-… to #seats-…), so a step back returns
+  // there and the phone's own back button does not bring the view over the venue back again.
+  history.back();
+  return true;
+}
 function bindTabs() {
   // Compare seats from the tour: the fan's own seat goes in as A, so the tray opens over the
   // venue at once and asks only for the second seat (it used to open on nothing).
   document.addEventListener('click', e => {
     if (!e.target.closest('#t-compare, [data-cmp-go]') || state.view !== 'seats') return;
     const mine = ownSeat();
-    if (state.tour) { if (mine) setCompare([mine.id]); return; }
+    if (state.tour) { if (mine) setCompare([mine.id]); cmpFrom = state.tour.id; return; }
     // Already over the venue: the button opens the tray with the fan's seat as A, or closes it.
     e.preventDefault();
+    if (compareIds().length && backToTour()) return;
     if (compareIds().length) state.compare = [];
     else if (mine) setCompare([mine.id]);
     closePeek();
@@ -1016,6 +1031,7 @@ function bindTabs() {
     t.igOpen = !t.igOpen;
     paintTour();
   });
+  $('#seats-back')?.addEventListener('click', e => { if (backToTour()) e.preventDefault(); });
   $('#t-capture')?.addEventListener('click', () => { if (state.tour && state.scene?.mode !== 'seat') sitFor('capture'); else capture(); });
   document.addEventListener('atv:sit', e => sitFor(e.detail));
   const watch = new MutationObserver(placeTabs);

@@ -98,11 +98,13 @@ export function paintCompare() {
     <p class="cmp-note mono">Measured from the 3D model. The real layout on the day may differ.</p>` : ''}`;
 }
 
-export function bindCompare({ repaint }) {
+export function bindCompare({ repaint, leave }) {
   $('#compare')?.addEventListener('click', e => {
     const b = e.target.closest('[data-cmp]');
     if (!b) return;
     const act = b.dataset.cmp, s = seatOf(b.dataset.seat);
+    // Opened from the tour, closing the tray goes back to it (viewer.js backToTour).
+    if (act === 'close' && leave?.()) return;
     if (act === 'close') { state.compare = []; paintCompare(); repaint?.(); }
     if (act === 'drop') { state.compare = compareIds().filter(id => id !== b.dataset.seat); paintCompare(); repaint?.(); }
     if (act === 'sit' && s && canView(state.venue)) state.scene?.flyToSeat(s);
