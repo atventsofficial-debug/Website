@@ -812,7 +812,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     <header class="app-top">
       <a class="sq" id="seats-back" href="#concerts" aria-label="Back"><svg><use href="#i-back"/></svg></a>
       <span class="app-chip" id="app-chip"></span>
-      <button class="app-chip ig-chip" id="ig-chip" type="button" aria-expanded="false" hidden><svg><use href="#i-ig"/></svg><span>Add Instagram</span></button>
+      <button class="app-chip ig-chip" id="ig-chip" type="button" aria-expanded="false" aria-controls="ig-panel" hidden><i class="ig-logo"><svg><use href="#i-ig"/></svg></i><span>Add Instagram</span><svg class="ig-x" aria-hidden="true"><use href="#i-x"/></svg></button>
       <button class="sq sq-min" id="t-min" type="button" aria-pressed="false" aria-label="Hide the panels" title="Hide the panels"><svg><use href="#i-expand"/></svg></button>
     </header>
 
@@ -880,6 +880,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     <section class="show-panel eye-panel panel" id="eye-panel" aria-label="Eye height" hidden></section>
     <section class="compare panel" id="compare" aria-label="Compare seats" hidden></section>
     <section class="access panel" id="access" aria-label="Getting there" hidden></section>
+    <section class="ig-panel" id="ig-panel" aria-label="Instagram" hidden></section>
     <div class="tooltip" id="tooltip" hidden></div>
     <div class="loading" id="loading"><span class="spinner"></span><span class="mono" id="loading-text">Preparing venue</span></div>
   </div>

@@ -947,7 +947,10 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .app-chip svg { width: 15px; height: 15px; color: var(--coral); }
 .app-chip.is-open svg { color: var(--ok); }
 .ig-chip { display: none; color: rgba(244, 240, 238, 0.92); }
-.ig-chip[aria-expanded="true"] { background: #fff; color: var(--bg, #121111); border-color: #fff; }
+/* The real Instagram mark: its gradient square with the white glyph, as on Add my Instagram. */
+.ig-chip { padding-left: 7px; }
+.ig-chip .ig-logo { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--ig-grad); color: #fff; }
+.ig-chip .ig-logo svg { width: 15px; height: 15px; color: #fff; }
 
 .event-card { position: absolute; z-index: 4; top: 80px; left: max(16px, env(safe-area-inset-left, 0px)); width: 360px; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
 .event-card h1 { font: 900 30px/0.95 var(--display); font-stretch: 118%; letter-spacing: -0.035em; text-transform: uppercase; }
@@ -1221,7 +1224,12 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
      (pinch zooms), so the rail in the tour is Crowd and Chat. */
   .app-side .tour-extra { display: none; }
   .tools .zoom, .tools .zoom[hidden] { display: none; }
-  .app-side .dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 4px; width: 100%; margin: 2px 0 4px; }
+  /* Four to a row, the outer two flush with the card's other parts (its buttons and text). */
+  .app-side .dock { display: grid; grid-template-columns: repeat(4, 64px); justify-content: space-between; gap: 12px 0; width: 100%; }
+  /* In the seat the card's parts get room between them; the note leads, with no title over it. */
+  .in-tour .stage .app-side { gap: 16px; }
+  .app-side .tour-view-h { display: none; }
+  .app-side .seat-note { margin: 2px 0 -4px; }
   /* No rail in the tour: Crowd, Chat and the rest are in the panel's rows in the seat, and
      before it the panel is My Category and My Seat alone. */
   body.in-tour .tools { display: none; }
@@ -1230,9 +1238,18 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   body.in-tour #app-chip { display: none; }
   body.in-tour .ig-chip:not([hidden]) { display: inline-flex; cursor: pointer; }
   .in-tour .app-side > .mates:not(.is-compact) { display: none; }
-  .ig-sheet .mates { padding-top: 0; border-top: 0; }
-  .ig-sheet .mates-scroll { max-height: 42svh; }
-  .in-tour .stage .app-side:has(.ig-sheet) { max-height: 74svh; }
+  /* Open, the button and its page are one tab, as a browser's open tab runs into its page: the
+     same glass, the button's foot square and flared into the page's top edge, no line between. */
+  .stage .ig-panel:not([hidden]) { position: absolute; z-index: 6; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); max-height: calc(100% - 140px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 18px 16px 16px; border-radius: 24px; background: rgba(18, 17, 17, 0.62); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); animation: ig-down .2s ease-out; }
+  .ig-panel .mates { padding-top: 0; border-top: 0; }
+  .ig-panel .mates-scroll { max-height: 40svh; }
+  .stage.ig-open .app-side, .in-tour .stage.is-seat.ig-open .app-side { opacity: 0; pointer-events: none; }
+  .stage.ig-open .ig-chip { position: relative; z-index: 7; height: 46px; margin-bottom: -8px; padding-bottom: 8px; border: 0; border-radius: 19px 19px 0 0; background: rgba(18, 17, 17, 0.62); color: #fff; -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
+  .stage.ig-open .ig-chip::before, .stage.ig-open .ig-chip::after { content: ""; position: absolute; bottom: 0; width: 14px; height: 14px; pointer-events: none; }
+  .stage.ig-open .ig-chip::before { left: -14px; background: radial-gradient(circle at 0 0, transparent 13.5px, rgba(18, 17, 17, 0.62) 14px); }
+  .stage.ig-open .ig-chip::after { right: -14px; background: radial-gradient(circle at 100% 0, transparent 13.5px, rgba(18, 17, 17, 0.62) 14px); }
+  .ig-chip .ig-x { display: none; width: 14px; height: 14px; margin-left: 2px; color: rgba(244, 240, 238, 0.8); }
+  .stage.ig-open .ig-chip .ig-x { display: block; }
   /* A sheet from the bottom (show mode, the setlist) takes the panel's place while open. */
   .stage:is(.show-open, .set-open, .eye-open) .app-side, .in-tour .stage.is-seat:is(.show-open, .set-open, .eye-open) .app-side { opacity: 0; pointer-events: none; }
   .tools .sq { width: 42px; height: 42px; }
@@ -1540,9 +1557,9 @@ input, select, textarea { border-radius: 0; }
 .dock-b:focus-visible { outline: none; }
 .dock-b:focus-visible .dock-ic { box-shadow: 0 0 0 2px var(--coral); }
 .dock-b:active { transform: scale(.94); }
-.dock-ic { position: relative; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: rgba(255, 255, 255, 0.12); color: #fff; transition: background .15s, color .15s, box-shadow .15s; }
+.dock-ic { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: rgba(255, 255, 255, 0.12); color: #fff; transition: background .15s, color .15s, box-shadow .15s; }
 .dock-ic > svg { width: 22px; height: 22px; }
-.dock-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11.5px/1.15 var(--font); letter-spacing: 0.01em; color: rgba(244, 240, 238, 0.92); }
+.dock-t { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11.5px/1.15 var(--font); letter-spacing: 0.01em; color: rgba(244, 240, 238, 0.92); }
 .dock-ic .chat-badge { top: -5px; right: -5px; }
 .dock-b:is(.is-on, [aria-pressed="true"], [aria-expanded="true"]) .dock-ic { background: #fff; color: var(--coral); }
 .dock-b.is-capture .dock-ic { background: var(--coral); color: #fff; }
@@ -1616,6 +1633,7 @@ input, select, textarea { border-radius: 0; }
 .num-sheet { width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .num-sheet.is-in { animation: num-up .22s ease-out; }
 @keyframes num-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes ig-down { from { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .num-sheet.is-in { animation: none; } }
 .num-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .app-side .num-head b { font-size: 16px; font-weight: 700; }
@@ -1629,7 +1647,7 @@ input, select, textarea { border-radius: 0; }
 .num-sheet .link { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .num-sheet .link:hover { color: var(--coral); }
 .num-done { flex: none; height: 34px; padding: 0 16px; font-size: 13px; }
-#num-title:focus, #ig-title:focus { outline: none; }
+#num-title:focus { outline: none; }
 
 /* ---------- admin: the review queue ---------- */
 .review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: var(--s4); }

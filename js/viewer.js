@@ -351,6 +351,7 @@ export function paintViewer() {
   $('#app-chip').className = `app-chip${open || state.tour ? ' is-open' : ''}`;
   document.body.classList.toggle('in-tour', !!state.tour);
   $('#ig-chip').hidden = !state.tour;
+  if (!state.tour) { const ig = $('#ig-panel'); if (ig) { ig.hidden = true; ig.innerHTML = ''; } $('#stage').classList.remove('ig-open'); }
   $('#app-side').classList.remove('is-mini');
   if (state.tour) { paintTour(); return; }
   $('#app-side').innerHTML = e.demo ? `
@@ -603,7 +604,6 @@ export function bindViewer() {
     if (act === 'next') tourNext();
     if (act === 'capture') capture();
     if (act === 'numopen' || act === 'numclose') { state.tour.igOpen = false; setNumOpen(act === 'numopen'); }
-    if (act === 'igclose') { state.tour.igOpen = false; paintTour(); $('#ig-chip')?.focus(); }
     if (act === 'mini') { state.tour.mini = !state.tour.mini; paintTour(); $('#app-side [data-tour="mini"]')?.focus(); }
     if (act === 'prev') tourBack();
     if (act === 'fanclear') clearFan();
@@ -615,6 +615,7 @@ export function bindViewer() {
     if (act === 'back') state.scene?.backToOverview();
   });
   bindMates($('#app-side'), { pass: matesPass, repaint: paintViewer });
+  bindMates($('#ig-panel'), { pass: matesPass, repaint: paintViewer });
   bindCompare({ repaint: () => { syncCompareBtn(); state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); if (state.viewing || state.peek) fillSeatCard(state.viewing || state.peek); } });
   bindShow();
   bindSetlist();
@@ -844,14 +845,27 @@ function numberingControls(p, s) {
     </button>`;
 }
 
-// Add Instagram, on a phone: the fan's own Instagram on their seat and the fans of their
-// category who show theirs, over the panel. Only a paid pass has them.
+// Add Instagram, on a phone: a tab that opens from the button at the top, the way a browser's
+// open tab runs into its page. In it the fan's own Instagram on their seat and the fans of their
+// category who show theirs, in a list that scrolls. The card at the foot steps aside meanwhile.
 function igSheet(p) {
-  const m = matesBlock(p, { cats: state.venue.catById });
-  return `<div class="num-sheet ig-sheet" role="group" aria-labelledby="ig-title">
-      <div class="num-head"><b id="ig-title" tabindex="-1">Instagram</b><button class="btn btn-coral btn-sm num-done" type="button" data-tour="igclose">Done</button></div>
-      ${m || '<p class="fine">Instagram on your seat comes with a paid 3D pass. Add yours, then find the fans sitting in your category.</p>'}
-    </div>`;
+  return matesBlock(p, { cats: state.venue.catById })
+    || '<p class="fine">Instagram on your seat comes with a paid 3D pass. Add yours, then find the fans sitting in your category.</p>';
+}
+function paintIg(p, on) {
+  const box = $('#ig-panel'), chip = $('#ig-chip'), stage = $('#stage');
+  stage?.classList.toggle('ig-open', on);
+  chip?.setAttribute('aria-expanded', String(on));
+  if (!box) return;
+  box.hidden = !on;
+  if (!on) { box.innerHTML = ''; return; }
+  box.innerHTML = igSheet(p);
+  // Right under the button, so the two read as one tab.
+  if (chip && stage) box.style.top = `${Math.round(chip.getBoundingClientRect().bottom - stage.getBoundingClientRect().top)}px`;
+  fillMatesList(box, {
+    passId: p.id, fans: (mates.data?.fans || []).filter(f => !f.mine),
+    blockOf: id => seatOf(id)?.secName, onOpen: f => { state.tour.igOpen = false; showFanOnMap(f); },
+  });
 }
 
 // The choices, shown in the panel in place of the step while the fan sets them.
@@ -874,16 +888,16 @@ function numberingSheet(p, s) {
     </div>`;
 }
 
-// What the view from the seat rests on: the block is the promoter's, the row and number
-// inside it are counted the way the venue confirmed, the fan set, or our estimate.
+// What the view from the seat rests on, in a line: the seat may not be exactly where it shows,
+// since promoters move seats on the day, and the choices under it (numberingControls) try the
+// likely other places. A seat the fan set or tapped themselves says so instead.
 function seatNote(p, s) {
   const v = state.venue, how = numberingSource(v, p);
   if (s.standing || how === 'pick') return '';
-  // A show whose plan we have not modelled sits in a stand-in hall: its block is ours too.
-  const block = REAL_KEYS.includes(v.key) ? 'Your block is from the promoter’s plan.' : 'This hall is a stand-in until we model the promoter’s plan, so your block is our estimate too.';
-  const text = how === 'event' ? `Rows and seats are counted the way ${v.place.name} numbers them.`
-    : how === 'fan' ? `${block} The row and seat follow the numbering you set.`
-      : `${block} The row and seat inside it are our estimate.`;
+  const text = how === 'fan' ? 'Your seat follows the numbering you set. Promoters sometimes move seats on the day, so you can change it below.'
+    // A show whose plan we have not modelled sits in a stand-in hall: its block is ours too.
+    : !REAL_KEYS.includes(v.key) ? 'This hall is a stand-in for now, so your seat here is an estimate. Promoters also move seats on the day: try a few likely positions below.'
+      : 'Your seat here may not be 100% exact: promoters sometimes move seats on the day. Try a few likely positions below.';
   return `<p class="fine seat-note">${esc(text)}</p>`;
 }
 
@@ -990,7 +1004,6 @@ function bindTabs() {
     t.mini = false;
     t.igOpen = !t.igOpen;
     paintTour();
-    if (t.igOpen) $('#ig-title')?.focus();
   });
   $('#t-capture')?.addEventListener('click', () => { if (state.tour && state.scene?.mode !== 'seat') sitFor('capture'); else capture(); });
   document.addEventListener('atv:sit', e => sitFor(e.detail));
@@ -1056,18 +1069,7 @@ function paintTour() {
   if (!p || !s) return;
   const cat = v.catById[p.cat], step = state.tour.step, e = v.meta;
   syncCapture();
-  $('#ig-chip')?.setAttribute('aria-expanded', String(!!state.tour.igOpen));
-  if (state.tour.igOpen && !state.tour.fan && !state.tour.fanBlock) {
-    $('#app-side').classList.remove('is-mini');
-    $('#app-side').innerHTML = igSheet(p);
-    fillMatesList($('#app-side'), {
-      passId: p.id, fans: (mates.data?.fans || []).filter(f => !f.mine),
-      blockOf: id => seatOf(id)?.secName, onOpen: f => { state.tour.igOpen = false; showFanOnMap(f); },
-    });
-    renderCats();
-    state.scene?.setMine(markedIds());
-    return;
-  }
+  paintIg(p, !!state.tour.igOpen && !state.tour.fan && !state.tour.fanBlock);
   if (state.tour.numOpen && step >= 2 && !state.tour.picking && !s.standing) {
     $('#app-side').classList.remove('is-mini');
     $('#app-side').innerHTML = numberingSheet(p, s);
@@ -1113,7 +1115,7 @@ function paintTour() {
       <p class="fine"><b>${esc(t.fan.name)}</b> sits in ${esc(seatText(seatOf(t.fan.seat) || s))}. They light up green in the crowd.</p>
       <div class="row-btns"><button class="btn btn-coral btn-sm" type="button" data-tour="fanclear">Back to my view ${icon('i-seat')}</button></div>`
       : `
-      <h2>Your view</h2>
+      <h2 class="tour-view-h">Your view</h2>
       <p><b>${esc(seatText(s))}</b>, ${esc(cat.name)}. Drag to look round.</p>
       ${seatNote(p, s)}
       ${numberingControls(p, s)}
@@ -1121,9 +1123,10 @@ function paintTour() {
         <button class="tour-act is-capture" type="button" data-tour="capture">${icon('i-camera')}<b>Capture this moment</b><span>Photo or video of your view</span></button>
         <button class="tour-act" type="button" data-tour="again">${icon('i-venue')}<b>See the whole venue</b><span>Take the tour again</span></button>
       </div>`;
-  // Seat mates (the Instagram profile on the seat) at the end of the tour, in the seat.
-  const matesHtml = step === 3 || t.fanBlock ? matesBlock(p, { cats: v.catById, compact: !!t.fanBlock }) : '';
-  // On a phone the tools come first in the seat, then Your view and the seat's position (css hides them on a computer).
+  // Seat mates (the Instagram profile on the seat) at the end of the tour, in the seat; on a phone
+  // they are in the Add Instagram tab instead (paintIg).
+  const matesHtml = (step === 3 && WIDE?.matches) || t.fanBlock ? matesBlock(p, { cats: v.catById, compact: !!t.fanBlock }) : '';
+  // On a phone the tools come first in the seat, then the note on the seat's position and its choices (css hides the tools on a computer).
   const dockHtml = step === 3 && !t.fan && !t.fanBlock ? dock(SEAT_TOOLS, p) : '';
   $('#app-side').innerHTML = `${bar}${dockHtml}${body}${matesHtml}`;
   syncDock();
