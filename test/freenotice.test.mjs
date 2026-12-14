@@ -52,6 +52,6 @@ test('nothing happens without a mailer, a database or a list', async () => {
 
 test('the email says how to open a pass, in text and HTML', () => {
   const m = freeAccessEmail({ origin: 'https://atvents.com' });
-  for (const part of [m.text, m.html]) assert.match(part, /Open free/);
+  for (const part of [m.text, m.html]) assert.match(part, /Buka gratis|Open free/);
   assert.doesNotMatch(m.html, /<script/i);
 });
