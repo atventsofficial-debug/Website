@@ -1,5 +1,6 @@
 // Each show's look in 3D: the colours of its moving beams, the wash on the stage, the glow
-// behind it, the screens' own colours under the poster, and the accent on the LED bands.
+// behind it, the screens' own colours under the poster, and the accent on the LED bands
+// (and, with `bandBg`, the bands' own colour).
 // Taken from the tour's artwork, so the venue on the night reads like the show's poster.
 // An event names its theme (`theme` in events.js); anything else gets the house look.
 export const THEMES = {
@@ -10,8 +11,9 @@ export const THEMES = {
   gnr: { beams: ['#ff2a14', '#ffb21e', '#fff0d2'], wash: '#ffd08a', glow: '#ff3a12', screen: { a: '#140403', b: '#8f1c0c', c: '#ffcf6b' }, band: '#e0a526', seat: '#8f1c0c' },
   // My Chemical Romance: black, blood red and stark white.
   mcr: { beams: ['#ffffff', '#d0102a', '#f0f0f0'], wash: '#f4f4f4', glow: '#b8001c', screen: { a: '#050505', b: '#4c0812', c: '#f5f5f5' }, band: '#d0102a', seat: '#1c1c1f' },
-  // BTS ARIRANG: black and white with one red.
-  bts: { beams: ['#ffffff', '#e0102f', '#f2f2f2'], wash: '#f6f6f6', glow: '#c8102e', screen: { a: '#050505', b: '#5a0a16', c: '#f5f5f5' }, band: '#d4142f', seat: '#b5122c' },
+  // BTS ARIRANG at GBK: ARMY purple, the LED boards round the stadium and the stage lights
+  // alike (`bandBg`: the boards' own colour behind the words, where a theme has one).
+  bts: { beams: ['#b57cff', '#7a2cff', '#eadcff'], wash: '#d2b8ff', glow: '#8a3dff', screen: { a: '#0b0616', b: '#3b1672', c: '#efe6ff' }, band: '#c9a2ff', bandBg: '#2a0a5c', seat: '#b5122c' },
   // BIGBANG XX: COSMOS: sepia, khaki and old gold.
   bigbang: { beams: ['#f3e6c4', '#c9a86a', '#ffffff'], wash: '#f0dfb8', glow: '#b08a4a', screen: { a: '#0a0906', b: '#4a3e26', c: '#e6dcc4' }, band: '#c9a25a', seat: '#7d6a46' },
   // ENHYPEN Blood Saga: deep teal and bronze.
