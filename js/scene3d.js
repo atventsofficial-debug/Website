@@ -30,6 +30,11 @@ const eyeLift = (seat, cm = EYE_REF_CM, up = false) => {
   return seat.standing || up ? (SEATED_EYE + STAND_LIFT) * f : HIP_SEATED + (SEATED_EYE - HIP_SEATED) * f;
 };
 const MAP_FOV = 42;
+// Frame pacing on a phone or tablet (frame): a scene nobody has touched for IDLE_MS runs at
+// IDLE_FPS, and one blurred behind the buy popup at BACKDROP_FPS and BACKDROP_RATIO.
+const IDLE_MS = 2500, IDLE_FPS = 30;
+const BACKDROP_FPS = 15, BACKDROP_RATIO = 0.5;
+const INPUTS = ['pointerdown', 'pointermove', 'wheel', 'keydown'];
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
 const MAP = {
@@ -111,6 +116,7 @@ export class SeatScene {
     this.lens = { at: 0, to: 0 };   // see setShift
     this.frameGap = 1000 / fps;
     this.lastFrame = 0;
+    this.lastInput = 0;
     this.ready = false;
     this.running = false;
 
@@ -304,10 +310,8 @@ export class SeatScene {
     }
     if (this.disposed || !this.scene) return;
     if (this.pendingRatio) {
-      this.renderer.setPixelRatio(this.pendingRatio);
-      this.composer?.setPixelRatio(this.pendingRatio);
+      this._setRatio(this.pendingRatio);
       this.pendingRatio = 0;
-      this.resize();
     }
     this.ready = true;
   }
@@ -453,21 +457,21 @@ export class SeatScene {
       this.lensPass.uniforms.uTaps.value = lv === 2 ? 20 : 10;
     }
     if (defer) { this.pendingRatio = ratio; return; }
-    this.renderer.setPixelRatio(ratio);
-    this.composer?.setPixelRatio(ratio);
-    this.resize();
+    this._setRatio(ratio);
   }
 
-  _watchPerf(dt) {
-    if (this.qualityMode !== 'auto' || this.level === 0 || this.anim) return;
+  // `gap`: the interval this frame aimed for (frame), so the slower pace of a still or
+  // blurred scene is never taken for a slow device.
+  _watchPerf(dt, gap) {
+    if (this.qualityMode !== 'auto' || this.level === 0 || this.anim || this.backdrop) return;
     const p = this.perf;
     p.frames++;
     if (p.frames < 30) return;
-    p.time += dt;
+    p.time += dt / (gap / 1000);
     if (p.frames < 120) return;
     const avg = p.time / (p.frames - 30);
     // Step down when frames run 30% over the target interval.
-    if (avg > 1.3 * this.frameGap / 1000) { this.level--; this._applyQuality({ defer: true }); this._compile(); }
+    if (avg > 1.3) { this.level--; this._applyQuality({ defer: true }); this._compile(); }
     this.perf = { frames: 0, time: 0, checks: p.checks + 1 };
     if (this.perf.checks > 3) this.qualityMode = 'settled';
   }
@@ -1077,6 +1081,10 @@ export class SeatScene {
       e.preventDefault();
       this.zoomSeatView(e.deltaY * 0.03);
     };
+    // Any touch, drag, wheel or key anywhere on the page (the canvas, or a slider or button
+    // that moves the camera) brings a phone's scene back to full pace (frame, IDLE_MS).
+    const onInput = () => { this.lastInput = performance.now(); };
+    for (const t of INPUTS) window.addEventListener(t, onInput, { passive: true, capture: true });
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
@@ -1088,6 +1096,7 @@ export class SeatScene {
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointerleave', onLeave);
       el.removeEventListener('wheel', onWheel);
+      for (const t of INPUTS) window.removeEventListener(t, onInput, { capture: true });
     };
   }
 
@@ -1138,7 +1147,7 @@ export class SeatScene {
     if (on) {
       if (u) { this._liteAO ??= u.uAO.value; u.uAO.value = 0; }
       if (this.renderer.shadowMap.enabled) this.renderer.shadowMap.autoUpdate = false;
-      const r = this.renderer.getPixelRatio();
+      const r = this.wantRatio ?? this.renderer.getPixelRatio();
       if (this._liteRatio == null && r > 1.01 && !this.pendingRatio) {
         this._liteRatio = r;
         this._setRatio(Math.max(1, r * 0.67));
@@ -1149,10 +1158,25 @@ export class SeatScene {
     if (u && this._liteAO != null) { u.uAO.value = this._liteAO; this._liteAO = null; }
     this.renderer.shadowMap.autoUpdate = true;
   }
+  // `r` is the ratio the scene wants; behind the buy popup it draws at BACKDROP_RATIO at
+  // most (_backdrop), and gets `r` back when the popup goes.
   _setRatio(r) {
-    this.renderer.setPixelRatio(r);
-    this.composer?.setPixelRatio(r);
+    this.wantRatio = r;
+    const use = this.backdrop ? Math.min(r, BACKDROP_RATIO) : r;
+    this.renderer.setPixelRatio(use);
+    this.composer?.setPixelRatio(use);
     this.resize();
+  }
+
+  // Behind the buy popup (html.has-buy, js/pages.js openBuy) the venue is blurred and
+  // dimmed (styles.css): no detail shows through, so it draws BACKDROP_FPS times a second at
+  // a low resolution, and the browser blurs far fewer and smaller frames. That keeps a phone
+  // cool and the form quick to type in while the fan fills it in. Checked every frame, so it
+  // follows the popup whichever way it comes and goes.
+  _backdrop(on) {
+    if (on === !!this.backdrop) return;
+    this.backdrop = on;
+    if (this.wantRatio) this._setRatio(this.wantRatio);
   }
 
   flyToSeat(seat, { quick = false } = {}) {
@@ -1707,8 +1731,14 @@ export class SeatScene {
 
   frame(now) {
     if (!this.scene || !this.ready) return;
+    this._backdrop(document.documentElement.classList.contains('has-buy'));
     // Skip display refreshes beyond the frame-rate cap (120 Hz screens, the 30 fps hero).
-    if (now - this.lastFrame < this.frameGap - 4) return;
+    // On a phone or tablet a scene left alone (no touch for IDLE_MS, no camera flight) runs
+    // at IDLE_FPS: the crowd and the lights still move, at half the work and heat.
+    let gap = this.frameGap;
+    if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
+    else if (this.small && !this.anim && now - this.lastInput > IDLE_MS) gap = Math.max(gap, 1000 / IDLE_FPS);
+    if (now - this.lastFrame < gap - 4) return;
     this.lastFrame = now;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const time = this.clock.elapsedTime;
@@ -1793,6 +1823,6 @@ export class SeatScene {
       if (this.mode === 'overview') this._declutter();
     }
     if (!this.shown) { this.shown = true; this.container.classList.add('scene-ready'); }
-    this._watchPerf(dt);
+    this._watchPerf(dt, gap);
   }
 }

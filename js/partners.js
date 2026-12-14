@@ -3,7 +3,7 @@
 import { VENUE_KEYS, venueInfo, seatCount } from './layouts.js';
 import { DEMOS, getEvent } from './events.js';
 import { USES, PLANS, FAQ_PARTNERS, faqHtml, brandText } from './content.js';
-import { dotMap } from './pages.js';
+import { dotMap, fillDots } from './pages.js';
 import { checkLead } from './rules.js';
 import { $, esc, icon, state } from './ui.js';
 
@@ -26,9 +26,9 @@ export function renderPartners() {
 
   $('#partner-use-list').innerHTML = USES.map(u => `<li><span class="feat-ic">${icon(u.ic)}</span><h3>${esc(u.title)}</h3><p>${esc(u.text)}</p></li>`).join('');
 
-  // The seat maps need every seat of nine venues laid out: about a second and a half of a
-  // phone's CPU, which held up the whole page. The cards go in with an empty map of the same
-  // size, and each map is drawn when its card nears the screen, one per idle moment.
+  // The seat maps come from the build's plan files (pages.js dotMap, fillDots): laid out on
+  // the phone they took about a second and a half of its CPU. The cards go in with an empty
+  // map of the same size, and each map is fetched when its card nears the screen.
   $('#partner-demos').innerHTML = DEMOS.map((d, i) => {
     return `<a class="venue" href="#demo-${d.venue}">
       <svg class="tpl-map" viewBox="0 0 400 300" aria-hidden="true" data-demo="${esc(d.id)}"></svg>
@@ -45,7 +45,11 @@ export function renderPartners() {
     for (const en of list) {
       if (!en.isIntersecting) continue;
       seen.unobserve(en.target);
-      idle(() => { en.target.outerHTML = dotMap(getEvent(en.target.dataset.demo)); });
+      idle(() => {
+        const v = getEvent(en.target.dataset.demo);
+        en.target.outerHTML = dotMap(v);
+        fillDots(document, v);
+      });
     }
   }, { rootMargin: '400px 0px' });
   document.querySelectorAll('#partner-demos svg[data-demo]').forEach(m => seen.observe(m));
