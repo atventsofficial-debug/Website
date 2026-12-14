@@ -3641,7 +3641,7 @@ function flipUpSeat() {
 // `lite` (phones): the stadium shell with a three-point profile and no stem, about a third
 // of the triangles. Tens of thousands of seats are drawn, most under a person, so on a
 // phone the difference is felt in every frame and not seen.
-// `far`: a stadium shell for a whole-bowl view on a phone, where a seat is a few pixels: the
+// `far`: a stadium shell for the light mode, where a seat is mostly hidden by its sitter: the
 // pan and the back as flat cards (6 triangles against the lite shell's 28). Shells only.
 export function seatGeometry(style, { lite = false, far = false } = {}) {
   if (style === 'flipup') return flipUpSeat();
