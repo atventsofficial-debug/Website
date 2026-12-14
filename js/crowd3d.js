@@ -664,17 +664,34 @@ export class Crowd {
     } else {
       for (let k = 0; k < this.n; k++) if (!near[k]) mid.push(k);
     }
+    // Who may be a dot: from above, everyone in the lightest figure; from a seat, those
+    // further than `dotR` from it (focusOn). They go last in the lightest figure's list and
+    // also fill the dots, so a switch (setDots, as the camera zooms) only changes how many
+    // of the lightest figures draw and whether the dots show.
+    let dots = far;
+    if (this.dot && this.dotEye) {
+      const M = this.data.matrix, e = this.dotEye, r2 = this.dotR * this.dotR, close = [];
+      dots = [];
+      for (const k of far) {
+        const o = k * 16, dx = M[o + 12] - e.x, dz = M[o + 14] - e.z;
+        (dx * dx + dz * dz > r2 ? dots : close).push(k);
+      }
+      far = close.concat(dots);
+    }
     this._fill(this.far, mid);
     this._fill(this.tiny, far);
-    // The dots hold the same people as the lightest figure, so a switch between them
-    // (setDots, as the camera zooms) is only a change of which one shows.
-    this._fill(this.dot, this.midSlots ? [] : far);
+    this._fill(this.dot, this.dot ? dots : []);
+    this.tinyAll = far.length;
+    this.tinyClose = far.length - (this.dot ? dots.length : 0);
     this._showFar();
   }
 
   _showFar() {
     const asDots = !!this.dot && this.dotsOn && this.dot.count > 0;
-    if (this.tiny) this.tiny.visible = this.visible && !asDots && this.tiny.count > 0;
+    if (this.tiny) {
+      this.tiny.count = asDots ? this.tinyClose : this.tinyAll;
+      this.tiny.visible = this.visible && this.tiny.count > 0;
+    }
     if (this.dot) this.dot.visible = this.visible && asDots;
   }
 
@@ -692,9 +709,12 @@ export class Crowd {
   // lightest for everyone else. `look`: where the camera will face. Null brings everyone
   // back to the overview's figures.
   // around: a 360° photo, where the people beside and behind you are part of the picture.
-  focusOn(eye, look = null, radius = 24, max = 900, around = false) {
-    if (!this.far) { this.pendingFocus = [eye, look, radius, max, around]; return; }
+  // `dotR`: with dots (a phone), people further than this from the seat may be dots.
+  focusOn(eye, look = null, radius = 24, max = 900, around = false, dotR = 0) {
+    if (!this.far) { this.pendingFocus = [eye, look, radius, max, around, dotR]; return; }
     this.pendingFocus = null;
+    this.dotEye = eye && dotR ? eye.clone() : null;
+    this.dotR = dotR;
     // A new seat (or none): the people in front of the last one go back to their own height.
     this._restoreAhead();
     if (!eye) { this.nearSlots = []; this.midSlots = null; this.skip = null; this._assign(); if (this.near) this.near.visible = false; return; }

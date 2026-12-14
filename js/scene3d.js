@@ -30,9 +30,20 @@ const eyeLift = (seat, cm = EYE_REF_CM, up = false) => {
   return seat.standing || up ? (SEATED_EYE + STAND_LIFT) * f : HIP_SEATED + (SEATED_EYE - HIP_SEATED) * f;
 };
 const MAP_FOV = 42;
+// A tread's slab for a phone: the box without its underside and its back, which the row
+// behind always covers (8 triangles, not 12).
+const treadBox = () => {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const idx = g.index.array, keep = [];
+  // BoxGeometry's faces come in the order +x, -x, +y, -y, +z, -z, 6 indices each.
+  for (let f = 0; f < 6; f++) if (f !== 3 && f !== 4) keep.push(...idx.slice(f * 6, f * 6 + 6));
+  g.setIndex(keep);
+  g.clearGroups();
+  return g;
+};
 // A scene blurred behind the buy popup draws at BACKDROP_FPS and BACKDROP_RATIO (frame).
 // Elsewhere it keeps its full pace: a capped 30 fps read as stutter on phones.
-const DOT_PX_ON = 6, DOT_PX_OFF = 7.5;
+const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 10;
 const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
@@ -160,10 +171,11 @@ export class SeatScene {
     this.showCrowd = true;
 
     this.qualityMode = quality;
-    // Phones and tablets start a level lower: shadows at full size and the reflections cost
+    // Phones and tablets, iPhones included, start in the light mode (level 0): no shadows,
+    // reflections, glow or lens passes. Those cost a phone more than its picture gains, and
     // more graphics memory than an in-app browser (Instagram's, say) gives a page.
     const small = quality === 'auto' && this.small;
-    this.level = Math.min(maxLevel, quality === 'low' ? 0 : quality === 'medium' || small ? 1 : 2);
+    this.level = Math.min(maxLevel, quality === 'low' || small ? 0 : quality === 'medium' ? 1 : 2);
     this.perf = { frames: 0, time: 0, checks: 0 };
     this._applyQuality();
 
@@ -328,10 +340,6 @@ export class SeatScene {
         m.dispose();
       });
     });
-    // The seat shape not in use at the time (_crowdDots) is not in the scene.
-    this.seatGeo?.dispose();
-    this.seatFar?.dispose();
-    this.seatGeo = this.seatFar = null;
     this.scene = null;
   }
 
@@ -412,7 +420,9 @@ export class SeatScene {
   _applyQuality({ defer = false } = {}) {
     const dpr = window.devicePixelRatio || 1;
     const lv = this.level;
-    const ratio = lv === 2 ? Math.min(dpr, 1.5) : lv === 1 ? Math.min(dpr, 1.25) : 1;
+    // A phone's light mode keeps the sharpness of level 1: its screens are dense enough that
+    // a ratio of 1 reads as blurry, and the light mode's savings are in its geometry.
+    const ratio = lv === 2 ? Math.min(dpr, 1.5) : lv === 1 || this.small ? Math.min(dpr, 1.25) : 1;
     const shadows = lv >= 1;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
@@ -486,7 +496,8 @@ export class SeatScene {
     const seatMat = style === 'cinema'
       ? new THREE.MeshPhysicalMaterial({ roughness: 0.85, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ff8a8a') })
       : new THREE.MeshStandardMaterial({ roughness: style === 'shell' ? 0.38 : style === 'flipup' ? 0.5 : 0.82, metalness: 0.0, vertexColors: style === 'flipup' });
-    const seatGeo = seatGeometry(style, { lite: this.small });
+    // A phone draws stadium shells as flat cards (pan and back) wherever it looks from.
+    const seatGeo = seatGeometry(style, { lite: this.small, far: this.small });
     // Standing spots are floor markers only while the crowd is hidden (to show the plan); with
     // people on the floor it stays bare, as a festival floor is. They still pick either way.
     // Flip-up seats keep their pan folded up when nobody sits there.
@@ -513,9 +524,6 @@ export class SeatScene {
     };
     seatMat.customProgramCacheKey = () => `atv-seat-${style}`;
     this.seatMesh = new THREE.InstancedMesh(seatGeo, seatMat, n);
-    // Swapped in with the crowd's dots (_crowdDots).
-    this.seatGeo = seatGeo;
-    this.seatFar = this.small && style === 'shell' && n > Crowd.BIG ? seatGeometry(style, { far: true }) : null;
     this.seatMesh.receiveShadow = true;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     // A standing spot is the seat squashed flat: a coloured floor marker that still picks.
@@ -548,7 +556,7 @@ export class SeatScene {
         stepMat.normalMap = concreteNormalMap();
         stepMat.normalScale.set(0.5, 0.5);
       }
-      const steps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stepMat, raised.length);
+      const steps = new THREE.InstancedMesh(this.small ? treadBox() : new THREE.BoxGeometry(1, 1, 1), stepMat, raised.length);
       if (venue.kind !== 'cinema') { this.steps = steps; this.stepSeat = raised; }
       raised.forEach((i, k) => {
         const s = seats[i];
@@ -1205,7 +1213,11 @@ export class SeatScene {
     const eye = seatBase.clone().addScaledVector(fwd, -0.05).add(new THREE.Vector3(0, eyeLift(seat, this.eyeOpts?.me, this.standUp), 0));
     this._eyeTo = null;
     // The people around the seat get their detailed figures before the camera gets there.
-    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : 14, this.level === 2 ? 900 : 320);
+    // A phone details only the nearest people; from about DOT_PX_SEAT tall at the seat's field
+    // of view outward, the far stands are dots (_crowdDots).
+    const h = this.container.clientHeight || 1;
+    const dotR = this.small ? 1.7 * h / (2 * Math.tan(THREE.MathUtils.degToRad(SEAT_FOV) / 2) * DOT_PX_SEAT) : 0;
+    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : this.small ? 10 : 14, this.level === 2 ? 900 : this.small ? 160 : 320, false, dotR);
 
     const start = this.camera.position.clone();
     const startAng = this._currentAngles();
@@ -1749,12 +1761,13 @@ export class SeatScene {
   }
 
   // On a phone, a whole-stadium overview shows its people a few pixels tall: there they are
-  // drawn as dots (Crowd.setDots), 6 vertices each instead of 33+, and the seats as flat cards. The bodies come back once
+  // drawn as dots (Crowd.setDots), 6 vertices each instead of 33+. The bodies come back once
   // the nearest people would stand more than DOT_PX_OFF tall, and always from a seat.
   _crowdDots() {
     const p = this.people;
     if (!p?.dot) return;
-    let on = false;
+    // From a seat the dots are only the far stands (focusOn's dotR), until the view zooms in.
+    let on = this.mode !== 'overview' && !!p.dotEye && this.camera.fov > SEAT_FOV * 0.8;
     if (this.mode === 'overview') {
       const h = this.container.clientHeight || 1;
       const d = Math.max(1, this.camera.position.distanceTo(this.controls.target) - this.crowdReach);
@@ -1762,10 +1775,6 @@ export class SeatScene {
       on = px < (p.dotsOn ? DOT_PX_OFF : DOT_PX_ON);
     }
     p.setDots(on);
-    if (this.seatFar) {
-      const geo = on ? this.seatFar : this.seatGeo;
-      if (this.seatMesh.geometry !== geo) this.seatMesh.geometry = geo;
-    }
   }
 
   frame(now) {
