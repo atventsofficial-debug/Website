@@ -719,7 +719,8 @@ export class SeatScene {
       if (this.floorNamed?.has(a.code)) continue;
       const el = document.createElement('div');
       el.className = 'sec-tag';
-      el.textContent = a.code.replace(/^(RS|CS)-/, '$1 ').replace(/^VIP-/, 'VIP ').replace(/^FA-/, 'FA ');
+      // GBK's zones are Z1 to Z12 (Z4A, Z4B in the upper tier) in seat ids; the tag says 4B, as the ticket.
+      el.textContent = a.code.replace(/^(RS|CS)-/, '$1 ').replace(/^VIP-/, 'VIP ').replace(/^FA-/, 'FA ').replace(/^Z(?=\d)/, '');
       const obj = new CSS2DObject(el);
       obj.position.set(a.x / a.n, a.y + 1.6, a.z / a.n);
       obj.userData.code = a.code;

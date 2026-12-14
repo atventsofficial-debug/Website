@@ -362,7 +362,7 @@ function openSheet() {
       urls = [vurl];
       files = { share: video };
       // What WhatsApp, X and the like post with it; Instagram takes the file alone.
-      const where = ticket || (seat.standing ? seat.secName : `Row ${seat.row}, Seat ${seat.num}`);
+      const where = ticket || (seat.standing ? seat.secName : `Row ${seat.rowName || seat.row}, Seat ${seat.num}`);
       text = `I'm going to ${e.title}! ${where}. Where are you sitting? ${location.origin}/#event-${e.id}`;
       // The preview: the video itself, muted until the fan turns the sound on, over its cover
       // frame until its first frame is in. If this browser cannot play what it recorded, the

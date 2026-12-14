@@ -53,9 +53,10 @@ export function parseLabel(label) {
 
 // ---------------------------------------------------------------- the seat in the model
 
-// Words a ticket puts before its values, which the model's names do not share.
+// Words a ticket puts before its values, which the model's names do not share, and the floor's
+// category words, which a fan may type before the block letter ("PF D", "VIP B").
 const norm = v => String(v ?? '').toUpperCase()
-  .replace(/\b(SECTION|SECTOR|SEKTOR|SEC|ZONE|ZONA|BLOCK|BLOK|ROW|BARIS|SEAT|KURSI|NO|NOMOR|DOOR|PINTU|GATE)\b\.?/g, '')
+  .replace(/\b(SECTION|SECTOR|SEKTOR|SEC|ZONE|ZONA|BLOCK|BLOK|ROW|BARIS|SEAT|KURSI|NO|NOMOR|DOOR|PINTU|GATE|PF|PLATINUM|FLOOR|VIP|PACKAGE|PAKET)\b\.?/g, '')
   .replace(/[^A-Z0-9]/g, '');
 const numIn = v => { const m = /\d+/.exec(String(v ?? '')); return m ? Number(m[0]) : NaN; };
 // A row as a number: 'A' is 1, 'Z' 26, 'AA' 27; a number is itself.
@@ -71,16 +72,10 @@ const middle = list => list[Math.floor((list.length - 1) / 2)];
 const share = (x, lo, hi) => (hi > lo ? Math.min(1, Math.max(0, (x - lo) / (hi - lo))) : 0);
 const pickShare = (list, f) => list[Math.round(f * (list.length - 1))];
 
-// Sections in the order they run round the venue's centre, from the angle `from` (degrees,
-// from +x towards +z), each placed at the middle of its seats (`at`, set by matchSeat).
-function aroundFrom(secs, from) {
-  const turn = s => (((Math.atan2(s.at[1], s.at[0]) * 180 / Math.PI - from) % 360) + 360) % 360;
-  return [...secs].sort((a, b) => turn(a) - turn(b));
-}
-
-// The section: the one the ticket names, by its code or name; a zone number among the
-// category's numbered sections, by share when the venue says how many zones it has, or else
-// the nearest number; a block letter at the end of a name ("A" is VIP Package A); or else the
+// The section: the one the ticket names, by its code or name ("11" is Zone 11, "4B" Zone 4B);
+// for a bare zone number where the zone comes in halves, its first half ("4" is Zone 4A); the
+// zone or section with the nearest number; a block letter at the end of a name ("A" is VIP
+// Package A); a zone written with others ("ZONE 7B / 8A") by the first one named; or else the
 // middle one of the category.
 function matchSection(secs, typed, spec) {
   const key = norm(typed);
@@ -89,14 +84,19 @@ function matchSection(secs, typed, spec) {
     const exact = secs.find(s => norm(s.sec) === key || norm(s.secName) === key);
     if (exact) return exact;
     const n = numIn(typed);
-    if (/^\d+[A-Z]?$/.test(key) && Number.isFinite(n)) {
-      const numbered = secs.filter(s => /\d+$/.test(s.secName)).sort((a, b) => natural(a.secName, b.secName));
-      // Zones run round the stadium: the sections in the same order, from where zone 1 starts.
-      if (numbered.length && spec?.zones) return pickShare(aroundFrom(numbered, spec.zoneFrom || 0), share(n, 1, spec.zones));
-      if (numbered.length) return numbered.reduce((best, s) => (Math.abs(numIn(s.secName.match(/\d+$/)[0]) - n) < Math.abs(numIn(best.secName.match(/\d+$/)[0]) - n) ? s : best));
+    const numbered = secs.filter(s => /\d+[A-Z]?$/.test(s.secName)).sort((a, b) => natural(a.secName, b.secName));
+    const noOf = s => numIn(s.secName.match(/(\d+)[A-Z]?$/)[1]);
+    if (/^\d+$/.test(key) && Number.isFinite(n) && numbered.length) {
+      const same = numbered.filter(s => noOf(s) === n);
+      if (same.length) return same[0];
+      return numbered.reduce((best, s) => (Math.abs(noOf(s) - n) < Math.abs(noOf(best) - n) ? s : best));
     }
     const ends = secs.filter(s => norm(s.sec).endsWith(key) || norm(s.secName).endsWith(key));
     if (ends.length === 1) return ends[0];
+    // "7B / 8A", "Zona 4 B": each zone named in turn, as written.
+    for (const tok of String(typed).toUpperCase().replace(/(\d)\s+([A-Z])\b/g, '$1$2').match(/\d+[A-Z]?/g) || []) {
+      if (tok !== key) { const hit = matchSection(secs, tok, spec); if (hit && norm(hit.secName).endsWith(tok)) return hit; }
+    }
   }
   return middle([...secs].sort((a, b) => natural(a.secName, b.secName)));
 }
@@ -116,20 +116,30 @@ function matchRow(rows, typed, range) {
   return rows.reduce((best, r) => (Math.abs(rowIndex(r) - i) < Math.abs(rowIndex(best) - i) ? r : best));
 }
 
-// The seat in the row: the number on the ticket; or at the same share of the row when the venue
-// says about how many seats its sections hold; or else the nearest number; or the middle seat.
-function matchNum(row, typed, most) {
+// The seat in the row: the number on the ticket. Where a model seat stands for more than one
+// real chair (layout `ticket.seatWidth`, a chair's width in metres), seat n is the one n chairs
+// along the row from its first seat, gaps and all; else the same number, the nearest, or the
+// middle seat.
+function matchNum(row, typed, chair) {
   const sorted = [...row].sort((a, b) => natural(a.num, b.num));
   const n = numIn(typed);
   if (!Number.isFinite(n)) return middle(sorted);
+  if (chair) {
+    const want = (n - 0.5) * chair;
+    let along = (sorted[0].width || chair) / 2, best = sorted[0], miss = Math.abs(along - want);
+    for (let k = 1; k < sorted.length; k++) {
+      along += Math.hypot(sorted[k].x - sorted[k - 1].x, sorted[k].z - sorted[k - 1].z);
+      if (Math.abs(along - want) < miss) { miss = Math.abs(along - want); best = sorted[k]; }
+    }
+    return best;
+  }
   const exact = sorted.find(s => String(s.num) === String(n));
-  if (exact && !most) return exact;
-  if (most) return pickShare(sorted, share(n, 1, most));
+  if (exact) return exact;
   return sorted.reduce((best, s) => (Math.abs(Number(s.num) - n) < Math.abs(Number(best.num) - n) ? s : best));
 }
 
 // The model seat nearest the ticket, in its category: `venue` has `seats` (layouts.js) and
-// maybe `ticket`, how the venue's tickets read (zones, row ranges, seats in a section). A
+// maybe `ticket`, how the venue's tickets read (row ranges, a chair's width). A
 // standing area puts the fan in its middle. Null only when the category has no seats.
 export function matchSeat(venue, cat, t) {
   const inCat = (venue?.seats || []).filter(s => s.cat === cat);
@@ -151,5 +161,5 @@ export function matchSeat(venue, cat, t) {
   const rows = [...new Set(pool.map(s => s.row))].sort((a, b) => rowIndex(a) - rowIndex(b) || natural(a, b));
   const range = spec?.rows?.[sec.sec] || spec?.rows?.[cat] || null;
   const row = matchRow(rows, c.row, range);
-  return matchNum(pool.filter(s => s.row === row), c.num, spec?.seats?.[cat] || 0);
+  return matchNum(pool.filter(s => s.row === row), c.num, spec?.seatWidth || 0);
 }

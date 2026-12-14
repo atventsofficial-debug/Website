@@ -964,7 +964,7 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
 }
 
 // A seat as a pass names it: as the fan typed it from their ticket, or else the model's seat.
-const seatText = s => (s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.row} · Seat ${s.num}`);
+const seatText = s => (s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.rowName || s.row} · Seat ${s.num}`);
 const passSeatText = (p, s) => p?.ticket || (s ? seatText(s) : '');
 const SEAT_FIELDS = ['cat', 'sec', 'door', 'row', 'num'];
 const seatIn = (eventId, seatId) => { const venue = getEvent(eventId), i = venue?.seatById.get(seatId); return i === undefined ? null : venue.seats[i]; };
@@ -1162,7 +1162,7 @@ function prefill(form, p) {
     form.cat.value = s.cat;
     fillSecs(form);
     // A pass from before tickets were typed names the model's seat.
-    const t = p.ticket ? parseLabel(p.ticket) : { sec: s.secName.replace(/^Section\s+/, ''), row: s.row, num: s.num };
+    const t = p.ticket ? parseLabel(p.ticket) : { sec: s.secName.replace(/^Section\s+/, ''), row: s.rowName || s.row, num: s.num };
     if (t && !s.standing) for (const k of ['sec', 'door', 'row', 'num']) form[k].value = t[k] || '';
     seatNote(form);
   }

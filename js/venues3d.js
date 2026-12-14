@@ -1588,7 +1588,9 @@ export function buildStadium(ctx, venue) {
   // dark sky with the city's glow, the pitch lit white from the roof. `venue.day` keeps the
   // afternoon match.
   const night = !show && !venue.day;
-  if (show) ctx.setAtmosphere({ house: '#2a2c33', live: '#040506', fogNear: [260, 220], fogFar: [900, 700], exposure: [1.0, 1.05] });
+  // GBK is drawn at its real size, half as big again as the other bowls.
+  const big = venue.arch === 'gbk';
+  if (show) ctx.setAtmosphere({ house: '#2a2c33', live: '#040506', fogNear: big ? [420, 360] : [260, 220], fogFar: big ? [1350, 1050] : [900, 700], exposure: [1.0, 1.05] });
   else if (night) ctx.setAtmosphere({ house: '#0a101c', live: '#060a12', fogNear: [260, 220], fogFar: [900, 760], exposure: [0.78, 1.1], sky: true });
   else ctx.setAtmosphere({ house: '#c9cdd3', live: '#9aa3b4', fogNear: [220, 200], fogFar: [700, 600], exposure: [1.0, 0.95], sky: true });
 
@@ -1598,7 +1600,7 @@ export function buildStadium(ctx, venue) {
   ctx.mood(hemi, 'intensity', show ? 1.15 : night ? 0.62 : 1.25, show ? 0.05 : night ? 0.62 : 1.0);
   scene.add(hemi);
   // By night the key light is the floodlights: high over the pitch, cool white.
-  const sun = ctx.addKeyLight({ pos: night ? [-30, 140, -50] : [-90, 70, -120], target: [0, 0, 0], half: 110, house: show ? 2.2 : night ? 1.8 : 2.6, live: show ? 0.03 : night ? 2.6 : 2.4, size: 4096 });
+  const sun = ctx.addKeyLight({ pos: night ? [-30, 140, -50] : big ? [-130, 100, -170] : [-90, 70, -120], target: [0, 0, 0], half: big ? 170 : 110, house: show ? 2.2 : night ? 1.8 : 2.6, live: show ? 0.03 : night ? 2.6 : 2.4, size: 4096 });
   sun.color.set(show ? '#f1f3ff' : night ? '#f2f6ff' : '#ffe8cc');
   if (show) {
     const fill = new THREE.HemisphereLight('#3a3f5c', '#000000', 1);
@@ -1621,7 +1623,7 @@ export function buildStadium(ctx, venue) {
   }
 
   const tick = show ? stadiumShow(ctx, venue, brand) : football(ctx, brand, venue, night);
-  const arch = { madya: madyaStadium, jis: jisStadium }[venue.arch] || (venue.tiers ? threeTierBowl : standsAndRoof);
+  const arch = { madya: madyaStadium, jis: jisStadium, gbk: gbkStadium }[venue.arch] || (venue.tiers ? threeTierBowl : standsAndRoof);
   arch(ctx, venue, brand, show, night);
   if (night) matchNight(ctx, venue);
   // Aisle stairs, rails, step lights and exits in the stands, as in the concert arena.
@@ -2290,6 +2292,122 @@ function madyaStadium(ctx, venue, brand, show) {
   }
   roofs.forEach(m => ctx.cutaway(m));
   ctx.onTick((t, dt) => { tex.offset.x = (tex.offset.x + dt * 0.02) % 1; });
+}
+
+// ------------------------------------------------------------------ Gelora Bung Karno Main Stadium
+
+// A flat ellipse (or superellipse) on the ground.
+function ellipseDisc(rx, rz, p = 1, segs = 180) {
+  const pts = [];
+  for (let i = 0; i < segs; i++) {
+    const [x, z] = superPoint((i / segs) * Math.PI * 2, rx, rz, p);
+    pts.push(new THREE.Vector2(x, -z));
+  }
+  const g = new THREE.ShapeGeometry(new THREE.Shape(pts));
+  g.rotateX(-Math.PI / 2);
+  return g;
+}
+
+// GBK from its measured plan (layouts.js GBK, venue.gbk): the red running track round the field
+// and its apron out to the stands; the lower tier rising from a low wall; the upper tier over
+// the back of it, its white front lit with the show's name and the concourse wall under it; the
+// stadium's outer wall; the 96 pairs of columns round the outside; and the ring roof (the "temu
+// gelang") on its 96 ribs, 66 m deep and open over the field. Every ring is an ellipse at a
+// distance out from the lower tier's front row, as the seats are.
+function gbkStadium(ctx, venue, brand, show) {
+  const { scene } = ctx, G = venue.gbk, { lower, upper, roof, track, p } = G, theme = themeOf(venue);
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; };
+  const ring = off => ({ rx: lower.rx0 + off, rz: lower.rz0 + off, p });
+  const band = (off, y0, y1, mat, uRepeat) => add(ribbon({ ...ring(off), y0, y1, ...(uRepeat ? { uRepeat } : {}) }), mat);
+  const slab = (o0, y0, o1, y1, mat) => add(loft({ ...ring(o0), y: y0 }, { ...ring(o1), y: y1 }), mat);
+  // Each tier's front and back edges (out from the lower front row) and the height of its last row.
+  const up0 = upper.rx0 - lower.rx0;
+  const lf = -lower.gap / 2, lb = (lower.rows - 0.5) * lower.gap, lt = lower.baseY + (lower.rows - 1) * lower.rise;
+  const uf = up0 - upper.gap / 2, ub = up0 + (upper.rows - 0.5) * upper.gap, ut = upper.baseY + (upper.rows - 1) * upper.rise;
+  const soffit = 2.4;
+  // Height of the upper tier's underside at a distance out.
+  const underAt = off => upper.baseY - soffit + (off - uf) / (ub - uf) * (ut - upper.baseY);
+
+  const concrete = new THREE.MeshStandardMaterial({ color: '#a9a8a3', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
+  const shade = new THREE.MeshStandardMaterial({ color: '#6f706f', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
+  const white = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
+
+  // The field: the apron and the track, the infield grass (under the floor's deck).
+  add(ellipseDisc(lower.rx0 + lf, lower.rz0 + lf, p), below(new THREE.MeshStandardMaterial({ color: '#8f3f31', map: grime(), roughness: 0.95 }), 4)).position.y = 0.004;
+  add(trackRing(track.half, track.r0, track.r1), below(new THREE.MeshStandardMaterial({ color: '#b04a35', roughness: 0.92 }), 3)).position.y = 0.01;
+  const lines = [];
+  for (let k = 0; k <= 8; k++) { const r = track.r0 + k * (track.r1 - track.r0) / 8; lines.push(trackRing(track.half, r - 0.03, r + 0.03, 32)); }
+  add(mergeGeometries(lines), below(new THREE.MeshStandardMaterial({ color: '#f1efe9', roughness: 0.9 }), 2)).position.y = 0.02;
+  add(trackDisc(track.half, track.r0), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 4)).position.y = 0.006;
+
+  // The lower tier: the wall at its front with an LED band, and the raker its treads stand on.
+  band(lf - 0.06, 0, lower.baseY + 0.7, white);
+  const words = show ? brand.band : [groundName(venue), 'GELORA BUNG KARNO', 'JAKARTA'];
+  const tex = bandTexture(words, { bg: '#0b0b0d', fg: '#ffffff', accent: theme.band });
+  tex.repeat.set(14, 1);
+  const led = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });   // facing the field
+  band(lf - 0.12, 0.35, 1.25, led, 1);
+  slab(lf, lower.baseY - 0.9, lb, lt - 0.9, concrete).castShadow = true;
+  // Behind its last row, the wall up to the upper tier's underside, where the concourse is.
+  band(lb + 0.05, lt - 0.9, underAt(lb) + 0.05, shade);
+
+  // The upper tier: its raker, the underside seen from the lower tier, its white front with the
+  // show's name along it, and the wall behind its last row.
+  slab(uf, upper.baseY - 0.9, ub, ut - 0.9, concrete).castShadow = true;
+  slab(uf - 0.15, upper.baseY - soffit, ub + 0.1, ut - soffit, shade);
+  band(uf - 0.15, upper.baseY - soffit - 0.05, upper.baseY + 0.85, white);
+  const tex2 = tex.clone(); tex2.repeat.set(16, 1); tex2.needsUpdate = true;
+  band(uf - 0.22, upper.baseY - 1.9, upper.baseY - 0.95, new THREE.MeshBasicMaterial({ map: tex2, toneMapped: false }), 1);
+  band(ub + 0.05, ut - 0.9, ut + 2.4, concrete);
+  // The outer wall, under the upper tier from the ground: the stadium's skin.
+  const skin = band(ub + 0.1, 0, ut - soffit, new THREE.MeshStandardMaterial({ color: '#cfccc4', map: grime(), roughness: 0.9, side: THREE.DoubleSide }), 120);
+  skin.castShadow = true;
+
+  // The ring roof, its ribs and its inner edge.
+  const [irx, irz] = roof.inner, [orx, orz] = roof.outer;
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#dcdedf', roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
+  const top = add(loft({ rx: irx, rz: irz, p, y: roof.innerY }, { rx: orx, rz: orz, p, y: roof.outerY }), roofMat);
+  top.castShadow = true;
+  const fascia = add(ribbon({ rx: irx, rz: irz, p, y0: roof.innerY - 1.6, y1: roof.innerY + 0.1 }), mats.blackMetal());
+  const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 1), mats.steel(), roof.ribs);
+  const o3 = new THREE.Object3D();
+  for (let i = 0; i < roof.ribs; i++) {
+    const t = (i / roof.ribs) * Math.PI * 2;
+    const [x0, z0] = superPoint(t, irx, irz, p), [x1, z1] = superPoint(t, orx, orz, p);
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    o3.position.set((x0 + x1) / 2, (roof.innerY + roof.outerY) / 2 - 0.9, (z0 + z1) / 2);
+    o3.rotation.set(0, Math.atan2(x1 - x0, z1 - z0), 0);
+    o3.rotateX(Math.atan2(roof.innerY - roof.outerY, len));
+    o3.scale.set(1, 1, len);
+    o3.updateMatrix();
+    ribs.setMatrixAt(i, o3.matrix);
+  }
+  ribs.castShadow = true;
+  scene.add(ribs);
+  // The columns: a pair under each rib, 18 m in from the roof's outer edge.
+  const [crx, crz] = G.columns, colTop = roof.outerY + (roof.innerY - roof.outerY) * 18 / 66;
+  const cols = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.55, colTop, 10).translate(0, colTop / 2, 0), white, roof.ribs * 2);
+  for (let i = 0; i < roof.ribs; i++) {
+    const t = (i / roof.ribs) * Math.PI * 2, [x, z] = superPoint(t, crx, crz, p);
+    const tx = -crx * Math.sin(t), tz = crz * Math.cos(t), tl = Math.hypot(tx, tz);
+    for (const k of [0, 1]) {
+      const s = k ? 0.8 : -0.8;
+      o3.position.set(x + tx / tl * s, 0, z + tz / tl * s);
+      o3.rotation.set(0, 0, 0);
+      o3.scale.set(1, 1, 1);
+      o3.updateMatrix();
+      cols.setMatrixAt(i * 2 + k, o3.matrix);
+    }
+  }
+  cols.castShadow = true;
+  scene.add(cols);
+  // Hidden on the map, so the stands show from above.
+  [top, fascia, ribs].forEach(m => ctx.cutaway(m));
+
+  ctx.onTick((t, dt) => {
+    tex.offset.x = (tex.offset.x + dt * 0.02) % 1;
+    tex2.offset.x = (tex2.offset.x - dt * 0.01) % 1;
+  });
 }
 
 // ------------------------------------------------------------------ Jakarta International Stadium
@@ -3342,29 +3460,36 @@ function floorDressing(ctx, venue, { stage, foh, steel, gates = 2, lane = 3 }) {
 // frame with its number at each corner.
 function fieldPlan(ctx, S, steel) {
   const { scene } = ctx, F = S.field, [DX, DZ] = F.deck, [BX, BZ] = F.barrier, id = lang === 'id';
-  const K = 24, W = DX * 2 * K, Hh = DZ * 2 * K;
+  const K = Math.min(24, 2520 / (DX * 2)), W = Math.round(DX * 2 * K), Hh = Math.round(DZ * 2 * K);
   const P = (x, z) => [(x + DX) * K, (z + DZ) * K];
   const [tx, tz] = S.arm.tip, len = Math.hypot(tx, tz), ux = tx / len, uz = tz / len;
   // Each lane runs out along its arm from just past the tip to the deck's edge.
   const lanes = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz], i) => {
     const dx = ux * sx, dz = uz * sz;
     const t1 = Math.min((DX - 1.5 - Math.abs(tx)) / ux, (DZ - 1.5 - Math.abs(tz)) / uz);
-    return { n: [2, 1, 3, 4][i], dx, dz, a: [tx * sx + dx * 4, tz * sz + dz * 4], b: [tx * sx + dx * t1, tz * sz + dz * t1] };
+    // From just past the tip, or from where the plan's blocks end (F.laneFrom, out from the middle).
+    const t0 = F.laneFrom ? F.laneFrom - len : 4;
+    return { n: [2, 1, 3, 4][i], dx, dz, a: [tx * sx + dx * t0, tz * sz + dz * t0], b: [tx * sx + dx * t1, tz * sz + dz * t1] };
   });
   const font = (px, wt = 800) => `${wt} ${px}px "Inter", "Helvetica Neue", Arial, sans-serif`;
   const tex = canvasTex(W, Hh, (g) => {
     g.clearRect(0, 0, W, Hh);
     // Crew-only hatching outside the barrier.
+    // The barrier: an ellipse, or a rectangle with rounded corners where the plan has one.
+    const fence = () => {
+      if (F.corner) { const [x0, z0] = P(-BX, -BZ); g.roundRect(x0, z0, BX * 2 * K, BZ * 2 * K, F.corner * K); }
+      else g.ellipse(...P(0, 0), BX * K, BZ * K, 0, 0, Math.PI * 2);
+    };
     g.save();
     g.beginPath(); g.rect(0, 0, W, Hh);
-    g.ellipse(...P(0, 0), BX * K, BZ * K, 0, 0, Math.PI * 2);
+    fence();
     g.clip('evenodd');
     g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 6;
     for (let x = -Hh; x < W; x += 34) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + Hh, Hh); g.stroke(); }
     g.restore();
     // The barrier line round the blocks.
     g.setLineDash([46, 26]); g.lineWidth = 9; g.strokeStyle = 'rgba(255,196,92,0.85)';
-    g.beginPath(); g.ellipse(...P(0, 0), BX * K, BZ * K, 0, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); fence(); g.stroke();
     g.setLineDash([]);
     // Lanes: a lighter band with white edges and chevrons pointing in.
     for (const L of lanes) {

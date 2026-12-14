@@ -14,14 +14,14 @@ import { formatFee, PLUS_FEE, UPGRADE_FEE } from './rules.js';
 import { activePass, canView, plusOpen, plusOnSale, upgradable } from './passes.js';
 import { compareSeats, pairText } from './compare.js';
 import { accessOf, wayIn } from './access.js';
-import { $, esc, icon, state, share, toast } from './ui.js';
+import { $, esc, icon, state, share, toast, rowSeat } from './ui.js';
 import { setlistFor } from './setlists.js';
 import { isConcert } from './events.js';
 import { CityMap, KINDS, mapAreaOf } from './citymap.js';
 import { plusKind } from './plusfeatures.js';
 
 const seatOf = id => { const v = state.venue, i = v?.seatById.get(id); return i === undefined ? null : v.seats[i]; };
-const seatName = s => (s.standing ? s.secName : `${s.secName} · ${s.row}${s.num}`);
+const seatName = s => (s.standing ? s.secName : `${s.secName} · ${rowSeat(s)}`);
 const fmtRp = n => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
 // What a locked visitor is offered: Plus when it is on sale, the upgrade with a seat pass.
@@ -67,7 +67,7 @@ export function paintCompare() {
   const card = (s, i) => `<div class="cmp-seat${r?.best === i ? ' is-best' : ''}">
       <p class="cmp-tag"><b>${'AB'[i]}</b><span>${esc(v.catById[s.cat]?.name || '')}</span>${i === 0 && ownOk && s.id === state.ownSeat ? '<em>Mine</em>' : ''}${i === 1 ? `<button class="cmp-drop" type="button" data-cmp="drop" data-seat="${esc(s.id)}" aria-label="Remove seat B" title="Remove seat B">${icon('i-x')}</button>` : ''}</p>
       <p class="cmp-name">${esc(s.secName)}</p>
-      <p class="cmp-spot mono">${s.standing ? 'Free standing' : `Row ${esc(s.row)} · Seat ${esc(String(s.num))}`}</p>
+      <p class="cmp-spot mono">${s.standing ? 'Free standing' : `Row ${esc(s.rowName || s.row)} · Seat ${esc(String(s.num))}`}</p>
       ${r ? `<p class="cmp-score"><b>${r.score[i]}</b><span>View score</span></p>` : ''}
     </div>`;
   const empty = `<div class="cmp-seat is-empty"><p class="cmp-tag"><b>B</b><span>Second seat</span></p><p class="cmp-spot mono">Not picked yet</p></div>`;
@@ -268,7 +268,7 @@ export function paintAccess(opts = {}) {
   if (seat) {
     const w = wayIn(v, seat), on = routeSeat === seat.id;
     way = `<div class="acc-way"><p class="cmp-tag"><b>${icon('i-seat')}</b><span>${mapView ? 'Then, inside' : 'Your way in'}</span></p>
-      <p class="cmp-name">${esc(seat.secName)}${seat.standing ? '' : ` · ${esc(seat.row)}${esc(String(seat.num))}`}</p>
+      <p class="cmp-name">${esc(seat.secName)}${seat.standing ? '' : ` · ${esc(rowSeat(seat))}`}</p>
       <p class="acc-walk"><b>${w.minutes}</b><span>min on foot<br>${w.metres} m from outside</span></p>
       ${open ? `<button class="btn ${on && !mapView ? 'btn-line' : 'btn-coral'} btn-sm" type="button" data-acc="${on && !mapView ? 'hide' : 'route'}" data-seat="${esc(seat.id)}">${on && !mapView ? 'Hide the route' : `Show the way to the seat in 3D ${icon('i-arrow')}`}</button>`
         : `<div class="cmp-lock">${plusOffer('The route in 3D')}</div>`}</div>`;
