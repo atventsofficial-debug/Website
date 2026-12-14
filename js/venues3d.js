@@ -3641,8 +3641,11 @@ function flipUpSeat() {
 // `lite` (phones): the stadium shell with a three-point profile and no stem, about a third
 // of the triangles. Tens of thousands of seats are drawn, most under a person, so on a
 // phone the difference is felt in every frame and not seen.
-export function seatGeometry(style, { lite = false } = {}) {
+// `far`: a stadium shell for a whole-bowl view on a phone, where a seat is a few pixels: the
+// pan and the back as flat cards (6 triangles against the lite shell's 28). Shells only.
+export function seatGeometry(style, { lite = false, far = false } = {}) {
   if (style === 'flipup') return flipUpSeat();
+  if (far && style === 'shell') return farShellSeat();
   if (style === 'cinema') {
     return merge([
       rbox(0.54, 0.16, 0.5, 0.06, 3, 0, 0.44, -0.04),
@@ -3682,6 +3685,32 @@ export function seatGeometry(style, { lite = false } = {}) {
   shell.rotateY(Math.PI / 2);
   shell.translate(-0.22, 0, 0);
   return lite ? shell : merge([shell, box(0.06, 0.4, 0.06, 0, 0.2, 0.1)]);
+}
+
+function farShellSeat() {
+  const x = 0.22, y0 = 0.42, y1 = 0.8, zf = -0.21, zb = 0.22;
+  // Pan (facing up), the back's front (facing the stage, -z) and its rear (+z).
+  const quads = [
+    [[-x, y0, zf], [x, y0, zf], [x, y0, zb], [-x, y0, zb], [0, 1, 0]],
+    [[-x, y0, zb], [x, y0, zb], [x, y1, zb], [-x, y1, zb], [0, 0, -1]],
+    [[x, y0, zb], [-x, y0, zb], [-x, y1, zb], [x, y1, zb], [0, 0, 1]],
+  ];
+  const pos = [], nor = [], idx = [];
+  for (const [a, b, c, d, n] of quads) {
+    const o = pos.length / 3;
+    for (const v of [a, b, c, d]) { pos.push(...v); nor.push(...n); }
+    // Wound so the face's front is the side its normal points to.
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] >= 0) idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    else idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  g.setIndex(idx);
+  return g;
 }
 
 export function crowdGeometries() {
