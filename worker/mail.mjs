@@ -271,46 +271,57 @@ export function signInEmail({ name, code, minutes }) {
   return { subject, html, text };
 }
 
-// Free access (FREE_EMAILS): the email that tells someone their 3D access is on, and how to
-// open a pass (worker/freenotice.mjs). In Indonesian, like the people it goes to.
+// Free access (FREE_EMAILS): the email that tells someone their 3D access is on, and guides
+// them in three steps to their seat in 3D (worker/freenotice.mjs). In Indonesian, like the
+// people it goes to, and words only: the same on a phone and a computer. Questions go to
+// Instagram or Threads, not back to this email.
+export const FREE_DAYS = 30;
+const IG = 'https://www.instagram.com/atvents/', THREADS = 'https://www.threads.net/@atvents';
 export function freeAccessEmail({ origin }) {
-  const link = `${origin}/#passes`;
-  const subject = 'Akses 3D Pass gratis kamu di Atvents sudah aktif';
+  const link = `${origin}/#passes`, site = link.replace(/^https?:\/\//, '');
+  const subject = `Akses 3D gratis kamu di Atvents sudah aktif (${FREE_DAYS} hari)`;
+  // [title, text, html]
   const steps = [
-    `Buka ${link} (halaman My 3D passes).`,
-    'Masuk pakai email ini, lewat tombol Google atau kode 6 digit yang kami kirim ke email ini.',
-    'Pilih event dan kursi yang kamu mau.',
-    'Di halaman checkout, tekan tombol "Open free". Tidak ada pembayaran.',
+    ['Masuk', `Buka ${site}, lalu tekan "Lanjut dengan Google" dengan akun email ini. Kalau email ini bukan akun Google, ketik emailnya dan masukkan kode 6 digit yang kami kirim.`,
+      `Buka <a href="${esc(link)}" style="color:#ff5a1f">${esc(site)}</a>, lalu tekan <b>Lanjut dengan Google</b> dengan akun email ini. Kalau email ini bukan akun Google, ketik emailnya dan masukkan kode 6 digit yang kami kirim.`],
+    ['Pilih konser', 'Setelah masuk, muncul tulisan "Akses gratis aktif" dan daftar konser. Pilih konsermu, lalu tunggu sebentar sampai venue 3D-nya terbuka.',
+      'Setelah masuk, muncul tulisan <b>Akses gratis aktif</b> dan daftar konser. Pilih konsermu, lalu tunggu sebentar sampai venue 3D-nya terbuka.'],
+    ['Isi kursi, buka gratis', 'Isi kategori, section, baris dan kursi sesuai tiketmu, centang persetujuan, lalu tekan "Buka gratis". Kamu langsung melihat panggung dari kursimu dalam 3D.',
+      'Isi kategori, section, baris dan kursi sesuai tiketmu, centang persetujuan, lalu tekan <b>Buka gratis</b>. Kamu langsung melihat panggung dari kursimu dalam 3D.'],
   ];
+  const features = ['Setelah itu, coba semua fiturnya: Setlist, Show, Chat, Penonton, Tinggi dan Rute.',
+    'Yang paling seru, pasang Instagram-mu dan lihat siapa saja yang duduk di dekatmu, biar bisa cari teman ngonser sebelum hari H. Di HP, tekan "Tambah Instagram" di atas layar. Di laptop, buka bagian "Kenalan dengan fans satu section" di panel kursimu, lalu tekan "Tambahkan Instagram-ku".'];
   const text = [
     'Halo!',
     '',
-    'Kabar baik: email ini sudah dapat akses gratis ke 3D Pass Atvents, sampai paket tertinggi (3D Pass Plus). Kamu bisa lihat view dari kursimu dalam 3D tanpa bayar.',
+    `Email ini dapat akses gratis ke 3D Pass Atvents sampai paket tertinggi (3D Pass Plus), berlaku ${FREE_DAYS} hari sejak email ini dikirim.`,
     '',
     'Cara membukanya:',
-    ...steps.map((s, i) => `${i + 1}. ${s}`),
+    ...steps.map(([t, d], i) => `${i + 1}. ${t}. ${d}`),
     '',
-    'Pass-nya langsung terbuka dan tersimpan di My 3D passes.',
+    ...features,
     '',
-    'Penting: harus masuk dulu di langkah 2. Kalau langsung ke checkout tanpa masuk, yang muncul pilihan pembayaran.',
+    'Kalau nanti keluar sendiri, masuk lagi dengan cara yang sama.',
     '',
-    'Ada kendala? Balas saja email ini.',
+    `Masih bingung? DM kami di Instagram @atvents (${IG}) atau Threads @atvents (${THREADS}). Email ini tidak dipantau untuk balasan.`,
     '',
     'Salam,',
     'Tim Atvents',
   ].join('\n');
+  const p = (body, more = '') => `<p style="margin:0 0 14px${more}">${body}</p>`;
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#0c0c0c;color:#f2f2f2;font-family:Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0c0c0c"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">
 <tr><td style="font-size:15px;line-height:1.6;color:#f2f2f2">
-<p style="margin:0 0 16px">Halo!</p>
-<p style="margin:0 0 16px">Kabar baik: email ini sudah dapat <b>akses gratis ke 3D Pass Atvents</b>, sampai paket tertinggi (3D Pass Plus). Kamu bisa lihat view dari kursimu dalam 3D tanpa bayar.</p>
-<p style="margin:0 0 8px">Cara membukanya:</p>
-<ol style="margin:0 0 16px;padding-left:20px">${steps.map(s => `<li style="margin:0 0 6px">${esc(s)}</li>`).join('')}</ol>
-<p style="margin:0 0 24px"><a href="${esc(link)}" style="display:inline-block;background:#ff5a1f;color:#0c0c0c;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Buka My 3D passes</a></p>
-<p style="margin:0 0 16px">Pass-nya langsung terbuka dan tersimpan di My 3D passes.</p>
-<p style="margin:0 0 16px;color:#9a9a9a">Penting: harus masuk dulu di langkah 2. Kalau langsung ke checkout tanpa masuk, yang muncul pilihan pembayaran.</p>
-<p style="margin:0 0 16px;color:#9a9a9a">Ada kendala? Balas saja email ini.</p>
+${p('Halo!')}
+${p(`Email ini dapat akses gratis ke <b>3D Pass Atvents</b> sampai paket tertinggi (3D Pass Plus), berlaku <b>${FREE_DAYS} hari</b> sejak email ini dikirim.`)}
+${p('Cara membukanya:', ';font-weight:700')}
+<ol style="margin:0 0 18px;padding-left:20px">${steps.map(([t, , d]) => `<li style="margin:0 0 10px"><b>${esc(t)}.</b> ${d}</li>`).join('')}</ol>
+${p(`<a href="${esc(link)}" style="display:inline-block;background:#ff5a1f;color:#0c0c0c;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:999px">Buka atvents.com</a>`, ';padding:0 0 6px')}
+${p(esc(features[0]))}
+${p(esc(features[1]).replace('&quot;Tambah Instagram&quot;', '<b>Tambah Instagram</b>').replace('&quot;Kenalan dengan fans satu section&quot;', '<b>Kenalan dengan fans satu section</b>').replace('&quot;Tambahkan Instagram-ku&quot;', '<b>Tambahkan Instagram-ku</b>'))}
+${p('Kalau nanti keluar sendiri, masuk lagi dengan cara yang sama.')}
+${p(`Masih bingung? DM kami di <a href="${IG}" style="color:#ff5a1f">Instagram @atvents</a> atau <a href="${THREADS}" style="color:#ff5a1f">Threads @atvents</a>. Email ini tidak dipantau untuk balasan.`, ';color:#9a9a9a')}
 <p style="margin:0;color:#9a9a9a">Salam,<br>Tim Atvents</p>
 </td></tr></table></td></tr></table></body></html>`;
   return { subject, html, text };
