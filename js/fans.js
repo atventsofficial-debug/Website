@@ -160,7 +160,9 @@ export function waTiles(wa) {
 }
 
 // The panel block: the WhatsApp group, the fan's own profile, and who else shows theirs.
-export function matesBlock(p, { cats = {}, compact = false } = {}) {
+// `direct` (the Add Instagram button on a phone) opens straight on the form while the fan has
+// none on their seat, its Cancel closing the panel (`onClose` of bindMates).
+export function matesBlock(p, { cats = {}, compact = false, direct = false } = {}) {
   if (!paid(p) || !can()) return '';
   if (mates.passId !== p.id || mates.loading) return `<section class="mates"><h3 class="mates-h">Connect with your section</h3><p class="fine">Finding fans in your section…</p></section>`;
   if (mates.error) return `<section class="mates"><h3 class="mates-h">Connect with your section</h3><p class="fine">${esc(mates.error)} <button class="link" type="button" data-mates="retry">Try again</button></p></section>`;
@@ -173,15 +175,17 @@ export function matesBlock(p, { cats = {}, compact = false } = {}) {
       <div><h3 class="mates-h">Connect with your section</h3><p class="mates-sub">Meet fans sitting in ${catName} on Instagram before the show.</p></div>
     </div>`;
   const count = others.length ? `<p class="mates-count"><b>${others.length}</b> fan${others.length === 1 ? '' : 's'} in ${catName} ${others.length === 1 ? 'is' : 'are'} here. Tap a name to see where they sit.</p>` : '';
+  const taken = others.some(f => f.seat === p.seat);
+  const asked = direct && !mates.editing && !d.me && !taken;
   let mine;
-  if (mates.editing) {
-    const v = mates.draft || {};
+  if (mates.editing || asked) {
+    const v = mates.draft || (asked ? { name: firstName(p) } : {});
     mine = `<form class="mates-form" data-mates-form novalidate>
         <label><span>Your name</span><input name="name" maxlength="40" autocomplete="nickname" value="${esc(v.name || '')}" placeholder="Rani"></label>
         <label><span>Instagram username</span><input name="instagram" maxlength="60" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(v.instagram || '')}" placeholder="@yourname"></label>
         <label class="check"><input type="checkbox" name="consent"${v.consent ? ' checked' : ''}><span>I agree to show my name and Instagram on my seat. By ticking this, I accept that fans with a paid 3D pass for this concert can see them, and I will not hold atvents liable for that. I can delete them any time.</span></label>
         <p class="fine mates-err" role="alert" hidden></p>
-        <div class="row-btns"><button class="btn btn-coral btn-sm" type="submit"${mates.busy ? ' disabled' : ''}>Save</button><button class="btn btn-line btn-sm" type="button" data-mates="cancel">Cancel</button></div>
+        <div class="row-btns"><button class="btn btn-coral btn-sm" type="submit"${mates.busy ? ' disabled' : ''}>Save</button><button class="btn btn-line btn-sm" type="button" data-mates="${asked ? 'close' : 'cancel'}">Cancel</button></div>
         <p class="fine mates-note">Only fans in ${catName} with a paid 3D pass see it. Your email, phone and ticket details are never shown.</p>
       </form>`;
   } else if (d.me) {
@@ -191,7 +195,7 @@ export function matesBlock(p, { cats = {}, compact = false } = {}) {
         <span class="mates-on">On your seat</span>
       </div>
       <p class="mates-actions"><button class="link" type="button" data-mates="edit">Edit</button><button class="link" type="button" data-mates="off">Remove</button></p>`;
-  } else if (others.some(f => f.seat === p.seat)) {
+  } else if (taken) {
     mine = `<p class="fine mates-me">${esc(SEAT_TAKEN)}</p>`;
   } else {
     mine = `<button class="btn mates-add" type="button" data-mates="edit"><span class="mates-ig-sm">${icon('i-ig')}</span>Add my Instagram</button>
@@ -212,8 +216,11 @@ export function matesBlock(p, { cats = {}, compact = false } = {}) {
     </section>`;
 }
 
-// Clicks and the form inside the panel. `repaint` paints the panel and the tags again.
-export function bindMates(root, { pass, repaint }) {
+const firstName = p => (p.name || '').split(/\s+/)[0] || '';
+
+// Clicks and the form inside the panel. `repaint` paints the panel and the tags again;
+// `onClose` closes the panel that opened straight on the form.
+export function bindMates(root, { pass, repaint, onClose }) {
   root.addEventListener('click', async e => {
     const act = e.target.closest('[data-mates]')?.dataset.mates;
     if (!act) return;
@@ -223,11 +230,12 @@ export function bindMates(root, { pass, repaint }) {
     if (act === 'edit') {
       const me = mates.data?.me;
       mates.editing = true;
-      mates.draft = { name: me?.name || (p.name || '').split(/\s+/)[0] || '', instagram: me ? `@${me.instagram}` : '', consent: !!me };
+      mates.draft = { name: me?.name || firstName(p), instagram: me ? `@${me.instagram}` : '', consent: !!me };
       repaint();
       root.querySelector('[data-mates-form] input[name=' + (me ? 'name' : 'instagram') + ']')?.focus();
     }
     if (act === 'cancel') { mates.editing = false; mates.draft = null; repaint(); }
+    if (act === 'close') { mates.draft = null; onClose ? onClose() : repaint(); }
     if (act === 'off') {
       try {
         mates.data = await state.store.fans(p, null);
@@ -238,7 +246,7 @@ export function bindMates(root, { pass, repaint }) {
   });
   root.addEventListener('input', e => {
     const f = e.target.closest('[data-mates-form]');
-    if (!f || !mates.draft) return;
+    if (!f) return;
     mates.draft = { name: f.name.value, instagram: f.instagram.value, consent: f.consent.checked };
   });
   root.addEventListener('submit', async e => {

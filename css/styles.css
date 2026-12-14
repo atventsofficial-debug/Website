@@ -947,10 +947,11 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .app-chip svg { width: 15px; height: 15px; color: var(--coral); }
 .app-chip.is-open svg { color: var(--ok); }
 .ig-chip { display: none; color: rgba(244, 240, 238, 0.92); }
-/* The real Instagram mark: its gradient square with the white glyph, as on Add my Instagram. */
-.ig-chip { padding-left: 7px; }
-.ig-chip .ig-logo { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--ig-grad); color: #fff; }
-.ig-chip .ig-logo svg { width: 15px; height: 15px; color: #fff; }
+/* The real Instagram mark, its gradient square with the white glyph filling most of it, set in
+   from the button's edge by as much as from its top and bottom. */
+.app-chip.ig-chip { padding-left: 6px; }
+.ig-chip .ig-logo { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--ig-grad); color: #fff; }
+.ig-chip .ig-logo svg { width: 22px; height: 22px; color: #fff; }
 
 .event-card { position: absolute; z-index: 4; top: 80px; left: max(16px, env(safe-area-inset-left, 0px)); width: 360px; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
 .event-card h1 { font: 900 30px/0.95 var(--display); font-stretch: 118%; letter-spacing: -0.035em; text-transform: uppercase; }
@@ -1238,16 +1239,14 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   body.in-tour #app-chip { display: none; }
   body.in-tour .ig-chip:not([hidden]) { display: inline-flex; cursor: pointer; }
   .in-tour .app-side > .mates:not(.is-compact) { display: none; }
-  /* Open, the button and its page are one tab, as a browser's open tab runs into its page: the
-     same glass, the button's foot square and flared into the page's top edge, no line between. */
-  .stage .ig-panel:not([hidden]) { position: absolute; z-index: 6; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); max-height: calc(100% - 140px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 18px 16px 16px; border-radius: 24px; background: rgba(18, 17, 17, 0.62); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); animation: ig-down .2s ease-out; }
+  /* Open, a glass card a little below the row of buttons at the top (--ig-top, js/viewer.js),
+     as wide as the card at the foot; the button stays as it is, with a cross to close. */
+  .stage .ig-panel:not([hidden]) { position: absolute; z-index: 6; top: calc(var(--ig-top, 72px) + 14px); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); max-height: calc(100% - var(--ig-top, 72px) - 14px - max(12px, env(safe-area-inset-bottom, 0px))); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 20px 16px 16px; border-radius: 24px; background: rgba(18, 17, 17, 0.62); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); animation: ig-down .2s ease-out; }
   .ig-panel .mates { padding-top: 0; border-top: 0; }
   .ig-panel .mates-scroll { max-height: 40svh; }
+  .ig-panel .mates-form .btn-line { background: transparent; color: var(--text); border-color: rgba(255, 255, 255, 0.24); }
   .stage.ig-open .app-side, .in-tour .stage.is-seat.ig-open .app-side { opacity: 0; pointer-events: none; }
-  .stage.ig-open .ig-chip { position: relative; z-index: 7; height: 46px; margin-bottom: -8px; padding-bottom: 8px; border: 0; border-radius: 19px 19px 0 0; background: rgba(18, 17, 17, 0.62); color: #fff; -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
-  .stage.ig-open .ig-chip::before, .stage.ig-open .ig-chip::after { content: ""; position: absolute; bottom: 0; width: 14px; height: 14px; pointer-events: none; }
-  .stage.ig-open .ig-chip::before { left: -14px; background: radial-gradient(circle at 0 0, transparent 13.5px, rgba(18, 17, 17, 0.62) 14px); }
-  .stage.ig-open .ig-chip::after { right: -14px; background: radial-gradient(circle at 100% 0, transparent 13.5px, rgba(18, 17, 17, 0.62) 14px); }
+  .stage.ig-open .ig-chip { background: rgba(255, 255, 255, 0.16); color: #fff; }
   .ig-chip .ig-x { display: none; width: 14px; height: 14px; margin-left: 2px; color: rgba(244, 240, 238, 0.8); }
   .stage.ig-open .ig-chip .ig-x { display: block; }
   /* A sheet from the bottom (show mode, the setlist) takes the panel's place while open. */

@@ -114,7 +114,8 @@ function paintMates() {
     loadMates(p, paintViewer);
     // New or deleted profiles arrive by themselves: the tags at once, the panel too unless
     // the fan is typing in it.
-    startMatesLive(matesPass, () => { if (mates.editing) paintTags(); else paintViewer(); });
+    // While a form for the fan's Instagram is open, only the tags, so what they type stays put.
+    startMatesLive(matesPass, () => { if (mates.editing || $('[data-mates-form]')) paintTags(); else paintViewer(); });
   }
   paintTags();
 }
@@ -615,7 +616,7 @@ export function bindViewer() {
     if (act === 'back') state.scene?.backToOverview();
   });
   bindMates($('#app-side'), { pass: matesPass, repaint: paintViewer });
-  bindMates($('#ig-panel'), { pass: matesPass, repaint: paintViewer });
+  bindMates($('#ig-panel'), { pass: matesPass, repaint: paintViewer, onClose: () => { if (state.tour) { state.tour.igOpen = false; paintTour(); } } });
   bindCompare({ repaint: () => { syncCompareBtn(); state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); if (state.viewing || state.peek) fillSeatCard(state.viewing || state.peek); } });
   bindShow();
   bindSetlist();
@@ -845,11 +846,12 @@ function numberingControls(p, s) {
     </button>`;
 }
 
-// Add Instagram, on a phone: a tab that opens from the button at the top, the way a browser's
-// open tab runs into its page. In it the fan's own Instagram on their seat and the fans of their
-// category who show theirs, in a list that scrolls. The card at the foot steps aside meanwhile.
+// Add Instagram, on a phone: a card that opens under the buttons at the top, a little apart from
+// them. It opens straight on the form for the fan's own Instagram while their seat has none, and
+// under it the fans of their category who show theirs, in a list that scrolls. The card at the
+// foot steps aside meanwhile.
 function igSheet(p) {
-  return matesBlock(p, { cats: state.venue.catById })
+  return matesBlock(p, { cats: state.venue.catById, direct: true })
     || '<p class="fine">Instagram on your seat comes with a paid 3D pass. Add yours, then find the fans sitting in your category.</p>';
 }
 function paintIg(p, on) {
@@ -860,8 +862,9 @@ function paintIg(p, on) {
   box.hidden = !on;
   if (!on) { box.innerHTML = ''; return; }
   box.innerHTML = igSheet(p);
-  // Right under the button, so the two read as one tab.
-  if (chip && stage) box.style.top = `${Math.round(chip.getBoundingClientRect().bottom - stage.getBoundingClientRect().top)}px`;
+  // Below the row of buttons at the top (the CSS adds the gap).
+  const top = $('#stage .app-top');
+  if (top && stage) stage.style.setProperty('--ig-top', `${Math.round(top.getBoundingClientRect().bottom - stage.getBoundingClientRect().top)}px`);
   fillMatesList(box, {
     passId: p.id, fans: (mates.data?.fans || []).filter(f => !f.mine),
     blockOf: id => seatOf(id)?.secName, onOpen: f => { state.tour.igOpen = false; showFanOnMap(f); },
@@ -994,8 +997,8 @@ function bindTabs() {
     syncCompareBtn();
     state.scene?.setMine(markedIds());
   }, true);
-  // On a phone the top of the tour is Add Instagram: a sheet over the panel with the fan's own
-  // Instagram and every fan of the category who shows theirs, in a list that scrolls.
+  // On a phone the top of the tour is Add Instagram: a card over the panel with the form for the
+  // fan's own Instagram and every fan of the category who shows theirs, in a list that scrolls.
   $('#ig-chip')?.addEventListener('click', () => {
     const t = state.tour;
     if (!t) return;
