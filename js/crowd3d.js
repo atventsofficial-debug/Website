@@ -551,7 +551,7 @@ export class Crowd {
   // dancing), 'sport' (watching, clapping, arms up for a goal or a knockdown, the odd phone)
   // or 'cinema' (everyone still, watching the screen). `shirts`: the crowd's own colours,
   // as a home end in the club's shirt.
-  // `dots`: a phone, whose far overview may draw the people as dots (setDots).
+  // `dots`: the light mode, whose far views may draw the people as dots (setDots).
   constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false } = {}) {
     this.scene = scene;
     this.n = spots.length;
@@ -709,7 +709,7 @@ export class Crowd {
   // lightest for everyone else. `look`: where the camera will face. Null brings everyone
   // back to the overview's figures.
   // around: a 360° photo, where the people beside and behind you are part of the picture.
-  // `dotR`: with dots (a phone), people further than this from the seat may be dots.
+  // `dotR`: with dots (the light mode), people further than this from the seat may be dots.
   focusOn(eye, look = null, radius = 24, max = 900, around = false, dotR = 0) {
     if (!this.far) { this.pendingFocus = [eye, look, radius, max, around, dotR]; return; }
     this.pendingFocus = null;
