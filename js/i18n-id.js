@@ -188,6 +188,8 @@ export const EXACT = {
 "Steady": "Nyala terus",
 "Wave": "Gelombang",
 "Crowd": "Penonton",
+"Tools": "Fitur",
+"All tools": "Semua fitur",
 "As it is": "Seperti biasa",
 "Light-stick ocean": "Lautan lightstick",
 "Lights": "Lampu",

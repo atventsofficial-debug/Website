@@ -391,7 +391,7 @@ export function paintViewer() {
       <p>Anyone can look round from above. The view from your own seat opens with a 3D pass: fill in your seat, your name and your email, and pay ${formatFee()}.</p>
       <div class="row-btns"><a class="btn btn-coral btn-sm" href="#buy-${e.id}">Unlock · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line btn-sm')}</div>
       ${plusOnSale() ? `<p class="plus-note">${icon('i-eye')}<span>Still choosing? <a class="u" href="#plus-${e.id}">3D Pass Plus</a> adds ${plusList(v)} for ${formatFee(PLUS_FEE)}.</span></p>` : ''}
-      ${dock({ capture: false })}`;
+      ${dock()}`;
   // On a phone the locked view is laid out like the tour: Directions and the setlist in the
   // row at the foot of the panel, the rail only Crowd and Chat (css/mobile.css).
   syncDock();
@@ -758,7 +758,6 @@ function compareFromTour(seat, mine) {
 }
 const plusHint = p => (p?.plan === 'plus' ? '<p class="fine">With 3D Pass Plus, tap any other seat to compare it with yours.</p>' : '');
 // The way out of the tour to Compare, for a Plus pass: in the panel over the venue and in the seat.
-const compareBtn = p => (p?.plan === 'plus' ? `<a class="btn btn-line btn-sm" href="#seats-${esc(p.eventId)}" data-cmp-go>${icon('i-eye', 'lead')}<span class="btn-t">Compare seats</span></a>` : '');
 
 // The venue numbers another way: the fan's seat moves to where their ticket's row and number
 // are counted the venue's way, and the view follows it. Setting a rule lets go of a seat the
@@ -969,6 +968,11 @@ function bindTabs() {
     syncCompareBtn();
     state.scene?.setMine(markedIds());
   }, true);
+  $('#t-more')?.addEventListener('click', e => {
+    const open = $('#tools').classList.toggle('is-open');
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+    e.currentTarget.querySelector('use')?.setAttribute('href', open ? '#i-x' : '#i-apps');
+  });
   $('#t-capture')?.addEventListener('click', () => { if (state.tour && state.scene?.mode !== 'seat') sitFor('capture'); else capture(); });
   document.addEventListener('atv:sit', e => sitFor(e.detail));
   const watch = new MutationObserver(placeTabs);
@@ -981,17 +985,23 @@ function bindTabs() {
   WIDE?.addEventListener?.('change', queueTabs);
 }
 
-// On a phone, in the seat, the tour's own tools sit in one row at the foot of the panel, the way
-// a phone's control centre groups them: the camera, the setlist, show mode, eye height and directions. The
-// rail on the left keeps Crowd and Chat. The row's buttons stand in for the rail's (which keep the
-// state and open the panels) and copy how those look: on, locked, playing or hidden.
-const DOCK = { set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access' };
-function dock({ capture = true } = {}) {
-  const b = (key, ic, label) => `<button class="dock-b" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span></span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
-  return `<div class="dock" role="group" aria-label="Seat tools">
-      ${capture ? `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>` : ''}
-      ${b('set', 'i-music', 'Setlist')}${b('show', 'i-show', 'Show')}${b('eye', 'i-eye', 'Height')}${b('access', 'i-pin', 'Directions')}
-    </div>`;
+// On a phone the tour's tools sit at the foot of the panel, four to a row, the way a phone's
+// control centre groups them: the camera, Crowd, Chat and Compare first, then the setlist, show
+// mode, eye height and directions. Before the seat the row is Crowd and Chat. The row's buttons
+// stand in for the rail's (which keep the state and open the panels) and copy how those look:
+// on, locked, playing or hidden. Compare is a link of its own, for a Plus pass.
+const DOCK = { crowd: '#t-crowd', chat: '#chat-btn', set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access' };
+const TILE = { crowd: ['i-people', 'Crowd'], chat: ['i-livechat', 'Chat'], set: ['i-music', 'Setlist'], show: ['i-show', 'Show'], eye: ['i-eye', 'Height'], access: ['i-pin', 'Directions'] };
+document.documentElement.classList.add(localStorage.getItem('atv-tools') === 'side' ? 'tools-side' : 'tools-dock');   // TEMP: two layouts to choose from
+const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'compare', 'set', 'show', 'eye', 'access'];
+function dock(keys = ['set', 'show', 'eye', 'access'], p = null) {
+  const tile = key => {
+    if (key === 'capture') return `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>`;
+    if (key === 'compare') return p?.plan === 'plus' ? `<a class="dock-b" href="#seats-${esc(p.eventId)}" data-cmp-go aria-label="Compare seats"><span class="dock-ic">${icon('i-compare')}</span><span class="dock-t" aria-hidden="true">Compare</span></a>` : '';
+    const [ic, label] = TILE[key];
+    return `<button class="dock-b" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span>${key === 'chat' ? '<span class="chat-badge" aria-hidden="true" hidden></span>' : ''}</span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
+  };
+  return `<div class="dock" role="group" aria-label="Seat tools">${keys.map(tile).join('')}</div>`;
 }
 function syncDock() {
   const row = $('#app-side .dock');
@@ -1006,12 +1016,16 @@ function syncDock() {
     const u = o.querySelector(':scope > svg use'), bu = b.querySelector('.dock-ic > svg use');
     if (u && bu && bu.getAttribute('href') !== u.getAttribute('href')) bu.setAttribute('href', u.getAttribute('href'));
     for (const c of ['is-on', 'is-locked', 'is-playing']) b.classList.toggle(c, o.classList.contains(c));
+    const badge = o.querySelector('.chat-badge'), bb = b.querySelector('.chat-badge');
+    if (badge && bb) { bb.hidden = badge.hidden; bb.textContent = badge.textContent; }
     for (const a of ['aria-expanded', 'aria-pressed', 'aria-label']) { const val = o.getAttribute(a); if (val === null) b.removeAttribute(a); else b.setAttribute(a, val); }
   });
 }
 function bindDock() {
   const watch = new MutationObserver(syncDock);
   Object.values(DOCK).forEach(sel => { const o = $(sel); if (o) watch.observe(o, { attributes: true, attributeFilter: ['class', 'hidden', 'aria-expanded', 'aria-pressed', 'aria-label'] }); });
+  const badge = $('#chat-btn .chat-badge');
+  if (badge) watch.observe(badge, { attributes: true, childList: true, characterData: true, subtree: true });
   $('#app-side').addEventListener('click', e => {
     const key = e.target.closest('[data-dock]')?.dataset.dock;
     if (key) $(DOCK[key])?.click();
@@ -1072,15 +1086,14 @@ function paintTour() {
       <p><b>${esc(seatText(s))}</b>, ${esc(cat.name)}. Drag to look round.</p>
       ${seatNote(p, s)}
       ${numberingControls(p, s)}
-      ${p.plan === 'plus' ? `<div class="row-btns tour-phone">${compareBtn(p)}</div>` : ''}
       <div class="tour-end">
         <button class="tour-act is-capture" type="button" data-tour="capture">${icon('i-camera')}<b>Capture this moment</b><span>Photo or video of your view</span></button>
         <button class="tour-act" type="button" data-tour="again">${icon('i-venue')}<b>See the whole venue</b><span>Take the tour again</span></button>
       </div>`;
   // Seat mates (the Instagram profile on the seat) at the end of the tour, in the seat.
   const matesHtml = step === 3 || t.fanBlock ? matesBlock(p, { cats: v.catById, compact: !!t.fanBlock }) : '';
-  // The row only in the seat: before it the panel is the way there, nothing else.
-  const dockHtml = step === 3 && !t.fan && !t.fanBlock ? dock() : '';
+  // On a phone the tools row: all of them in the seat, Crowd and Chat before it (css hides it on a computer).
+  const dockHtml = t.fan || t.fanBlock || (step === 2 && t.picking) ? '' : step === 3 ? dock(SEAT_TOOLS, p) : step === 2 ? dock(['crowd', 'chat']) : '';
   $('#app-side').innerHTML = `${bar}${body}${dockHtml}${matesHtml}`;
   syncDock();
   if (matesHtml && state.scene) {
