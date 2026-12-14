@@ -21,7 +21,7 @@ export const CATS = [
   { id: 'hat', label: 'Hats' },
   { id: 'outer', label: 'Outerwear' },
   { id: 'top', label: 'Tops' },
-  { id: 'dress', label: 'Dresses and gamis' },
+  { id: 'dress', label: 'Dresses, gamis and sets' },
   { id: 'bottom', label: 'Bottoms' },
   { id: 'shoes', label: 'Shoes' },
   { id: 'acc', label: 'Accessories' },
@@ -147,6 +147,47 @@ export const OUTFITS = [
   { id: 'cardinal-cg-oversize-tunic', g: 'f', cat: 'top', brand: 'Cardinal', name: 'CG oversize tunic', color: 'Green check', price: 109710, ...z('cardinal-cg-tunik-oversize-green-4420620', 'cardinal-7772-0260244-1.jpg') },
   { id: 'cardinal-femme-regular-trousers', g: 'f', cat: 'bottom', brand: 'Cardinal', name: 'Femme regular fit trousers', color: 'Beige', price: 236187, ...z('cardinal-femme-regular-fit-celana-beige-5177048', 'cardinal-2728-8407715-1.jpg') },
   { id: 'londonrag-glitter-flats', g: 'f', cat: 'shoes', brand: 'London Rag', name: 'Glitter ballet mules', color: 'Green', price: 584880, ...z('london-rag-sepatu-balet-glitter-hijau-green-4818596', 'london-rag-6301-6958184-1.jpg') },
+  // Fanmeet (the tee is Singalong's, the jeans After Hours', the trainers Crowd Surf's)
+  { id: 'trendyol-college-bomber', g: 'm', cat: 'outer', brand: 'Trendyol', name: 'College bomber jacket', color: 'Green', price: 1079635, ...z('trendyol-college-bomber-jacket-green-5209795', 'trendyol-0000-5979025-1.jpg') },
+  // Hi-Touch (the tee is Singalong's, the jeans Stage Dive's, the trainers Dance Break's)
+  { id: 'trendyol-check-lined-shirt-jacket', g: 'm', cat: 'outer', brand: 'Trendyol', name: 'Check-lined shirt jacket', color: 'Black', price: 1247664, ...z('trendyol-check-lined-shirt-jacket-black-5209793', 'trendyol-0000-3979025-1.jpg') },
+  // Music Show (the shirt is Opening Act's, the trousers Late Set's, the heels Lightstick's)
+  { id: 'mango-check-suit-jacket', g: 'f', cat: 'outer', brand: 'Mango', name: 'Check suit jacket', color: 'Grey', price: 1832640, ...z('mango-check-suit-jacket-grey-5443864', 'mango-0000-4683445-1.jpg') },
+  // Stage Dive (the shoes are After Hours')
+  { id: 'trendyol-fur-lined-coat', g: 'm', cat: 'outer', brand: 'Trendyol', name: 'Coat with faux-fur lining', color: 'Black', price: 995083, ...z('trendyol-men-s-black-regular-fit-winter-coat-with-fur-lining-tmnaw25mo00013-black-5334757', 'trendyol-0000-7574335-1.jpg') },
+  { id: 'trendyol-oversize-hoodie-grey', g: 'm', cat: 'top', brand: 'Trendyol', name: 'Oversize hooded sweatshirt', color: 'Grey', price: 484877, ...z('trendyol-basic-oversize-hooded-sweatshirt-with-patched-label-grey-4566265', 'trendyol-0000-5626654-1.jpg') },
+  { id: 'levis-578-baggy-grey', g: 'm', cat: 'bottom', brand: "Levi's", name: '578 baggy jeans', color: 'Grey', price: 1055904, ...z('levi-s-levi-s-men-s-578-baggy-jeans-a4750-0125-grey-5467108', 'levi-s-0000-8017645-1.jpg') },
+  // Curtain Call (the sweater is Headliner's, the trousers Backstage's, the shoes Box Seat's)
+  { id: 'trendyol-classic-coat', g: 'm', cat: 'outer', brand: 'Trendyol', name: 'Classic double-breasted coat', color: 'Black', price: 1515840, ...z('trendyol-classic-coat-black-4741141', 'trendyol-0000-1411474-1.jpg') },
+  // Light Show
+  { id: 'adidas-firebird-metallic-top', g: 'm', cat: 'outer', brand: 'adidas', name: 'Firebird metallic track top', color: 'Silver grey', price: 1026000, ...z('adidas-firebird-metallic-track-top-grey-5472472', 'adidas-0000-2742745-1.jpg') },
+  { id: 'adidas-firebird-metallic-pants', g: 'm', cat: 'bottom', brand: 'adidas', name: 'Firebird metallic track pants', color: 'Silver grey', price: 1284096, ...z('adidas-firebird-metallic-track-tracksuit-bottoms-grey-5465035', 'adidas-0000-5305645-1.jpg') },
+  { id: 'adidas-samba-og-red', g: 'u', cat: 'shoes', brand: 'adidas', name: 'Samba OG', color: 'Burgundy', price: 1344000, ...z('adidas-samba-og-shoes-red-5365031', 'adidas-0000-1305635-1.jpg') },
+  // Power Chord (the jeans are Mosh Pit's, the boots Opening Act's)
+  { id: 'mango-funnel-leather-burgundy', g: 'f', cat: 'outer', brand: 'Mango', name: 'Faux leather funnel-neck jacket', color: 'Burgundy', price: 1727040, ...z('mango-faux-leather-funnel-neck-jacket-red-5389330', 'mango-0000-0339835-1.jpg') },
+  // Feedback (the shirt is Opening Act's, the trousers Late Set's, the heels Lightstick's)
+  { id: 'mango-faux-fur-biker', g: 'f', cat: 'outer', brand: 'Mango', name: 'Biker jacket with faux-fur lining', color: 'Black', price: 1832640, ...z('mango-faux-fur-biker-jacket-brown-5420678', 'mango-0000-8760245-1.jpg') },
+  // Crowd Surf
+  { id: 'lozy-lesti-instan-black', g: 'f', cat: 'hijab', brand: 'Lozy Hijab', name: 'Lesti tencel instant hijab', color: 'Black', price: 171840, ...z('lozy-hijab-lesti-tencel-instan-lozy-x-lesti-black-black-5307854', 'lozy-hijab-0000-4587035-1.jpg') },
+  { id: 'jenahara-demor-shirt', g: 'f', cat: 'top', brand: 'Jenahara', name: 'Demor loose shirt', color: 'Maroon', price: 200640, ...z('jenahara-demor-loose-shirt-26d022-red-5361807', 'jenahara-0000-7081635-1.jpg') },
+  { id: 'jenahara-hanorwide-pants', g: 'f', cat: 'bottom', brand: 'Jenahara', name: 'Hanor wide-leg trousers', color: 'Black', price: 365856, ...z('jenahara-hanorwide-leg-pants-26h015-black-5405661', 'jenahara-0000-1665045-1.jpg') },
+  { id: 'nb-530-white', g: 'u', cat: 'shoes', brand: 'New Balance', name: '530', color: 'White', price: 1549488, ...z('new-balance-new-balance-men-s-530-standard-fit-white-white-5384987', 'new-balance-0000-7894835-1.jpg') },
+  // Velvet Rope (the jeans are Mosh Pit's, the heels Slow Jam's)
+  { id: 'mango-velvet-suit-jacket', g: 'f', cat: 'outer', brand: 'Mango', name: 'Velvet suit jacket', color: 'Navy', price: 1832640, ...z('mango-velvet-suit-jacket-blue-5477904', 'mango-0000-4097745-1.jpg') },
+  // Quiet Storm (the heels are Lightstick's)
+  { id: 'mango-funnel-leather-black', g: 'f', cat: 'outer', brand: 'Mango', name: 'Oversized faux leather funnel-neck jacket', color: 'Black', price: 2226240, ...z('mango-faux-leather-funnel-neck-jacket-black-5418561', 'mango-0000-1658145-1.jpg') },
+  { id: 'mango-straight-leather-skirt', g: 'f', cat: 'bottom', brand: 'Mango', name: 'Straight leather-look skirt', color: 'Black', price: 839000, ...z('mango-straight-leather-look-skirt-black-5420755', 'mango-0000-5570245-1.jpg') },
+  // Falsetto (the hijab is Crowd Surf's, the sandals Intermission's)
+  { id: 'jenahara-felir-dress', g: 'f', cat: 'dress', brand: 'Jenahara', name: 'Felir stitch dress', color: 'Black', price: 339840, ...z('jenahara-felir-stitch-dress-26f001-5353124', 'jenahara-0000-4213535-1.jpg') },
+  // Ovation (the heels are Fan Chant's)
+  { id: 'mango-belted-suit-blazer-red', g: 'f', cat: 'outer', brand: 'Mango', name: 'Belted suit blazer', color: 'Red', price: 1727040, ...z('mango-belted-suit-blazer-red-5418400', 'mango-0000-0048145-1.jpg') },
+  { id: 'mango-high-waist-suit-trousers-red', g: 'f', cat: 'bottom', brand: 'Mango', name: 'High-waist suit trousers', color: 'Red', price: 1112640, ...z('mango-high-waist-suit-trousers-red-5418399', 'mango-0000-9938145-1.jpg') },
+  // Matinee (the hijab is Intermission's, the trousers Unplugged's, the flats Comeback's)
+  { id: 'jenahara-halia-jacket', g: 'f', cat: 'outer', brand: 'Jenahara', name: 'Halia layered jacket', color: 'Brown', price: 391776, ...z('jenahara-halia-sleeve-jacket-26h011-brown-5405666', 'jenahara-0000-6665045-1.jpg') },
+  // Fan Cam (the tee is Mosh Pit's, the skirt Opening Act's, the trainers Crowd Surf's)
+  { id: 'cardinal-cg-corduroy-jacket', g: 'f', cat: 'outer', brand: 'Cardinal', name: 'CG corduroy jacket', color: 'Camel', price: 200880, ...z('cardinal-cg-jaket-corduroy-brown-4971852', 'cardinal-0000-2581794-1.jpg') },
+  // Merch Line (the hijab and the trainers are Crowd Surf's)
+  { id: 'lezahra-sporty-cargo-set', g: 'f', cat: 'dress', brand: 'Lezahra Signature', name: 'Alia sporty set, jacket and cargo trousers', color: 'Black / pink', price: 383040, ...z('lezahrasignature-set-sporty-cargo-alia-hitam-pink-setelan-olahraga-jacket-black-pink-5175965', 'lezahrasignature-0000-5695715-1.jpg') },
 ];
 
 // The product picture, the shop's own. `big` asks for the larger one.

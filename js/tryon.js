@@ -1,5 +1,5 @@
-// #tryon: Try the look. Looks for each kind of show (js/looks.js, STYLES), real people from the
-// shops' own photos. Over the stage, a choice of who (everyone, women, Muslimah, men) and of the
+// #tryon: Check your outfit. Looks for each kind of show (js/looks.js, STYLES), real people from the
+// shops' own photos. Over the stage, a choice of who (everyone, women, men) and of the
 // kind of show (a photo tile each; on a phone, from the address only) picks which looks walk;
 // up to six of those looks walk a fashion-show runway in a dark hall: the one in front is lit at the end of the runway, the next
 // two wait up it, smaller and dimmer, and the line moves on to the next look as the page scrolls
@@ -19,8 +19,8 @@ import { esc, icon, state, campaign } from './ui.js';
 const BODY_KEY = 'atv-outfit-body';
 const CLICKS = 'atv-outfit-clicks';
 
-// Who the looks are for: everyone, women (Muslimah looks too), Muslimah looks only, men.
-const WHO = [['all', 'everyone'], ['f', 'women'], ['hijab', 'muslimah'], ['m', 'men']];
+// Who the looks are for: everyone, women (the looks with a hijab among them), men.
+const WHO = [['all', 'everyone'], ['f', 'women'], ['m', 'men']];
 const ui = { at: 0, open: false, piece: '', fitFor: '', g: 'all', style: 'all', chosen: false, body: { height: '', weight: '', fit: 'regular' }, bound: false };
 // The looks on the runway now, for the choice of who and kind of show.
 let run = LOOKS.slice(0, RUNWAY);

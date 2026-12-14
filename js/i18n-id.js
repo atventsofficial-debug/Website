@@ -1243,7 +1243,6 @@ export const EXACT = {
 "For": "Untuk",
 "everyone": "semua",
 "women": "wanita",
-"muslimah": "muslimah",
 "men": "pria",
 "Every show": "Semua genre",
 "K-pop & idol": "K-pop & idol",

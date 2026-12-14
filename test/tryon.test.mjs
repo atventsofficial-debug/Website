@@ -98,7 +98,7 @@ test('every piece the person wears is a dot on the photo, from the top down, and
   const below = { hijab: -1, hat: -1, outer: 0, top: 0, dress: 0, bottom: 1, acc: 1, shoes: 2 };
   for (const look of LOOKS) {
     const cats = look.pins.map(p => outfit(p.item)?.cat);
-    // At least the top, the bottom and the shoes; a dress or gamis is both top and bottom.
+    // At least the top, the bottom and the shoes; a dress, gamis or two-piece set is both top and bottom.
     assert.ok(look.pins.length >= (cats.includes('dress') ? 2 : 3), look.id);
     for (const p of look.pins) {
       assert.ok(outfit(p.item), `${look.id}: ${p.item}`);
@@ -145,13 +145,12 @@ test('the filters pick looks by who and kind of show, and offer only kinds that 
   const men = looksFor('m');
   assert.ok(men.length && men.every(l => genderOf(l) === 'm'));
   assert.deepEqual(looksFor('m', 'rock'), rock.filter(l => genderOf(l) === 'm'));
-  // Muslimah looks are the ones with a hijab, and they are women's looks too.
-  const hijab = looksFor('hijab');
-  assert.ok(hijab.length >= 3 && hijab.every(hijabOf));
-  assert.deepEqual(hijab, LOOKS.filter(hijabOf));
+  // The looks with a hijab are women's looks, in among the others, for several kinds of show.
+  const hijab = LOOKS.filter(hijabOf);
+  assert.ok(hijab.length >= 3);
   assert.ok(hijab.every(l => genderOf(l) === 'f' && looksFor('f').includes(l)));
-  assert.ok(new Set(hijab.map(l => l.style)).size >= 3, 'Muslimah looks for several kinds of show');
-  for (const g of ['all', 'f', 'hijab', 'm']) {
+  assert.ok(new Set(hijab.map(l => l.style)).size >= 3, 'looks with a hijab for several kinds of show');
+  for (const g of ['all', 'f', 'm']) {
     const offered = stylesFor(g);
     assert.ok(offered.every(s => looksFor(g, s.id).length), g);
     assert.deepEqual(offered.map(s => s.id), STYLES.map(s => s.id).filter(id => looksFor(g, id).length), g);
