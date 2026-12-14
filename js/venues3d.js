@@ -3534,6 +3534,16 @@ function fieldPlan(ctx, S, steel) {
     gate.position.set(x - L.dx * 0.6, 0, z - L.dz * 0.6);
     gate.rotation.y = Math.atan2(L.dx, L.dz);
     scene.add(gate);
+    // Barriers down both sides of the lane, from the foot of the arm's steps to the gate: the
+    // artists' way to the stage, kept clear of the blocks either side (layouts.js btsClear).
+    const [ax, az] = L.a, len = Math.hypot(x - ax, z - az) - 1.2, ry = Math.atan2(L.dx, L.dz) + Math.PI / 2;
+    const mx = ax + L.dx * len / 2, mz = az + L.dz * len / 2, off = F.lane / 2 + 0.3;
+    for (const side of [1, -1]) {
+      const rail = new THREE.Mesh(crowdBarrier(len), steel);
+      rail.position.set(mx + L.dz * side * off, 0, mz - L.dx * side * off);
+      rail.rotation.y = ry + (side > 0 ? 0 : Math.PI);
+      scene.add(rail);
+    }
   }
 }
 
