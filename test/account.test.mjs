@@ -53,7 +53,7 @@ beforeEach(async () => {
     if (String(url) === 'https://api.resend.com/emails') { mails.push(JSON.parse(init.body)); return Response.json({ id: 'm' }); }
     throw new Error(`unexpected fetch ${url}`);
   };
-  const order = (id, email, status) => saveOrder(env(), { id, eventId: 'evt-x', title: 'X', cat: 'CAT 1', seat: 's1', seatLabel: 'A', name: 'Rina Fan', email, amount: 25000, plan: 'seat', origin: ORIGIN, createdAt: Date.now() }).then(() => setStatus(env(), id, status));
+  const order = (id, email, status) => saveOrder(env(), { id, eventId: 'evt-x', title: 'X', cat: 'CAT 1', seat: 's1', seatLabel: 'A', ticket: id.endsWith('A') ? 'Zone 3 · Row 30 · Seat 12' : '', name: 'Rina Fan', email, amount: 25000, plan: 'seat', origin: ORIGIN, createdAt: Date.now() }).then(() => setStatus(env(), id, status));
   await order('PAY-AAAAAAAAAAAAAAAA', BUYER, 'confirmed');
   await order('PAY-BBBBBBBBBBBBBBBB', BUYER, 'rejected');
   await order('PAY-CCCCCCCCCCCCCCCC', 'other@mail.com', 'confirmed');
@@ -95,6 +95,8 @@ test('the code signs the buyer in, whatever the case, and only their paid passes
   assert.equal(me.email, 'rina.fan@gmail.com');
   assert.deepEqual(me.passes.map(p => p.id), ['PAY-AAAAAAAAAAAAAAAA']);
   assert.equal((await readPass(KEY, me.passes[0].token)).id, 'PAY-AAAAAAAAAAAAAAAA');
+  // The seat typed from the ticket comes with the pass to this device too.
+  assert.equal((await readPass(KEY, me.passes[0].token)).ticket, 'Zone 3 · Row 30 · Seat 12');
   assert.equal((await post('/api/me/session', { email: BUYER, code: codeIn() })).status, 400, 'used once');
   const again = await req('/api/me/passes', { headers: { 'x-fan-key': me.key } });
   assert.equal(again.status, 200);

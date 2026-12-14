@@ -474,6 +474,31 @@ test('the order book keeps each order, and the config says the email is on', asy
   assert.equal(row.emailed_at, null);
 });
 
+test('the seat typed from the ticket names the order, the email and the pass key, and comes back with the pass', async () => {
+  const DB = fakeD1(), e = env({ DB, ...MAILING });
+  const ticket = 'Zone 11 · Door 43 · Row 7 · Seat 56';
+  const p = await (await post(order({ ticket: `  ${ticket} <x>` }), { env: e })).json();
+  assert.equal(p.ticket, `${ticket} x`);
+  const [row] = DB.rows();
+  assert.equal(row.ticket, `${ticket} x`);
+  assert.equal(row.seat_label, `${ticket} x`);
+  assert.equal(row.seat, seat.id);
+  assert.equal((await readPass(KEY, p.token)).ticket, `${ticket} x`);
+  paid[p.id] = { transaction_status: 'settlement' };
+  const r = await (await status(p.id, p.token, { env: e })).json();
+  assert.equal(r.ticket, `${ticket} x`);
+  await settled();
+  assert.ok(mails.at(-1).text.includes(`Seat: ${ticket} x`));
+  // The pass link in the email carries the ticket too.
+  const link = new RegExp(`${ORIGIN}/#pass-${p.id}-([A-Za-z0-9_.-]+)`).exec(mails.at(-1).text);
+  assert.equal((await readPass(KEY, link[1])).ticket, `${ticket} x`);
+  // Nothing typed: the model's seat names it, and the key reads as before tickets were typed.
+  const q = await (await post(order(), { env: e })).json();
+  assert.equal(q.ticket, undefined);
+  assert.equal((await readPass(KEY, q.token)).ticket, '');
+  assert.match(DB.rows().find(o => o.id === q.id).seat_label, /row .+, seat /);
+});
+
 test('an order book made before the way to pay was kept gets its column', async () => {
   const DB = fakeD1();
   await DB.prepare(`CREATE TABLE orders (id TEXT PRIMARY KEY, event_id TEXT NOT NULL, title TEXT NOT NULL, cat TEXT NOT NULL, seat TEXT NOT NULL,

@@ -22,6 +22,7 @@ import { loadSnap, embedSnap, hideSnap } from './snap.js';
 import { FAQ_FANS, faqHtml } from './content.js';
 import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signInWithToken, signOut, refreshMe } from './account.js';
 import { looksFor } from './looks.js';
+import { matchSeat, ticketLabel, cleanTicket, parseLabel } from './ticket.js';
 import { forgetTeam } from './team.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
 
@@ -864,7 +865,7 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
   else if (unlock.again?.plan) unlock.plan = planOf(unlock.again.plan);
   // Plus not on sale yet: its card says Coming soon, and the order is a seat pass.
   if (!plusOnSale()) unlock.plan = 'seat';
-  for (const k of ['cat', 'sec', 'row', 'num']) form[k].disabled = false;
+  for (const k of SEAT_FIELDS) form[k].disabled = false;
   $('#unlock-done')?.remove();
   $('#unlock-body').hidden = false;
   $('#unlock-error').hidden = true;
@@ -925,7 +926,7 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
         <button type="button" class="uf-field s3d-select" id="s3d-ev" aria-haspopup="dialog"><small>Which event?</small><b>Choose your event</b>${icon('i-down')}</button>
         <p class="s3d-note">${icon('i-seat')}<span>Next you pick the seat: the one on your ticket, or one you are thinking of buying. Category, section, row and seat, then pay.</span></p>
         ${mine.length ? `<div class="s3d-mine"><div class="uf-head"><h2>Your seat views</h2><small>Paid and open</small></div>
-          <ul>${mine.map(p => { const e = eventMeta(p.eventId), st = seatIn(p.eventId, p.seat); return `<li><a href="#tour-${esc(p.id)}">${icon('i-seat')}<span><b>${esc(e.title)}</b><small>${upcoming(e) ? '' : 'Event ended · '}${st ? esc(spotStats(st).map(([k, v]) => `${k} ${v}`).join(' · ')) : esc(whenOf(e).date)}</small></span>${icon('i-arrow')}</a></li>`; }).join('')}</ul></div>` : ''}
+          <ul>${mine.map(p => { const e = eventMeta(p.eventId), st = seatIn(p.eventId, p.seat); return `<li><a href="#tour-${esc(p.id)}">${icon('i-seat')}<span><b>${esc(e.title)}</b><small>${upcoming(e) ? '' : 'Event ended · '}${p.ticket ? esc(p.ticket) : st ? esc(spotStats(st).map(([k, v]) => `${k} ${v}`).join(' · ')) : esc(whenOf(e).date)}</small></span>${icon('i-arrow')}</a></li>`; }).join('')}</ul></div>` : ''}
         <p class="s3d-foot">Just looking? Every event in ${icon('i-search')}<a class="u" href="#concerts">Events</a> lets you look round its venue from above, free. The 3D view does not include an event ticket: tickets are sold by the seller on each event page.</p>
       </div>`;
     $('#s3d-ev').addEventListener('click', () => openEvSheet(list));
@@ -962,8 +963,10 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
   }
 }
 
-// A seat as a pass names it.
+// A seat as a pass names it: as the fan typed it from their ticket, or else the model's seat.
 const seatText = s => (s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.row} · Seat ${s.num}`);
+const passSeatText = (p, s) => p?.ticket || (s ? seatText(s) : '');
+const SEAT_FIELDS = ['cat', 'sec', 'door', 'row', 'num'];
 const seatIn = (eventId, seatId) => { const venue = getEvent(eventId), i = venue?.seatById.get(seatId); return i === undefined ? null : venue.seats[i]; };
 
 // The pass: the seat view or Plus, with the price on Continue. Upgrading, the plan is Plus,
@@ -977,9 +980,9 @@ function paintPlan(form) {
   $$('[data-plan-fee="plus"]').forEach(el => { el.textContent = formatFee(PLUS_FEE); });
   const box = $('#uf-upgrade'), s = up ? seatIn(up.eventId, up.seat) : null;
   box.hidden = !up;
-  box.innerHTML = up ? `${icon('i-eye')}<span><b>Upgrading to 3D Pass Plus</b><small>${s ? `Your seat stays: ${esc(seatText(s))}. ` : ''}Seat compare, ${plusList(getEvent(up.eventId))} open, and you pay only the difference: ${formatFee(UPGRADE_FEE)}.</small></span>` : '';
+  box.innerHTML = up ? `${icon('i-eye')}<span><b>Upgrading to 3D Pass Plus</b><small>${s ? `Your seat stays: ${esc(passSeatText(up, s))}. ` : ''}Seat compare, ${plusList(getEvent(up.eventId))} open, and you pay only the difference: ${formatFee(UPGRADE_FEE)}.</small></span>` : '';
   if (up) {
-    for (const k of ['cat', 'sec', 'row', 'num']) form[k].disabled = true;
+    for (const k of SEAT_FIELDS) form[k].disabled = true;
     const change = $('#uf-event-change');
     if (change) change.hidden = true;
   }
@@ -1031,8 +1034,10 @@ function paintWho(form) {
 function missing(form) {
   const left = [];
   if (!form.cat.value) left.push('cat');
-  if (!form.sec.value) left.push('sec');
-  else if (!chosenSeat(form)) left.push(form.row.value ? 'num' : 'row');
+  else if (!standingCat(form)) {
+    if (!line(form.sec.value)) left.push('sec');
+    if (!line(form.row.value)) left.push('row');
+  }
   const name = line(form.name.value).length >= 2, mail = isEmail(cleanEmail(form.email.value));
   if (!$('#uf-details').hidden) {
     if (!name) left.push('name');
@@ -1044,9 +1049,9 @@ function missing(form) {
 
 const MISSING = {
   cat: ['the category', 'Choose the category on your ticket.'],
-  sec: ['the section', 'Choose the section on your ticket.'],
-  row: ['the row', 'Choose your row.'],
-  num: ['the seat', 'Choose your seat number.'],
+  sec: ['the section', 'Type the section (or zone) on your ticket.'],
+  row: ['the row', 'Type the row on your ticket.'],
+  num: ['the seat', 'Type the seat number on your ticket.'],
   name: ['your name', 'Please enter your name.'],
   email: ['your email', 'Please enter a valid email. Your pass and receipt go there.'],
   who: ['your email', 'Continue with Google or Microsoft, or type your name and email, so your pass has somewhere to go.'],
@@ -1067,12 +1072,9 @@ function ready(form) {
   return left;
 }
 
-// The seat pickers, from the venue's seats: section, then row, then seat number. A standing
-// area has no rows or numbers on the ticket: the section is enough, and the tour stands the
-// fan in the middle of it.
+// A category's seats in the model: whether it is a standing area, and where the typed ticket
+// sits (fillSecs, chosenSeat).
 const seatsIn = (venue, cat) => venue.seats.filter(s => s.cat === cat);
-const opts = (list, label) => `<option value="">${label}</option>${list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}`;
-const byNatural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 
 // The Plus card's features for the event chosen: a concert's show mode and setlist, a
 // match's match mode (no light sticks, no setlist), a film's neither (plusfeatures.js).
@@ -1107,52 +1109,50 @@ function fillCats(form) {
   fillSecs(form);
 }
 
+// The seat as printed on the ticket, typed: no list to choose from, because a venue plan in the
+// model is close, not exact, and a ticket's section or row may not be in it (js/ticket.js).
+// The venue says what its tickets call a section and whether they print a door (layout
+// `ticket`, as at GBK for BTS: zone, door, row, seat). A standing area needs none of it: the
+// tour stands the fan in the middle of the category.
 function fillSecs(form) {
-  const venue = getEvent(form.eventId.value), cat = form.cat.value, prev = form.sec.value;
+  const venue = getEvent(form.eventId.value), cat = form.cat.value, spec = venue.ticket || {};
   const list = cat ? seatsIn(venue, cat) : [];
-  const secs = [...new Map(list.map(s => [s.sec, s.secName])).entries()].sort((a, b) => byNatural(a[1], b[1]));
   const standing = list.length > 0 && list.every(s => s.standing);
-  form.sec.innerHTML = opts(secs, cat ? 'Choose' : 'Category first');
-  form.sec.disabled = !cat;
-  if (secs.some(([v]) => v === prev)) form.sec.value = prev;
-  else if (secs.length === 1) form.sec.value = secs[0][0];
+  $('#sec-label').textContent = spec.sec || 'Section';
+  form.sec.placeholder = spec.secHint || 'As on your ticket';
+  form.row.placeholder = spec.rowHint || 'e.g. 12';
+  form.num.placeholder = spec.numHint || 'e.g. 8';
+  $('#seat-how').textContent = spec.how || 'Type them exactly as printed on your ticket.';
+  for (const k of ['sec', 'door', 'row', 'num']) form[k].disabled = !cat;
+  $('#sec-field').hidden = standing;
+  $('#door-field').hidden = standing || !spec.door;
   $('#row-field').hidden = standing;
   $('#num-field').hidden = standing;
+  $('#seat-how').hidden = standing;
   // The seat number is optional: some promoters print only the category and the row.
+  form.sec.required = !standing;
   form.row.required = !standing;
   form.num.required = false;
-  seatNote(form);
-  fillRows(form);
-}
-
-function fillRows(form) {
-  const venue = getEvent(form.eventId.value), sec = form.sec.value, prev = form.row.value;
-  const list = sec ? seatsIn(venue, form.cat.value).filter(s => s.sec === sec) : [];
-  const rows = [...new Set(list.map(s => s.row))].sort(byNatural).map(r => [r, r]);
-  form.row.innerHTML = opts(rows, sec ? 'Choose' : 'Section first');
-  form.row.disabled = !sec;
-  if (rows.some(([v]) => v === prev)) form.row.value = prev;
-  fillNums(form);
-}
-
-function fillNums(form) {
-  const venue = getEvent(form.eventId.value), sec = form.sec.value, row = form.row.value, prev = form.num.value;
-  const list = row ? seatsIn(venue, form.cat.value).filter(s => s.sec === sec && s.row === row) : [];
-  const nums = list.map(s => [s.id, String(s.num)]).sort((a, b) => byNatural(a[1], b[1]));
-  form.num.innerHTML = opts(nums, row ? 'Not on my ticket' : 'Row first');
-  form.num.disabled = !row;
-  if (nums.some(([v]) => v === prev)) form.num.value = prev;
   seatNote(form);
 }
 
 // The line under the seat fields: a standing area, or a row with no seat number.
 function seatNote(form) {
-  const list = form.sec.value ? seatsIn(getEvent(form.eventId.value), form.cat.value).filter(s => s.sec === form.sec.value) : [];
+  const list = form.cat.value ? seatsIn(getEvent(form.eventId.value), form.cat.value) : [];
   const standing = list.length > 0 && list.every(s => s.standing);
-  const text = standing ? 'A standing area: no row or seat number. Choose the area on your ticket; your tour stands you in the middle of it.'
-    : form.row.value && !form.num.value ? 'No seat number on your ticket? Leave it empty: your tour sits you in the middle of the row.' : '';
+  const text = standing ? 'A standing area: no section, row or seat number. Your tour stands you in the middle of it.'
+    : line(form.row.value) && !line(form.num.value) ? 'No seat number on your ticket? Leave it empty: your tour sits you in the middle of the row.' : '';
   $('#seat-note').textContent = text;
   $('#seat-note').hidden = !text;
+}
+
+// What the fan typed, cleaned (js/ticket.js), and how the pass names it.
+const typedTicket = form => cleanTicket({ sec: form.sec.value, door: form.door.value, row: form.row.value, num: form.num.value });
+const standingCat = form => { const list = seatsIn(getEvent(form.eventId.value), form.cat.value); return list.length > 0 && list.every(s => s.standing); };
+function ticketText(form) {
+  const venue = getEvent(form.eventId.value), t = typedTicket(form);
+  if (!t || standingCat(form)) return '';
+  return ticketLabel(t, { words: venue.ticket?.words });
 }
 
 // The form filled in again from an order on this device: "Start again", "Change details".
@@ -1161,27 +1161,20 @@ function prefill(form, p) {
   if (s) {
     form.cat.value = s.cat;
     fillSecs(form);
-    form.sec.value = s.sec;
-    fillRows(form);
-    if (!s.standing) { form.row.value = s.row; fillNums(form); form.num.value = s.id; }
+    // A pass from before tickets were typed names the model's seat.
+    const t = p.ticket ? parseLabel(p.ticket) : { sec: s.secName.replace(/^Section\s+/, ''), row: s.row, num: s.num };
+    if (t && !s.standing) for (const k of ['sec', 'door', 'row', 'num']) form[k].value = t[k] || '';
+    seatNote(form);
   }
   if (p.name) form.name.value = p.name;
   if (p.email) form.email.value = p.email;
 }
 
-// The seat id the form points at: the seat chosen, the middle of a standing area, or the
-// middle of the row when the ticket gives no seat number.
+// The model seat the 3D sits the fan in: the one nearest what they typed, in their category
+// (js/ticket.js); the middle of a standing area.
 function chosenSeat(form) {
-  const venue = getEvent(form.eventId.value), list = seatsIn(venue, form.cat.value).filter(s => s.sec === form.sec.value);
-  if (!list.length) return '';
-  if (list.every(s => s.standing)) {
-    const cx = list.reduce((a, s) => a + s.x, 0) / list.length, cz = list.reduce((a, s) => a + s.z, 0) / list.length;
-    return list.reduce((best, s) => (Math.hypot(s.x - cx, s.z - cz) < Math.hypot(best.x - cx, best.z - cz) ? s : best)).id;
-  }
-  if (form.num.value) return form.num.value;
-  // A row with no seat number: the middle seat of that row.
-  const row = list.filter(s => s.row === form.row.value).sort((a, b) => byNatural(String(a.num), String(b.num)));
-  return row.length ? row[Math.floor((row.length - 1) / 2)].id : '';
+  const venue = getEvent(form.eventId.value);
+  return matchSeat(venue, form.cat.value, typedTicket(form))?.id || '';
 }
 
 // The payment, in two steps like a ticket shop's checkout: the form, then the ways to pay
@@ -1206,7 +1199,10 @@ function checkForm(form) {
   if (error) return say(error, field);
   err.hidden = true;
   const up = unlock.upgrade;
-  return { ...data, plan: up ? 'plus' : unlock.plan, ...(up ? { upgrade: up.id, upgradeToken: up.token || '' } : {}) };
+  // The seat as typed from the ticket: the pass, the tour and the email name it so. An upgrade
+  // keeps the seat pass's own.
+  const ticket = up ? up.ticket || '' : ticketText(form);
+  return { ...data, ...(ticket ? { ticket } : {}), plan: up ? 'plus' : unlock.plan, ...(up ? { upgrade: up.id, upgradeToken: up.token || '' } : {}) };
 }
 
 function startPayment(form) {
@@ -1241,7 +1237,7 @@ function orderCard(p, way, { go = false } = {}) {
   const e = eventMeta(p.eventId), s = seatIn(p.eventId, p.seat), fee = formatFee(orderFee(p)), normal = promoOf(p);
   const to = p.email ? (state.store.mail ? `Your pass goes to <b>${esc(p.email)}</b>` : `${esc(p.name || '')} · ${esc(p.email)}`) : '';
   return `<aside class="co-sum${go ? ' is-go' : ''}" aria-label="Your order">
-      <div class="co-sum-ev">${thumbImg(e)}<span><b>${esc(e?.title || '3D seat view')}</b>${e ? `<small>${esc(whenOf(e).date)} · ${esc(placeOf(e).name)}</small>` : ''}${s ? `<small>${esc(seatText(s))}</small>` : ''}</span></div>
+      <div class="co-sum-ev">${thumbImg(e)}<span><b>${esc(e?.title || '3D seat view')}</b>${e ? `<small>${esc(whenOf(e).date)} · ${esc(placeOf(e).name)}</small>` : ''}${s ? `<small>${esc(passSeatText(p, s))}</small>` : ''}</span></div>
       ${to ? `<p class="co-sum-to">${icon('i-mail')}<span>${to}</span></p>` : ''}
       <dl class="co-sum-lines">
         <div><dt>${esc(orderName(p))} × 1</dt><dd>${normal ? formatFee(normal) : fee}</dd></div>
@@ -1268,7 +1264,7 @@ const payNotes = cls => `<div class="${cls}">${state.store.sandbox ? '<p class="
 // On a phone, the order in one line above the ways to pay.
 function miniOrder(p) {
   const e = eventMeta(p.eventId), s = seatIn(p.eventId, p.seat);
-  return `<div class="co-mini">${thumbImg(e)}<span><b>${esc(e?.title || '3D seat view')}</b>${s ? `<small>${esc(seatText(s))}</small>` : ''}</span><b class="co-mini-fee">${promoOf(p) ? `<s class="fee-was">${formatFee(promoOf(p))}</s>` : ''}${formatFee(orderFee(p))}</b></div>`;
+  return `<div class="co-mini">${thumbImg(e)}<span><b>${esc(e?.title || '3D seat view')}</b>${s ? `<small>${esc(passSeatText(p, s))}</small>` : ''}</span><b class="co-mini-fee">${promoOf(p) ? `<s class="fee-was">${formatFee(promoOf(p))}</s>` : ''}${formatFee(orderFee(p))}</b></div>`;
 }
 
 function openSheet(form) {
@@ -1318,7 +1314,7 @@ async function teamOpen(form, btn) {
   btn.disabled = true;
   err.hidden = true;
   try {
-    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name });
+    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name });
     const held = holdPass(p);
     // In the popup over the 3D: straight into the seat, nothing in between.
     if (buy.id && held.eventId === buy.id) buyDone(held);
@@ -1385,7 +1381,7 @@ async function chooseWay(form, method, btn) {
   err.hidden = true;
   let leaving = false;   // the buttons stay off while the next screen loads
   try {
-    const p = await state.store.pay({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name, email: data.email, consent: true, method, plan: data.plan, expect: orderFee(data), ...(data.upgrade ? { upgrade: data.upgrade, upgradeToken: data.upgradeToken } : {}) });
+    const p = await state.store.pay({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name, email: data.email, consent: true, method, plan: data.plan, expect: orderFee(data), ...(data.upgrade ? { upgrade: data.upgrade, upgradeToken: data.upgradeToken } : {}) });
     // A promo slot may now be held for this order: the slots claimed go up for everyone.
     promoChanged();
     if (state.store.live) {
@@ -1735,9 +1731,9 @@ function bindUnlock(form) {
   });
   form.eventId.addEventListener('change', () => fillCats(form));
   form.cat.addEventListener('change', () => { fillSecs(form); buyLight(form); });
-  form.sec.addEventListener('change', () => { fillRows(form); buyLight(form); });
-  form.row.addEventListener('change', () => fillNums(form));
-  form.num.addEventListener('change', () => seatNote(form));
+  form.sec.addEventListener('change', () => buyLight(form));
+  form.row.addEventListener('input', () => seatNote(form));
+  form.num.addEventListener('input', () => seatNote(form));
   form.addEventListener('input', () => ready(form));
   form.addEventListener('click', ev => {
     const sso = ev.target.closest('[data-sso]');
@@ -1881,7 +1877,8 @@ function buyLight(form) {
   if (!buy.id || !sc || state.venue?.eventId !== buy.id) return;
   const cat = form.cat.value || null;
   sc.setFilter(cat);
-  if (cat && sc.mode === 'overview') sc.frameCategory(cat, { sec: form.sec.value || null, dur: 1.2 });
+  const near = cat && line(form.sec.value) ? matchSeat(getEvent(buy.id), cat, typedTicket(form)) : null;
+  if (cat && sc.mode === 'overview') sc.frameCategory(cat, { sec: near?.sec || null, dur: 1.2 });
 }
 
 function buyModal() {
@@ -2052,7 +2049,7 @@ async function buyFree(form) {
   unlock.data = data;
   btn.setAttribute('aria-disabled', 'true');
   try {
-    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, name: data.name });
+    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name });
     buyDone(holdPass(p));
   } catch (e) {
     const err = $('#unlock-error');
@@ -2098,7 +2095,7 @@ function passCard(p, { actions = true } = {}) {
       <dl class="pass-facts">
         <div><dt>Category</dt><dd>${esc(c?.name || p.cat)}</dd></div>
         ${p.name ? `<div><dt>Name</dt><dd>${esc(p.name)}</dd></div>` : ''}
-        <div><dt>${seats.length > 1 ? 'Seats' : 'Seat'}</dt><dd>${seats.length ? seats.map(s => esc(s.standing ? `${s.secName}, standing` : `${s.secName} · Row ${s.row} · Seat ${s.num}`)).join(', ') : 'Not given'}</dd></div>
+        <div><dt>${seats.length > 1 ? 'Seats' : 'Seat'}</dt><dd>${p.ticket ? esc(p.ticket) : seats.length ? seats.map(s => esc(seatText(s))).join(', ') : 'Not given'}</dd></div>
         ${p.route === 'paid' || p.route === 'outside' ? `<div><dt>Access</dt><dd>${formatFee(Number.isInteger(p.amount) ? p.amount : feeOf(p.plan, !!p.base))}, paid</dd></div>` : ''}
       </dl>
       ${actions ? `<div class="row-btns">

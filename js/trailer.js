@@ -670,13 +670,16 @@ export function countdownText(ms, now = Date.now()) {
 }
 
 // What the frames say, worked out once: the promoter's details, the act, and the fan's seat.
-export function lookOf({ e, place, when, seat, cat, metres, artist, now = Date.now() }) {
+export function lookOf({ e, place, when, seat, cat, metres, artist, ticket = null, words = null, now = Date.now() }) {
   const d = new Date(when.ms), ok = Number.isFinite(when.ms);
   const pad = n => String(n).padStart(2, '0');
   const title = (e.title || '').toUpperCase(), sub = (e.subtitle || '').toUpperCase();
   const city = (place.city || '').toUpperCase(), venue = (place.name || '').toUpperCase();
   const time = e.time && e.time !== 'TBA' ? String(e.time).toUpperCase() : '';
-  const cells = (seat.standing ? [['AREA', seat.secName]] : [['BLOCK', seat.sec || seat.secName], ['ROW', seat.row], ['SEAT', seat.num]])
+  // The seat as the fan typed it from their ticket (js/ticket.js), else the model's.
+  const secWord = t => (/^\d/.test(t.sec) && words?.number ? words.number : /^[A-Za-z]{1,2}$/.test(t.sec) && words?.letter ? words.letter : 'BLOCK').toUpperCase();
+  const typed = ticket && !seat.standing ? [[secWord(ticket), ticket.sec], ['ROW', ticket.row], ['SEAT', ticket.num]].filter(([, v]) => v) : null;
+  const cells = (typed?.length ? typed : seat.standing ? [['AREA', seat.secName]] : [['BLOCK', seat.sec || seat.secName], ['ROW', seat.row], ['SEAT', seat.num]])
     .map(([l, v]) => [l, String(v).toUpperCase()]);
   const line1 = [ok ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : '', time].filter(Boolean).join('  |  ');
   const line2 = [venue, city && !venue.includes(city) ? city : ''].filter(Boolean).join(', ');

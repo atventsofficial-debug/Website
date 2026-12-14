@@ -2268,6 +2268,12 @@ body { font-family: var(--font); font-feature-settings: "cv11", "ss01"; }
 .uf-event .uf-change { flex: none; }
 @media (min-width: 701px) { .uf-grid:has(#ev-field[hidden]) > .uf-field:nth-child(n) { grid-column: span 3; } }
 .uf-field:focus-within { border-color: var(--coral); }
+/* The seat as typed from the ticket: a text box, with the zone or section, the door, the row and the seat. */
+.uf-field.uf-type { cursor: text; }
+.uf-field:has(input:disabled) { opacity: 0.5; cursor: default; }
+.uf-how { margin: 10px 2px 0; }
+/* With a door (BTS at GBK): the category across, then zone and door, then row and seat. */
+@media (min-width: 701px) { #unlock-form .uf-grid:has(#ev-field[hidden]):has(#door-field:not([hidden])) > #cat-field { grid-column: span 6; } }
 .uf-field:has(select:disabled) { opacity: 0.5; cursor: default; }
 .uf-field select, .uf-field input { width: 100%; height: 32px; padding: 0; border: 0; border-radius: 0; background-color: transparent; color: var(--text); font: 500 15.5px/1 var(--font); outline: none; }
 .uf-field select { appearance: none; -webkit-appearance: none; padding-right: 24px; text-overflow: ellipsis; cursor: pointer; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23bdbdbd' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 0 center; }
@@ -2452,7 +2458,7 @@ body { font-family: var(--font); font-feature-settings: "cv11", "ss01"; }
   .uf-card { padding: 20px 16px; border-radius: 18px; }
   .uf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .uf-field, .uf-field.uf-wide, .uf-field.uf-half { grid-column: span 2; }
-  .uf-grid > #row-field, .uf-grid > #num-field { grid-column: span 1; }
+  .uf-grid > #row-field, .uf-grid > #num-field, .uf-grid:has(#door-field:not([hidden])) > #sec-field, .uf-grid > #door-field { grid-column: span 1; }
   .uf-grid:has(#row-field[hidden]) > .uf-field:nth-child(3) { grid-column: span 2; }
   .uf-who { gap: 12px; padding: 12px; }
   .uf-av { width: 36px; height: 36px; font-size: 16px; }

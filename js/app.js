@@ -210,7 +210,7 @@ let buyPlan = '';   // the plan an old #unlock-<id>--<plan> address chose, for #
 async function route() {
   // A pass link from another device. The token is a secret, so it leaves the address bar
   // and the history before anything else happens.
-  const link = location.hash.match(/^#pass-((?:P|PAY)-[A-Z0-9]{4,24})-([A-Za-z0-9_.-]{16,400})$/);
+  const link = location.hash.match(/^#pass-((?:P|PAY)-[A-Z0-9]{4,24})-([A-Za-z0-9_.-]{16,800})$/);
   if (link) {
     // A paid pass opens on its own page ("You're in"); an older pass goes to My 3D passes.
     const to = hash => history.replaceState(null, '', `${location.pathname}${location.search}#${hash}`);
