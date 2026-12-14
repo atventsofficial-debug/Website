@@ -1,6 +1,6 @@
 // Free access (FREE_EMAILS, worker/team.mjs): each email put on the list gets one email, from
 // the site's own sender (worker/mail.mjs), saying its access is on and how to open a pass.
-// The Worker's cron (wrangler.jsonc, every 5 minutes) compares the list with the emails
+// The Worker's cron (wrangler.jsonc, every minute) compares the list with the emails
 // already told, kept in D1, and writes to the new ones.
 //
 // An email taken off the list is forgotten, so putting it back sends the email again.
