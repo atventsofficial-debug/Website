@@ -946,6 +946,8 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .app-chip { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 999px; background: rgba(22, 20, 20, 0.93); border: 1px solid var(--line-2); font: 700 10.5px/1 var(--display); font-stretch: 112%; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; color: rgba(244, 240, 238, 0.86); }
 .app-chip svg { width: 15px; height: 15px; color: var(--coral); }
 .app-chip.is-open svg { color: var(--ok); }
+.ig-chip { display: none; color: rgba(244, 240, 238, 0.92); }
+.ig-chip[aria-expanded="true"] { background: #fff; color: var(--bg, #121111); border-color: #fff; }
 
 .event-card { position: absolute; z-index: 4; top: 80px; left: max(16px, env(safe-area-inset-left, 0px)); width: 360px; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
 .event-card h1 { font: 900 30px/0.95 var(--display); font-stretch: 118%; letter-spacing: -0.035em; text-transform: uppercase; }
@@ -971,7 +973,6 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .sq-t { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font: 600 10px/1 var(--font); letter-spacing: 0.01em; color: rgba(244, 240, 238, 0.9); white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); pointer-events: none; padding: 2px 5px; border-radius: 6px; background: rgba(12, 12, 14, 0.72); }
 .tools .zoom { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .tools .zoom[hidden], .tools .sq[hidden] { display: none; }
-#t-more { display: none; }   /* a phone's tour only (the layout below) */
 /* On a computer every button sits in one bar floating along the top, over the venue and a
    little see-through, as the phone's panels are: the back button and the tour's name first,
    then the buttons with their words, zoom and the button that hides the panels at the right.
@@ -1206,8 +1207,8 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   /* Bottom up from above the panels; when the buttons outgrow the room under the top bar
      (in a seat, under the tall last step), they go on in a second column. */
   /* On a phone the rail keeps to the left edge, without Reset (the back button does that).
-     In the tour, Directions, the setlist and show mode move to the row at the foot of the
-     panel in the seat (.dock), so the rail is only Crowd and Chat. Its foot stays
+     In the tour there is no rail: its tools are the rows in the panel in the seat (.dock,
+     below). Its foot stays
      clear of the category bar (.sections, 12px over the panel) by more than the zoom's own label. */
   .tools { left: max(22px, env(safe-area-inset-left, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 62px + var(--card-h, 0px)); bottom: calc(max(156px, var(--side-h, 0px)) + 104px); gap: 20px 16px; }
   /* One flow, not two stacks: under a tall seat panel the buttons wrap into more columns
@@ -1220,26 +1221,17 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
      (pinch zooms), so the rail in the tour is Crowd and Chat. */
   .app-side .tour-extra { display: none; }
   .tools .zoom, .tools .zoom[hidden] { display: none; }
-  .app-side .dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; width: 100%; margin-top: 6px; }
-  /* TEMP, two layouts to choose from. All at the foot (tools-dock): the rail goes in the tour,
-     Crowd and Chat are in the row. All on the side (tools-side): the rail has every tool, two
-     to a row, and the panel has none. */
-  html.tools-dock body.in-tour .tools { display: none; }
-  html.tools-side body.in-tour .app-side .dock { display: none; }
-  html.tools-side body.in-tour .tools { display: grid; grid-template-columns: repeat(2, 58px); align-content: end; justify-items: center; gap: 30px 6px; }
-  html.tools-side body.in-tour #tools :is(#t-access, #set-btn, #show-btn, #eye-btn, #t-compare, #t-capture):not([hidden]) { display: grid; }
-  html.tools-side body.in-tour .tools #t-crowd { order: 1; }
-  html.tools-side body.in-tour .tools #chat-btn { order: 2; }
-  html.tools-side body.in-tour .tools #t-capture { order: 3; background: var(--coral); border-color: var(--coral); color: #fff; }
-  html.tools-side body.in-tour .tools #t-compare { order: 4; }
-  html.tools-side body.in-tour .tools #set-btn { order: 5; }
-  html.tools-side body.in-tour .tools #show-btn { order: 6; }
-  html.tools-side body.in-tour .tools #eye-btn { order: 7; }
-  html.tools-side body.in-tour .tools #t-access { order: 8; }
-  /* Folded away until the fan asks: one button, Tools, opens the rest above it. */
-  html.tools-side body.in-tour .tools #t-more { display: grid; order: 99; grid-column: 1; }
-  html.tools-side body.in-tour #tools:not(.is-open) .sq:not(#t-more) { display: none; }
-  html.tools-side body.in-tour .tools.is-open #t-more { background: #fff; color: var(--coral); border-color: #fff; }
+  .app-side .dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 4px; width: 100%; margin: 2px 0 4px; }
+  /* No rail in the tour: Crowd, Chat and the rest are in the panel's rows in the seat, and
+     before it the panel is My Category and My Seat alone. */
+  body.in-tour .tools { display: none; }
+  /* The top of the tour is Add Instagram (js/viewer.js): the fans of the category in a sheet over
+     the panel, with the fan's own Instagram, so the panel in the seat does not carry them too. */
+  body.in-tour #app-chip { display: none; }
+  body.in-tour .ig-chip:not([hidden]) { display: inline-flex; cursor: pointer; }
+  .in-tour .app-side > .mates:not(.is-compact) { display: none; }
+  .ig-sheet .mates { padding-top: 0; border-top: 0; }
+  .ig-sheet .mates-scroll { max-height: 34svh; }
   /* A sheet from the bottom (show mode, the setlist) takes the panel's place while open. */
   .stage:is(.show-open, .set-open, .eye-open) .app-side, .in-tour .stage.is-seat:is(.show-open, .set-open, .eye-open) .app-side { opacity: 0; pointer-events: none; }
   .tools .sq { width: 42px; height: 42px; }
@@ -1541,14 +1533,14 @@ input, select, textarea { border-radius: 0; }
 /* The phone's tour tools, four to a row as a control centre groups them (shown on phones only).
    No tile around each one: the rounded icon and its word, nothing else. */
 .dock { display: none; }
-.dock-b { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+.dock-b { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
 .dock-b[hidden] { display: none; }
 .dock-b:hover .dock-ic, .dock-b:focus-visible .dock-ic { background: rgba(255, 255, 255, 0.22); }
 .dock-b:focus-visible { outline: none; }
 .dock-b:focus-visible .dock-ic { box-shadow: 0 0 0 2px var(--coral); }
 .dock-b:active { transform: scale(.94); }
-.dock-ic { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); color: #fff; transition: background .15s, color .15s, box-shadow .15s; }
-.dock-ic > svg { width: 21px; height: 21px; }
+.dock-ic { position: relative; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: rgba(255, 255, 255, 0.12); color: #fff; transition: background .15s, color .15s, box-shadow .15s; }
+.dock-ic > svg { width: 22px; height: 22px; }
 .dock-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11.5px/1.15 var(--font); letter-spacing: 0.01em; color: rgba(244, 240, 238, 0.92); }
 .dock-ic .chat-badge { top: -5px; right: -5px; }
 .dock-b:is(.is-on, [aria-pressed="true"], [aria-expanded="true"]) .dock-ic { background: #fff; color: var(--coral); }
@@ -1636,7 +1628,7 @@ input, select, textarea { border-radius: 0; }
 .num-sheet .link { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .num-sheet .link:hover { color: var(--coral); }
 .num-done { flex: none; height: 34px; padding: 0 16px; font-size: 13px; }
-#num-title:focus { outline: none; }
+#num-title:focus, #ig-title:focus { outline: none; }
 
 /* ---------- admin: the review queue ---------- */
 .review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: var(--s4); }
