@@ -2283,7 +2283,7 @@ function madyaStadium(ctx, venue, brand, show) {
 
   // LED boards on the fronts of the stands: the show's name, or the stadium's.
   const words = show ? brand.band : [groundName(venue), 'GELORA BUNG KARNO', 'JAKARTA'];
-  const tex = bandTexture(words, { bg: '#0a0a0c', fg: '#ffffff', accent: themeOf(venue).band });
+  const tex = bandTexture(words, { bg: themeOf(venue).bandBg || '#0a0a0c', fg: '#ffffff', accent: themeOf(venue).band });
   tex.repeat.set(5, 1);
   for (const sz of [1, -1]) {
     const board = add(new THREE.PlaneGeometry(len - 4, 0.9), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
@@ -2343,7 +2343,7 @@ function gbkStadium(ctx, venue, brand, show) {
   // The lower tier: the wall at its front with an LED band, and the raker its treads stand on.
   band(lf - 0.06, 0, lower.baseY + 0.7, white);
   const words = show ? brand.band : [groundName(venue), 'GELORA BUNG KARNO', 'JAKARTA'];
-  const tex = bandTexture(words, { bg: '#0b0b0d', fg: '#ffffff', accent: theme.band });
+  const tex = bandTexture(words, { bg: theme.bandBg || '#0b0b0d', fg: '#ffffff', accent: theme.band });
   tex.repeat.set(14, 1);
   const led = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });   // facing the field
   band(lf - 0.12, 0.35, 1.25, led, 1);
@@ -2506,7 +2506,7 @@ function jisStadium(ctx, venue, brand, show) {
   band(glassR, top(middle), upper.baseY - 1.4, {}, boxGlass);
   band(glassR, upper.baseY - 1.4, upper.baseY + 0.95, {}, white);
   // LED ribbons along the two tier fronts.
-  const ribbonTex = bandTexture(words, { bg: '#0b0b0d', fg: '#ffffff', accent: theme.band });
+  const ribbonTex = bandTexture(words, { bg: theme.bandBg || '#0b0b0d', fg: '#ffffff', accent: theme.band });
   ribbonTex.repeat.set(9, 1);
   const led = new THREE.MeshBasicMaterial({ map: ribbonTex, toneMapped: false });   // facing the pitch
   band(front(middle) - 0.12, middle.baseY + 0.15, middle.baseY + 0.9, {}, led, 1);
