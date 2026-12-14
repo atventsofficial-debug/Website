@@ -2,7 +2,7 @@
 // questions. The partner page lives in partners.js, the admin in admin.js and the 3D
 // viewer in viewer.js.
 import { formatRpShort, crowdSeats, REAL_KEYS } from './layouts.js';
-import { loadScene3d, sitOnNextTour } from './viewer.js';
+import { loadScene3d, introOnNextTour } from './viewer.js';
 import { HERO_STILLS, HERO_STILL_W } from './herostills.js';
 import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice, isConcert, demoFor, onTiket, sellerOf, saleInfo, EVENT_TYPES, typeOf, optionsOf, isCard } from './events.js';
 import { cardImg, eventImg, kindCover, posterFig, posterImg, thumbImg, coverThumb } from './media.js';
@@ -2062,13 +2062,14 @@ async function buyFree(form) {
   }
 }
 
-// Paid: the popup goes, the blur lifts and the tour takes the fan to the seat.
+// Paid: the popup goes, the blur lifts and the tour opens on the whole venue, the screen dark
+// but for My Category and My Seat, which lead the fan to the seat.
 function buyDone(p) {
   const form = $('#unlock-form');
   closePay(form);
   form.reset();
   toast(p.amount === 0 ? 'Your seat view is open.' : 'Paid. Your seat view is open.');
-  sitOnNextTour();
+  introOnNextTour();
   location.hash = `#tour-${p.id}`;
 }
 

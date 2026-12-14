@@ -685,15 +685,16 @@ const STEPS = ['Your category', 'Your seat'];
 // on the whole venue from above, the category marked, with two buttons that stay the same until
 // the seat: My Category flies to the category (`framed`), My Seat sits the fan down. The
 // seat's numbering options wait for the seat itself.
-// Just paid in the popup over the 3D (pages.js buyDone): the tour skips its walk-through and
-// flies straight down into the fan's seat.
-let sitOnOpen = false;
-export const sitOnNextTour = () => { sitOnOpen = true; };
+// Just paid in the popup over the 3D (pages.js buyDone): the tour opens on the whole venue
+// from above, as on any first visit (not zoomed to the category or the seat), and the screen
+// goes dark around My Category, then My Seat, with a note on each (coach.js), so a new fan
+// is led through both before the rest of the viewer opens.
+let paidOnOpen = false;
+export const introOnNextTour = () => { paidOnOpen = true; };
 function arriveTour() {
-  if (!sitOnOpen) { startIntro(); return; }
-  sitOnOpen = false;
-  const s = tourSeat();
-  if (s) setTimeout(() => { if (state.tour && state.scene) { state.tour.framed = true; tourPick(s); } }, 400);
+  const paid = paidOnOpen;
+  paidOnOpen = false;
+  startIntro({ paid });
 }
 
 function startTour() {
@@ -707,7 +708,8 @@ function startTour() {
   sc.setFilter(p.cat);
   sc.setMine(markedIds());
   sc.setCrowd(false);   // empty stands, so the category's colour and the coral seat read clearly
-  if (sc.mode === 'seat') { state.tour.framed = true; sc.backToOverview(); }   // back over the category
+  // Back over the category; just paid, back to the whole venue instead.
+  if (sc.mode === 'seat') { state.tour.framed = !paidOnOpen; sc.backToOverview(); }
   else sc.resetView();
   paintViewer();
 }
