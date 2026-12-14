@@ -21,6 +21,7 @@ import crypto from 'node:crypto';
 import { securityHeaders } from './security-headers.mjs';
 import { writeWorkerCatalog } from './worker-catalog.mjs';
 import { writeSeatCounts } from './seat-counts.mjs';
+import { writeDotMaps } from './dot-maps.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 const out = path.join(root, 'site');
@@ -29,6 +30,8 @@ writeSeatCounts(root);
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out);
 fs.cpSync(path.join(root, 'assets'), path.join(out, 'assets'), { recursive: true });
+// The venue templates' dot plans (scripts/dot-maps.mjs), drawn here once instead of on each phone.
+writeDotMaps(out);
 // robots.txt and sitemap.xml: for Google Search Console and other crawlers.
 for (const name of ['favicon.ico', 'site.webmanifest', 'robots.txt', 'sitemap.xml']) fs.cpSync(path.join(root, name), path.join(out, name));
 

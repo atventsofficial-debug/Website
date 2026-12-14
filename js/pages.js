@@ -4,6 +4,7 @@
 import { formatRpShort, crowdSeats, REAL_KEYS } from './layouts.js';
 import { loadScene3d, introOnNextTour } from './viewer.js';
 import { HERO_STILLS, HERO_STILL_W } from './herostills.js';
+import { dotMap as dotMapNow, dotSvg, seatsBuilt, usesTemplateDots, DOT_W, DOT_H } from './dotmap.js';
 import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice, isConcert, demoFor, onTiket, sellerOf, saleInfo, EVENT_TYPES, typeOf, optionsOf, isCard } from './events.js';
 import { cardImg, eventImg, kindCover, posterFig, posterImg, thumbImg, coverThumb } from './media.js';
 import { picker } from './picker.js';
@@ -64,38 +65,32 @@ export function timesLine(e) {
 
 // ---------------------------------------------------------------- shared pieces
 
-// Top-down dot plan of a venue, drawn from the same seat data as the 3D. `byCat` colours
-// each category as the 3D legend does; otherwise the plan is one colour.
-export function dotMap(v, { byCat = !!v.zoneColors } = {}) {
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const s of v.seats) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
-  const [fx, , fz] = v.focus;
-  x0 = Math.min(x0, fx, v.show === 'end' ? -58 : fx); x1 = Math.max(x1, fx); z0 = Math.min(z0, fz); z1 = Math.max(z1, fz);
-  const W = 400, H = 300, pad = 28;
-  const k = Math.min((W - pad * 2) / (x1 - x0 || 1), (H - pad * 2) / (z1 - z0 || 1));
-  const ox = (W - (x1 - x0) * k) / 2, oz = (H - (z1 - z0) * k) / 2;
-  const px = x => (ox + (x - x0) * k).toFixed(1), pz = z => (oz + (z - z0) * k).toFixed(1);
-  const step = Math.max(1, Math.round(v.seats.length / 1400));
-  const r = Math.max(0.9, Math.min(2.4, k * 0.26));
-  const paths = {};
-  v.seats.forEach((s, i) => {
-    if (i % step) return;
-    const key = byCat ? s.cat : 'all';
-    paths[key] = (paths[key] || '') + `M${px(s.x)} ${pz(s.z)}h0`;
+// Top-down dot plan of a venue (js/dotmap.js). Drawn at once when the venue's seats are laid
+// out already; otherwise the page shows an empty plan of the same size and fills it from the
+// build's file for the template (assets/dots/<template>.json), so the concert page never
+// lays out tens of thousands of seats for a picture. Should that file not come, or the show
+// move seats between categories, the plan is drawn from the seats in an idle moment.
+export function dotMap(v, opts) {
+  const byCat = opts?.byCat ?? !!v.zoneColors;
+  if (seatsBuilt(v)) return dotMapNow(v, { byCat });
+  return `<svg class="tpl-map" viewBox="0 0 ${DOT_W} ${DOT_H}" aria-hidden="true" data-dots="${esc(v.eventId)}"${byCat ? ' data-bycat' : ''}></svg>`;
+}
+
+const dotFiles = new Map();
+const idleDo = f => (window.requestIdleCallback || (g => setTimeout(g, 30)))(f, { timeout: 1500 });
+// Fills the empty plans dotMap left inside `root` for `v` (the show it was drawn for).
+export function fillDots(root, v) {
+  root.querySelectorAll('svg[data-dots]').forEach(el => {
+    if (el.dataset.dots !== v.eventId) return;
+    const opts = { byCat: el.hasAttribute('data-bycat') };
+    const put = html => { if (el.isConnected) el.outerHTML = html; };
+    const fromSeats = () => idleDo(() => put(dotMapNow(v, opts)));
+    if (!usesTemplateDots(v)) { fromSeats(); return; }
+    if (!dotFiles.has(v.key)) {
+      dotFiles.set(v.key, fetch(`assets/dots/${encodeURIComponent(v.key)}.json`).then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status)))));
+    }
+    dotFiles.get(v.key).then(g => put(dotSvg(g, v, opts)), () => { dotFiles.delete(v.key); fromSeats(); });
   });
-  const dot = `stroke-width="${(r * 2).toFixed(2)}" stroke-linecap="round"`;
-  const rect = (x, z, w, h, rx, cls) => `<rect x="${(+px(x) - w * k / 2).toFixed(1)}" y="${(+pz(z) - h * k / 2).toFixed(1)}" width="${(w * k).toFixed(1)}" height="${(h * k).toFixed(1)}" rx="${rx}" class="${cls}"/>`;
-  // Stadium concerts: the pitch in outline, the stage (sizes as in venues3d.js) in colour.
-  const focus = v.show === 'round' ? `${rect(0, 0, 105, 68, 4, 'pitch')}<circle cx="${px(0)}" cy="${pz(0)}" r="${(9.8 * k).toFixed(1)}" class="focus"/>`
-    : v.show === 'end' ? `${rect(0, 0, 105, 68, 4, 'pitch')}${rect(-48, 0, 16, 52, 2, 'focus')}`
-      : v.court === 'tennis' ? rect(fx, fz, 23.77, 10.97, 1, 'focus')
-      : v.ring === 'ropes' ? rect(fx, fz, 7.8, 7.8, 1, 'focus')
-      : v.kind === 'combat' ? `<circle cx="${px(fx)}" cy="${pz(fz)}" r="${(4.5 * k).toFixed(1)}" class="focus"/>`
-        : v.kind === 'stadium' ? rect(fx, fz, 105, 68, 4, 'focus')
-          : v.kind === 'cinema' ? `<rect x="${(+px(fx) - 4.8 * k).toFixed(1)}" y="${(+pz(fz) - 2).toFixed(1)}" width="${(9.6 * k).toFixed(1)}" height="4" rx="2" class="focus"/>`
-            : rect(fx, fz, 20, 9, 2, 'focus');
-  return `<svg class="tpl-map" viewBox="0 0 ${W} ${H}" aria-hidden="true">${focus}
-    ${Object.entries(paths).map(([cat, d]) => (cat === 'all' ? `<path class="free" d="${d}" ${dot}/>` : `<path d="${d}" stroke="${esc(v.catById[cat].color)}" ${dot}/>`)).join('')}</svg>`;
 }
 
 // Where the price is printed: the seller's name with it.
@@ -709,6 +704,7 @@ function render3dPanel(e, venue) {
         <ul class="cat-key">${venue.categories.map(c => `<li><i style="background:${esc(c.color)}"></i><span>${esc(c.name)}</span><b>${c.price == null ? '' : formatRpShort(c.price)}</b></li>`).join('')}</ul>
       </div>
     </div>`;
+  fillDots($('#ev-3d'), venue);
 }
 
 // ---------------------------------------------------------------- unlock a 3D pass

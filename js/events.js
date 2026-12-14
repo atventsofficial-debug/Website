@@ -6,6 +6,7 @@
 // the Node server imports it too, so event ids and categories are checked on both sides.
 import { getVenue, venueInfo, REAL_KEYS } from './layouts.js';
 import { THEMES } from './themes.js';
+import { FROM_PRICES } from './seatcounts.js';
 
 // Country, time zone and the airport-style code printed on tickets. Times are the clock at
 // the venue; fans abroad read them in their own zone (when.js).
@@ -741,9 +742,18 @@ export const PLACES = [...new Map(EVENTS.map(e => [e.place.name, e.place])).valu
   .map(p => ({ ...p, events: EVENTS.filter(e => e.place.name === p.name) }));
 
 // Lowest announced price, or null when no category has one.
+// The lowest announced price. The home page and the concert list ask it of every show, so a
+// show on its template's categories reads the template's lowest price from the build
+// (js/seatcounts.js FROM_PRICES) instead of laying the template out (getEvent, venueInfo:
+// about half a second of a phone's first paint for the home page's list).
 export function minPrice(id) {
-  const known = getEvent(id).categories.map(c => c.price).filter(p => p != null);
-  return known.length ? Math.min(...known) : (byId.get(id)?.from ?? null);
+  const e = byId.get(id);
+  const cats = cache[id]?.categories || e?.cats;
+  let known;
+  if (cats) known = cats.map(c => c.price).filter(p => p != null);
+  else if (e && e.venue in FROM_PRICES) known = FROM_PRICES[e.venue] == null ? [] : [FROM_PRICES[e.venue]];
+  else known = getEvent(id).categories.map(c => c.price).filter(p => p != null);
+  return known.length ? Math.min(...known) : (e?.from ?? null);
 }
 
 export const soldOut = (e, catId) => !!e.soldOut?.includes(catId);
