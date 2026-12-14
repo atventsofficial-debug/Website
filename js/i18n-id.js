@@ -1,6 +1,20 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+"Zone or block": "Zona atau blok",
+"e.g. 11, or A on the floor": "mis. 11, atau A untuk floor",
+"e.g. 7, or R on the floor": "mis. 7, atau R untuk floor",
+"e.g. 43": "mis. 43",
+"e.g. 56": "mis. 56",
+"e.g. 7": "mis. 7",
+"e.g. 12": "mis. 12",
+"e.g. 8": "mis. 8",
+"Type them exactly as printed on your ticket.": "Ketik persis seperti yang tertulis di tiketmu.",
+"Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.": "Tribun: zona, door, row dan seat. Tiket bertuliskan ZONE 11 | DOOR 43 | 7-56 berarti zona 11, door 43, row 7, seat 56. Floor (VIP Package, Platinum Floor): blok A sampai D, huruf row, lalu nomor seat.",
+"A standing area: no section, row or seat number. Your tour stands you in the middle of it.": "Area berdiri: tanpa section, baris, atau nomor kursi. Tur 3D-mu menempatkanmu di tengahnya.",
+"Type the section (or zone) on your ticket.": "Ketik section (atau zona) sesuai tiketmu.",
+"Type the row on your ticket.": "Ketik baris sesuai tiketmu.",
+"Type the seat number on your ticket.": "Ketik nomor kursi sesuai tiketmu.",
 "Sign in with the email you paid with, or the email that was given free access. Your 3D passes open on this device, wherever you bought them.": "Masuk dengan email yang kamu pakai saat membayar, atau email yang dapat akses gratis. Semua 3D pass-mu akan muncul di perangkat ini, di mana pun kamu membelinya.",
 "Your passes are waiting.": "Pass-mu sudah menunggu.",
 "Sign in with the email you paid with, or the email that was given free access, and they open here.": "Masuk dengan email yang kamu pakai saat membayar, atau email yang dapat akses gratis, dan pass-mu terbuka di sini.",

@@ -384,6 +384,27 @@ function gbkBts() {
     zoneColors: true,
     uppers,
     label: 'Gelora Bung Karno, BTS 360 stage (iME plan)',
+    // How the e-tickets read (js/ticket.js), as fans' own tickets show it; the seat form takes
+    // these typed. The stands are in twelve zones round the stadium, zone 5 on the south side,
+    // with numbered rows: Platinum Tribune rows 1 to 26 and CAT 1 rows 27 to 46 in the lower
+    // tier, CAT 2 rows 1 to 12 and CAT 3 rows 13 to 27 in the upper, about a hundred seats to a
+    // zone. A ticket reads "ZONE 11 | DOOR 43 | 7-56": zone 11, door 43, row 7, seat 56. The
+    // floor is in blocks A to D with lettered rows, VIP Package first and Platinum Floor behind
+    // it. The model has fewer rows than the stadium: a ticket's row sits at the same share of
+    // the model's rows, so the 3D is close, not exact.
+    ticket: {
+      door: true,
+      words: { number: 'Zone', letter: 'Block' },
+      zones: 12, zoneFrom: -45,
+      rows: {
+        plat: [1, 26], cat1: [27, 46], cat2: [1, 12], cat3: [13, 27],
+        'VIP-A': ['A', 'U'], 'VIP-C': ['A', 'U'], 'VIP-B': ['A', 'AJ'], 'VIP-D': ['A', 'AJ'],
+        'PF-A': ['P', 'AC'], 'PF-C': ['P', 'AC'], 'PF-B': ['AF', 'AZ'], 'PF-D': ['AF', 'AZ'],
+      },
+      seats: { cat1: 100, cat2: 100, cat3: 100 },
+      sec: 'Zone or block', secHint: 'e.g. 11, or A on the floor', rowHint: 'e.g. 7, or R on the floor', numHint: 'e.g. 56',
+      how: 'Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.',
+    },
     event: { title: 'Stadium concert', venue: 'Gelora Bung Karno Main Stadium' },
     focus: [0, 5, 0],
     overview: { pos: [0, 100, 108], target: [0, 0, 4], min: 40, max: 230 },

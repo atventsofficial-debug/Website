@@ -16,6 +16,7 @@ import { getEvent } from './events.js';
 import { crowdSeats } from './layouts.js';
 import { whenOf } from './when.js';
 import { placeSeat, numberingOf } from './seatflip.js';
+import { matchSeat, parseLabel } from './ticket.js';
 import { loadScene3d } from './viewer.js';
 import { THEMES } from './themes.js';
 import { IMAGES } from './media.js';
@@ -68,7 +69,11 @@ let busy = false;
 export async function makeStory(pass) {
   // Only a pass the Worker has said is paid (passes.js: 'verifying' until then).
   if (busy || !pass || pass.status !== 'confirmed') return;
-  const venue = getEvent(pass.eventId), i = venue?.seatById.get(pass.seat);
+  // A pass with the seat typed from the ticket (js/ticket.js) finds its seat in the model from
+  // that, so a venue drawn again later still seats it right.
+  const venue = getEvent(pass.eventId), typed = pass.ticket ? parseLabel(pass.ticket) : null;
+  const found = typed && venue ? matchSeat(venue, pass.cat, typed) : null;
+  const i = found ? venue.seatById.get(found.id) : venue?.seatById.get(pass.seat);
   if (i === undefined) return;
   busy = true;
   // The ticket's seat is what the frames say; `at` is where it is in the model when the
@@ -126,7 +131,7 @@ export async function makeStory(pass) {
     const focus = scene.focus ? [scene.focus.x, scene.focus.z] : [venue.stageX ?? -40, 0];
     const metres = Math.max(1, Math.round(Math.hypot(at.x - focus[0], at.z - focus[1])));
     const when = whenOf(e);
-    const look = lookOf({ e, place: venue.place, when, seat, cat, metres, artist });
+    const look = lookOf({ e, place: venue.place, when, seat, cat, metres, artist, ticket: typed, words: venue.ticket?.words });
     const theme = THEMES[e.theme] || THEMES.default;
     const photo = await shot;
     const kit = makeKit({ poster: await art, photo: photo && { img: photo, box: artist.photo.box }, shots: (await shots).filter(Boolean), logo: await logo, theme });
@@ -225,7 +230,7 @@ export async function makeStory(pass) {
       };
       requestAnimationFrame(step);
     };
-    sheet.done(new File([blob], `atvents-${slug(e.title)}-my-seat.${ext}`, { type: blob.type }), e, seat, { cover, replay });
+    sheet.done(new File([blob], `atvents-${slug(e.title)}-my-seat.${ext}`, { type: blob.type }), e, seat, { cover, replay, ticket: pass.ticket || '' });
   } catch (err) {
     cancelAnimationFrame(raf);
     if (rec?.state === 'recording') rec.stop();
@@ -350,14 +355,14 @@ function openSheet() {
       if (label) $('#story-note').textContent = `${label}…`;
       if (!creep) creep = setInterval(() => { if (upto > shown) show(shown + (aim + (upto - aim) * 0.92 - shown) * 0.06); }, 200);
     },
-    done(video, e, seat, { cover, replay }) {
+    done(video, e, seat, { cover, replay, ticket = '' }) {
       clearInterval(creep);
       if (!root.isConnected) return;
       const vurl = URL.createObjectURL(video);
       urls = [vurl];
       files = { share: video };
       // What WhatsApp, X and the like post with it; Instagram takes the file alone.
-      const where = seat.standing ? seat.secName : `Row ${seat.row}, Seat ${seat.num}`;
+      const where = ticket || (seat.standing ? seat.secName : `Row ${seat.row}, Seat ${seat.num}`);
       text = `I'm going to ${e.title}! ${where}. Where are you sitting? ${location.origin}/#event-${e.id}`;
       // The preview: the video itself, muted until the fan turns the sound on, over its cover
       // frame until its first frame is in. If this browser cannot play what it recorded, the

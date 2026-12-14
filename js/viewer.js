@@ -14,6 +14,7 @@ import { crowdSeats, formatRpShort, REAL_KEYS } from './layouts.js';
 import { whenOf, isOver } from './when.js';
 import { buyLink, activePass, openPass, passes, canView, plusPass, plusOnSale, upgradable, toggleSeat, STATUS, refresh } from './passes.js';
 import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } from './seatflip.js';
+import { matchSeat, parseLabel } from './ticket.js';
 import { $, esc, icon, state, QUALITY, spotStats, share, toast } from './ui.js';
 import { plusList, plusKind } from './plusfeatures.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
@@ -36,13 +37,17 @@ const tourPass = () => (state.tour ? passes.get(state.tour.id) : null);
 // The seat on the e-ticket, and where it is in the model when the venue numbers its rows or
 // seats another way, or the fan pointed at it themselves (seatflip.js): the tour shows the
 // second and names the first.
-const ticketSeat = () => seatOf(tourPass()?.seat);
+// A pass with the seat typed from the ticket (js/ticket.js) finds it in the model from that, so
+// a venue drawn again later still seats it right; it names it as typed (mineText).
+const passSeat = p => (p?.ticket && state.venue ? matchSeat(state.venue, p.cat, parseLabel(p.ticket)) : null) || seatOf(p?.seat);
+const ticketSeat = () => passSeat(tourPass());
+const mineText = s => tourPass()?.ticket || seatText(s);
 const tourSeat = () => placeSeat(state.venue, ticketSeat(), numberingOf(state.venue, tourPass()));
 // The fan's own seat outside the tour, with a confirmed pass of this concert: always A in Compare.
 const ownSeat = () => {
   const p = state.tour ? tourPass() : pass();
   if (p?.status !== 'confirmed') return null;
-  const s = placeSeat(state.venue, seatOf(p.seat), numberingOf(state.venue, p)) || null;
+  const s = placeSeat(state.venue, passSeat(p), numberingOf(state.venue, p)) || null;
   state.ownSeat = s?.id || '';
   return s;
 };
@@ -745,13 +750,13 @@ function tourPick(seat) {
     if (seat.sec !== t.sec || seat.standing) { toast(`Your ticket is for ${t.secName}. Tap a seat in that block.`); return; }
     state.tour.picking = false;
     setNumbering('pick', seat.id);
-    toast(`Your seat is now where you tapped. Your ticket still reads ${seatText(t)}.`);
+    toast(`Your seat is now where you tapped. Your ticket still reads ${mineText(t)}.`);
     state.scene.flyToSeat(tourSeat());
     return;
   }
   if (state.tour.step === 2) {
     if (seat.id === mine.id) { state.scene.flyToSeat(mine); return; }
-    toast(`Not your seat. Yours is marked in coral: ${seatText(ticketSeat())}.`);
+    toast(`Not your seat. Yours is marked in coral: ${mineText(ticketSeat())}.`);
     return;
   }
   toast('This is your seat. Drag to look round.');
@@ -877,7 +882,7 @@ function numberingSheet(p, s) {
   const v = state.venue, n = numberingOf(v, p), from = numberingSource(v, p);
   const opt = (key, value, label, hint = '', id = '') => `<button type="button" class="num-opt" data-num="${key}:${value}" aria-pressed="${n[key] === value}"${hint ? ` title="${hint}"` : ''}${id ? ` data-id="${id}"` : ''}>${label}</button>`;
   const body = from === 'pick' ? `
-      <div class="fine num-lead">You put your seat where you know it is. Your ticket still reads ${esc(seatText(s))}.</div>
+      <div class="fine num-lead">You put your seat where you know it is. Your ticket still reads ${esc(mineText(s))}.</div>
       <div class="num-foot"><button class="link" type="button" data-tour="unpick">Go back to the seat numbers</button></div>`
     : `
       <div class="fine num-lead">${from === 'event' ? `Your seat follows the latest numbering from ${esc(v.place.name)}, but plans can change on the day. If yours is different, set it here.` : 'We place your seat from the promoter’s plan. Numbering at the venue can differ, and plans can change on the day. If yours is different, set it here.'}</div>
@@ -906,7 +911,7 @@ function seatNote(p, s) {
 }
 
 function capture() {
-  import('./capture.js').then(m => m.startCapture(state.scene, { title: state.venue?.meta?.title, seat: seatText(ticketSeat()) })).catch(() => toast('The camera could not start. Please try again.'));
+  import('./capture.js').then(m => m.startCapture(state.scene, { title: state.venue?.meta?.title, seat: mineText(ticketSeat()) })).catch(() => toast('The camera could not start. Please try again.'));
 }
 
 // On a computer the buttons sit in the bar along the top (css/styles.css), either side of the
@@ -1113,14 +1118,14 @@ function paintTour() {
       <p class="fine">${t.fan ? `<b>${esc(t.fan.name)}</b> sits in ${esc(seatText(seatOf(t.fan.seat) || s))}. They light up green in the crowd.` : `<b>${esc(state.venue.seats.find(x => x.sec === t.fanBlock)?.secName || '')}</b>: tap a name to see their seat.`}</p>
       <div class="row-btns"><button class="btn btn-coral btn-sm" type="button" data-tour="seat">Back to my seat ${icon('i-seat')}</button></div>`
     : step === 2 ? `
-      <p>Your seat is marked in coral: <b>${esc(seatText(s))}</b>. Tap it to sit down.</p>${plusHint(p).replace('<p class="fine">', '<p class="fine tour-extra">')}
+      <p>Your seat is marked in coral: <b>${esc(mineText(s))}</b>. Tap it to sit down.</p>${plusHint(p).replace('<p class="fine">', '<p class="fine tour-extra">')}
       <div class="row-btns"><button class="btn btn-coral btn-sm" type="button" data-tour="framecat"${t.framed ? ' aria-pressed="true"' : ''}>${icon('i-tag', 'lead')}<span class="btn-t">My Category</span></button><button class="btn btn-line btn-sm" type="button" data-tour="seat">${icon('i-seat', 'lead')}<span class="btn-t">My Seat</span></button></div>`
       : t.fan ? `
       <p class="fine"><b>${esc(t.fan.name)}</b> sits in ${esc(seatText(seatOf(t.fan.seat) || s))}. They light up green in the crowd.</p>
       <div class="row-btns"><button class="btn btn-coral btn-sm" type="button" data-tour="fanclear">Back to my view ${icon('i-seat')}</button></div>`
       : `
       <h2 class="tour-view-h">Your view</h2>
-      <p><b>${esc(seatText(s))}</b>, ${esc(cat.name)}. Drag to look round.</p>
+      <p><b>${esc(mineText(s))}</b>, ${esc(cat.name)}. Drag to look round.</p>
       ${seatNote(p, s)}
       ${numberingControls(p, s)}
       <div class="tour-end">

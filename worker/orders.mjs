@@ -32,6 +32,9 @@ const ADD_METHOD = "ALTER TABLE orders ADD COLUMN method TEXT NOT NULL DEFAULT '
 // seat pass it was bought on. Orders from before plans are seat passes.
 const ADD_PLAN = "ALTER TABLE orders ADD COLUMN plan TEXT NOT NULL DEFAULT 'seat'";
 const ADD_BASE = "ALTER TABLE orders ADD COLUMN base TEXT NOT NULL DEFAULT ''";
+// The seat as the fan typed it from their ticket (js/ticket.js), which the pass key carries
+// too; empty for orders from before tickets were typed, and when nothing was typed.
+const ADD_TICKET = "ALTER TABLE orders ADD COLUMN ticket TEXT NOT NULL DEFAULT ''";
 // The devices a paid pass is open on, and the one email code a pass may have out at a time,
 // for opening it on another device (devices.mjs).
 const DEVICES = `CREATE TABLE IF NOT EXISTS pass_devices (
@@ -52,7 +55,7 @@ async function setUp(d) {
   await d.prepare(SCHEMA).run();
   await d.prepare(DEVICES).run();
   await d.prepare(CODES).run();
-  for (const add of [ADD_METHOD, ADD_PLAN, ADD_BASE]) {
+  for (const add of [ADD_METHOD, ADD_PLAN, ADD_BASE, ADD_TICKET]) {
     await d.prepare(add).run().catch(err => { if (!/duplicate column/i.test(String(err?.message))) throw err; });
   }
 }
@@ -71,9 +74,9 @@ export const hasOrders = env => !!env?.DB?.prepare;
 export async function saveOrder(env, o) {
   const d = await db(env);
   if (!d) return false;
-  await d.prepare(`INSERT OR IGNORE INTO orders (id, event_id, title, cat, seat, seat_label, name, email, amount, method, plan, base, origin, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(o.id, o.eventId, o.title, o.cat, o.seat, o.seatLabel, o.name, o.email, o.amount, o.method || '', o.plan || 'seat', o.base || '', o.origin, o.createdAt).run();
+  await d.prepare(`INSERT OR IGNORE INTO orders (id, event_id, title, cat, seat, seat_label, ticket, name, email, amount, method, plan, base, origin, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(o.id, o.eventId, o.title, o.cat, o.seat, o.seatLabel, o.ticket || '', o.name, o.email, o.amount, o.method || '', o.plan || 'seat', o.base || '', o.origin, o.createdAt).run();
   return true;
 }
 
@@ -125,8 +128,8 @@ export async function orderOf(env, id) {
 export async function saveTeamOrder(env, o, now = Date.now()) {
   const d = await db(env);
   if (!d) return false;
-  await d.prepare(`INSERT INTO orders (id, event_id, title, cat, seat, seat_label, name, email, amount, method, plan, status, origin, created_at, paid_at, emailed_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'team', 'plus', 'confirmed', ?, ?, ?, ?)`)
-    .bind(o.id, o.eventId, o.title, o.cat, o.seat, o.seatLabel, o.name, o.email, o.origin, o.createdAt, now, now).run();
+  await d.prepare(`INSERT INTO orders (id, event_id, title, cat, seat, seat_label, ticket, name, email, amount, method, plan, status, origin, created_at, paid_at, emailed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'team', 'plus', 'confirmed', ?, ?, ?, ?)`)
+    .bind(o.id, o.eventId, o.title, o.cat, o.seat, o.seatLabel, o.ticket || '', o.name, o.email, o.origin, o.createdAt, now, now).run();
   return true;
 }

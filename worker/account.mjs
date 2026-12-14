@@ -46,7 +46,7 @@ async function book(env) {
 export async function paidOrders(env, email) {
   const d = await book(env);
   if (!d || !email) return [];
-  const { results = [] } = await d.prepare(`SELECT id, event_id, cat, seat, created_at, plan, amount, name, email FROM orders
+  const { results = [] } = await d.prepare(`SELECT id, event_id, cat, seat, ticket, created_at, plan, amount, name, email FROM orders
     WHERE lower(email) = ? AND status = 'confirmed' ORDER BY created_at`).bind(email).all();
   return results;
 }

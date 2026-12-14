@@ -174,9 +174,9 @@ export function toggleSeat(p, seatId) {
 
 // Open a pass with a paid order. The server keeps the name, email and payment; this device
 // keeps the pass, the token that opens it elsewhere and the payment's last digits.
-export async function claim({ eventId, name, email, cat, seat, payment }) {
+export async function claim({ eventId, name, email, cat, seat, payment, ticket = '' }) {
   const r = await state.store.claim({ eventId, name, email, cat, seat, payment, consent: true, clicks: clicksFor(eventId) });
-  const pass = { id: r.id, token: r.token || '', eventId, cat: r.cat, qty: r.qty || 1, seat: r.seat || seat || '', name: r.name || name, route: 'paid', plan: planOf(r.plan), amount: r.amount, status: r.status, ref: maskRef(payment), createdAt: r.createdAt, seats: r.seat || seat ? [r.seat || seat] : passes.get(r.id)?.seats || [] };
+  const pass = { id: r.id, token: r.token || '', eventId, cat: r.cat, qty: r.qty || 1, seat: r.seat || seat || '', name: r.name || name, route: 'paid', plan: planOf(r.plan), amount: r.amount, status: r.status, ref: maskRef(payment), createdAt: r.createdAt, seats: r.seat || seat ? [r.seat || seat] : passes.get(r.id)?.seats || [], ...(ticket ? { ticket } : {}) };
   passes.save(pass);
   return pass;
 }
@@ -195,6 +195,8 @@ export function holdPass(r) {
     ...(Number.isInteger(r.normal) && r.normal > r.amount ? { normal: r.normal } : {}),
     snap: typeof r.snap === 'string' ? r.snap : '', url: PAY_PAGE.test(r.url || '') ? r.url : '', email: r.email || '', expiresAt: r.expiresAt || '',
     method: payMethod(r.method)?.id || '', pay: payDetails(r.method, r.pay) || null,
+    // The seat as the fan typed it from their ticket (js/ticket.js): what the pass names.
+    ...(typeof r.ticket === 'string' && r.ticket ? { ticket: r.ticket } : {}),
   };
   passes.save(pass);
   return pass;
@@ -217,8 +219,9 @@ export async function refresh(p) {
   const wa = r.status !== 'confirmed' ? null : 'wa' in r ? waLinks(r.wa) : p.wa || null;
   const now = asShown({ ...p, status: r.status }).status;
   const plan = r.plan ? planOf(r.plan) : p.plan;
-  if (now !== p.status || plan !== p.plan || (r.seat && r.seat !== p.seat) || JSON.stringify(wa) !== JSON.stringify(p.wa || null)) {
-    passes.save({ ...p, status: r.status, plan, seat: r.seat || p.seat, seats: r.seat ? [r.seat] : p.seats, wa });
+  const ticket = typeof r.ticket === 'string' && r.ticket ? r.ticket : p.ticket;
+  if (now !== p.status || plan !== p.plan || (r.seat && r.seat !== p.seat) || ticket !== p.ticket || JSON.stringify(wa) !== JSON.stringify(p.wa || null)) {
+    passes.save({ ...p, status: r.status, plan, seat: r.seat || p.seat, seats: r.seat ? [r.seat] : p.seats, wa, ...(ticket ? { ticket } : {}) });
   }
   return true;
 }
@@ -254,11 +257,14 @@ export async function importPass(id, token) {
     if (err?.status !== 403 || err.code !== 'device' || !err.pass || err.pass.id !== id) throw err;
     const k = err.pass, old = passes.get(id);
     const p = { ...(old || {}), id, token, eventId: k.eventId, cat: k.cat, qty: 1, seat: k.seat || '', route: 'paid', plan: planOf(k.plan || old?.plan), status: 'device', lockedTo: err.email || '', canMail: !!err.mail, ref: old?.ref || '', createdAt: k.createdAt, seats: old?.seats || (k.seat ? [k.seat] : []), wa: null };
+    if (typeof k.ticket === 'string' && k.ticket) p.ticket = k.ticket;
     passes.save(p);
     return passes.get(id);
   }
   if (r.status === 'confirmed') markVerified(id);
   const p = { id: r.id, token, eventId: r.eventId, cat: r.cat, qty: r.qty, seat: r.seat || '', route: r.route || 'affiliate', plan: planOf(r.plan), status: r.status, ref: passes.get(r.id)?.ref || '', createdAt: r.createdAt, seats: r.seat ? [r.seat] : passes.get(r.id)?.seats || [], wa: waLinks(r.wa) };
+  const ticket = typeof r.ticket === 'string' && r.ticket ? r.ticket : passes.get(r.id)?.ticket;
+  if (ticket) p.ticket = ticket;
   // How the fan set the venue's numbering stays with the pass on this device (seatflip.js).
   const numbering = passes.get(r.id)?.numbering;
   if (numbering) p.numbering = numbering;

@@ -36,6 +36,7 @@ import { concert, onSale, seatOf } from './catalog.mjs';
 import { paymentsOf, midtrans, MidtransError, PaymentRefused, chargeOf, payDetailsOf, passStateOf, signedByMidtrans, jakartaTime } from './midtrans.mjs';
 import { payMethod, methodsOn } from '../js/paymethods.js';
 import { clientsOf } from '../js/sso.js';
+import { cleanLabel } from '../js/ticket.js';
 import { signPass, readPass } from './passkey.mjs';
 import { hasOrders, saveOrder, setStatus, statusOf, takeEmail, returnEmail, orderOf, saveTeamOrder } from './orders.mjs';
 import { deviceOf, admit, newCode, useCode, maskEmail, CODE_MINUTES } from './devices.mjs';
@@ -251,7 +252,10 @@ async function createPayment(request, env, url) {
   if (d.expect != null && Number.isFinite(Number(d.expect)) && amount > Number(d.expect)) {
     return fail(409, `The promo has just run out: the price is back to ${formatFee(amount)}. Press Pay again to go on.`, { field: 'promo', amount });
   }
-  const where = seat.standing ? `${seat.secName}, standing` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`;
+  // The seat as the fan typed it from their ticket (js/ticket.js), which an upgrade keeps; the
+  // model seat names it only when nothing was typed.
+  const ticket = base ? base.ticket : cleanLabel(d.ticket);
+  const where = ticket || (seat.standing ? `${seat.secName}, standing` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`);
   const order = {
     transaction_details: { order_id: id, gross_amount: amount },
     item_details: [{ id: base ? '3D-PLUS-UP' : plan === 'plus' ? '3D-PLUS' : '3D-PASS', price: amount, quantity: 1, name: `${base ? 'Upgrade to 3D Pass Plus' : plan === 'plus' ? '3D Pass Plus' : '3D seat view'}: ${e.title}`.slice(0, 50) }],
@@ -295,15 +299,15 @@ async function createPayment(request, env, url) {
   }
   // Without the order book the pass still opens on this device; only the email cannot go.
   const planned = base ? 'plus' : plan;
-  await saveOrder(env, { id, eventId, title: e.title, cat, seat: seat.id, seatLabel: where, name: buyer.name, email: buyer.email, amount, method: way.id, plan: planned, base: base?.id || '', origin: url.origin, createdAt })
+  await saveOrder(env, { id, eventId, title: e.title, cat, seat: seat.id, seatLabel: where, ticket, name: buyer.name, email: buyer.email, amount, method: way.id, plan: planned, base: base?.id || '', origin: url.origin, createdAt })
     .catch(err => console.error(`order ${id} not saved: ${err?.message || err}`));
   // The device that paid is the pass's first.
   const dev = await deviceOf(request);
   if (dev && hasOrders(env)) await admit(env, id, dev, createdAt).catch(err => console.error(`order ${id}: device not kept: ${err?.message || err}`));
-  const token = await signPass(pay.key, { id, eventId, cat, seat: seat.id, createdAt, plan: planned, amount });
+  const token = await signPass(pay.key, { id, eventId, cat, seat: seat.id, createdAt, plan: planned, amount, ticket });
   return json(201, {
     id, token, method: way.id, ...paying, amount, sandbox: pay.sandbox, plan: planned, ...(base ? { base: base.id } : {}), ...(promo ? { promo: true, normal: priceOf(planned, !!base, false) } : {}),
-    status: 'checking', eventId, cat, qty: 1, seat: seat.id, name: buyer.name, email: buyer.email, route: 'paid',
+    status: 'checking', eventId, cat, qty: 1, seat: seat.id, ...(ticket ? { ticket } : {}), name: buyer.name, email: buyer.email, route: 'paid',
     createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(createdAt + PAY_WINDOW).toISOString(),
   });
 }
@@ -366,7 +370,7 @@ async function deviceLock(env, request, id, p) {
   const order = await orderOf(env, id).catch(() => null);
   return fail(403, device ? 'This pass is already open on two other devices.' : 'Reload the page to open this pass.', { code: 'device', email: maskEmail(order?.email), mail: !!mailerOf(env) && !!device,
     // What the key says anyway, so the page can show which pass this is.
-    pass: { id: p.id, eventId: p.eventId, cat: p.cat, seat: p.seat, createdAt: new Date(p.createdAt).toISOString() } });
+    pass: { id: p.id, eventId: p.eventId, cat: p.cat, seat: p.seat, ...(p.ticket ? { ticket: p.ticket } : {}), createdAt: new Date(p.createdAt).toISOString() } });
 }
 
 // The email code for one more device. Only for a paid pass, with its key, from this site.
@@ -421,7 +425,7 @@ const passJson = (p, status, env) => {
   // Always there once paid (null when none is set), so a link taken out goes from the page too.
   const wa = status === 'confirmed' ? { wa: waOf(env?.FANBASE_WA, p.eventId) } : {};
   return json(200, {
-    id: p.id, eventId: p.eventId, cat: p.cat, qty: 1, seat: p.seat, route: 'paid', plan: p.plan, status,
+    id: p.id, eventId: p.eventId, cat: p.cat, qty: 1, seat: p.seat, ...(p.ticket ? { ticket: p.ticket } : {}), route: 'paid', plan: p.plan, status,
     createdAt: new Date(p.createdAt).toISOString(), expiresAt: new Date(p.createdAt + PAY_WINDOW).toISOString(),
     ...wa,
   });
@@ -493,7 +497,7 @@ async function sendPass(env, pay, id) {
   const order = await takeEmail(env, id);
   if (!order) return true;    // sent already, or not an order in the book
   try {
-    const token = await signPass(pay.key, { id, eventId: order.event_id, cat: order.cat, seat: order.seat, createdAt: order.created_at, plan: order.plan, amount: order.amount });
+    const token = await signPass(pay.key, { id, eventId: order.event_id, cat: order.cat, seat: order.seat, createdAt: order.created_at, plan: order.plan, amount: order.amount, ticket: order.ticket || '' });
     const mail = passEmail({ order, concert: concert(order.event_id), link: `${order.origin}/#pass-${id}-${token}`, wa: waLinksFor(env.FANBASE_WA, order.event_id) });
     await mailer.send({ to: order.email, ...mail });
     console.log(`pass email sent: ${id}`);
@@ -684,15 +688,16 @@ async function teamPass(request, env, url) {
   if (!seat) return fail(400, 'Choose your seat.', { field: 'seat' });
   const name = (line(d.name) || 'Atvents team').slice(0, 80);
   const id = newOrderId(), createdAt = Date.now();
-  const where = seat.standing ? `${seat.secName}, standing` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`;
-  await saveTeamOrder(env, { id, eventId, title: e.title, cat, seat: seat.id, seatLabel: where, name, email: who.email, origin: url.origin, createdAt });
+  const ticket = cleanLabel(d.ticket);
+  const where = ticket || (seat.standing ? `${seat.secName}, standing` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`);
+  await saveTeamOrder(env, { id, eventId, title: e.title, cat, seat: seat.id, seatLabel: where, ticket, name, email: who.email, origin: url.origin, createdAt });
   const dev = await deviceOf(request);
   if (dev) await admit(env, id, dev, createdAt).catch(err => console.error(`order ${id}: device not kept: ${err?.message || err}`));
   console.log(`team pass: ${id}`);
-  const token = await signPass(pay.key, { id, eventId, cat, seat: seat.id, createdAt, plan: 'plus', amount: 0 });
+  const token = await signPass(pay.key, { id, eventId, cat, seat: seat.id, createdAt, plan: 'plus', amount: 0, ticket });
   return json(201, {
     id, token, method: 'team', amount: 0, sandbox: pay.sandbox, plan: 'plus',
-    status: 'confirmed', eventId, cat, qty: 1, seat: seat.id, name, email: who.email, route: 'paid',
+    status: 'confirmed', eventId, cat, qty: 1, seat: seat.id, ...(ticket ? { ticket } : {}), name, email: who.email, route: 'paid',
     createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(createdAt + PAY_WINDOW).toISOString(),
   });
 }
@@ -778,7 +783,7 @@ async function mePasses(request, env) {
 }
 
 const passKeys = (pay, orders) => Promise.all(orders.map(async o => ({
-  id: o.id, eventId: o.event_id, token: await signPass(pay.key, { id: o.id, eventId: o.event_id, cat: o.cat, seat: o.seat, createdAt: o.created_at, plan: o.plan, amount: o.amount }),
+  id: o.id, eventId: o.event_id, token: await signPass(pay.key, { id: o.id, eventId: o.event_id, cat: o.cat, seat: o.seat, createdAt: o.created_at, plan: o.plan, amount: o.amount, ticket: o.ticket || '' }),
 })));
 
 // Midtrans adds ?order_id=… to the finish address. The page takes it from there.

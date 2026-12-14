@@ -139,6 +139,11 @@ test('a team pass opens like a paid one, with no Midtrans and no email', async (
   assert.ok(!calls.some(u => u.includes('midtrans')), 'Midtrans is never asked');
   const bad = await req('/api/team/passes', { method: 'POST', body: JSON.stringify({ eventId: live.id, cat: seat.cat, seat: 'nope' }), headers: { 'x-team-key': key } });
   assert.equal(bad.status, 400);
+  // The seat typed from the ticket goes with the pass: the answer, the order book, the status.
+  const typed = await (await req('/api/team/passes', { method: 'POST', body: JSON.stringify({ eventId: live.id, cat: seat.cat, seat: seat.id, ticket: 'Block B · Row AB · Seat 12' }), headers: { 'x-team-key': key } })).json();
+  assert.equal(typed.ticket, 'Block B · Row AB · Seat 12');
+  assert.equal(db.rows().find(o => o.id === typed.id).seat_label, 'Block B · Row AB · Seat 12');
+  assert.equal((await (await req(`/api/passes/${typed.id}`, { headers: { 'x-pass-token': typed.token } })).json()).ticket, 'Block B · Row AB · Seat 12');
 });
 
 test('the staging copy tells search engines to leave it out; the live site does not', async () => {
