@@ -44,7 +44,7 @@ const treadBox = () => {
 // A scene blurred behind the buy popup draws at BACKDROP_FPS and BACKDROP_RATIO (frame).
 // Elsewhere it keeps its full pace: a capped 30 fps read as stutter on phones.
 const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 10;
-const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5;
+const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5, BACKDROP_CALM = 900;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
 const MAP = {
@@ -366,6 +366,7 @@ export class SeatScene {
   }
 
   resize() {
+    this._calmSince = null;   // a resized canvas is blank until drawn again (_backdropStill)
     const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.labelRenderer.setSize(w, h);
@@ -967,7 +968,7 @@ export class SeatScene {
   }
 
   setMine(ids) { this.mine = new Set(ids); this.refreshColors(); }
-  setFilter(cat) { this.filterCat = cat; this.refreshColors(); }
+  setFilter(cat) { this.filterCat = cat; this.refreshColors(); this._calmSince = null; }
 
   setCrowd(on) {
     this.showCrowd = on;
@@ -1190,8 +1191,19 @@ export class SeatScene {
   _backdrop(on) {
     if (on === !!this.backdrop) return;
     this.backdrop = on;
+    this._calmSince = null;
     if (this.wantRatio) this._setRatio(this.wantRatio);
   }
+  // True while the scene behind the popup may hold still: no camera flight and no mood fade
+  // under way for BACKDROP_CALM ms. The clock is kept current so nothing jumps when it moves.
+  _backdropStill(now) {
+    const busy = this.anim || Math.abs(this.moodTarget - this.moodValue) > 0.001 || this.lens.at !== this.lens.to;
+    if (busy || this._calmSince == null) { this._calmSince = busy ? null : now; return false; }
+    if (now - this._calmSince < BACKDROP_CALM) return false;
+    this.clock.getDelta();
+    return true;
+  }
+
 
   flyToSeat(seat, { quick = false } = {}) {
     const i = this.venue.seatById.get(seat.id);
@@ -1786,6 +1798,12 @@ export class SeatScene {
     let gap = this.frameGap;
     if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
     if (now - this.lastFrame < gap - 4) return;
+    // Behind the popup, once the camera has come to rest, the blurred venue stops drawing
+    // altogether: the last frame stays on screen, and the phone's main thread and graphics are
+    // left to the form. Drawing on (even at BACKDROP_FPS) under a full-screen blur kept a phone
+    // so busy that taps and typing in the popup lagged or were lost. A camera move (choosing a
+    // category frames it) draws again until it settles.
+    if (this.backdrop && this._backdropStill(now)) return;
     this.lastFrame = now;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const time = this.clock.elapsedTime;
