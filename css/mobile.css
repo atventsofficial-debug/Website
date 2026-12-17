@@ -497,3 +497,10 @@
 
 /* Seat mates on a phone: the count and a few names stay in the panel, the rest in the list. */
 .app-side .mates p.mates-count, .app-side .mates p.mates-sub, .app-side .mates p.mates-note { display: block; }
+
+/* Fields on a phone are 16 px at least: below that, Safari on an iPhone zooms the page in on
+   every tap into a field and leaves it zoomed, and over the buy popup (a fixed sheet on a
+   page that cannot scroll) the field then ends up off screen or under the keyboard. */
+@media (max-width: 760px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size: max(16px, 1em); }
+}
