@@ -284,7 +284,7 @@ vec3 boneTurn(float b, vec3 n) {
 // Works out the pose and turns the normal; begin_vertex then moves the position the same way.
 const POSE = /* glsl */`
 float act = aAnim.x, ph = aAnim.y, en = aAnim.w;
-// A light-stick ocean: that share of the crowd (never the act on stage) holds one up.
+// A light-stick ocean: that share of the crowd (never the act on stage) holds one up; at 1, everyone.
 if (act < 5.5 && act != 2. && fract(ph * 7.31 + 0.17) < uStickAll) act = 2.;
 // A match's big moment (match mode's Cheering): that share of the crowd claps or throws its arms up.
 if (act < 5.5 && act != 2. && fract(ph * 5.17 + 0.41) < uCheer) act = fract(ph * 3.7) < 0.6 ? 4. : 1.;
