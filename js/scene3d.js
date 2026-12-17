@@ -1690,7 +1690,7 @@ export class SeatScene {
 
   // The light sticks round the seat (viewer.js): `color` a CSS colour, `mix` how much of the
   // crowd's sticks take it (0 their own colours, 1 all of them), `fx` 'beat', 'steady' or
-  // 'wave', `ocean` the share of the crowd holding one up (0 as they came).
+  // 'wave', `ocean` above 0 for everyone holding one up (0 as they came; a K-pop show always).
   setShow(opts = {}) {
     this.show = { ...(this.show || { color: '#ffffff', mix: 0, fx: 'beat', ocean: 0 }), ...opts };
     this._applyShow();
@@ -1712,12 +1712,14 @@ export class SeatScene {
   }
 
   _applyShow() {
-    const u = this.people?.uniforms, o = this.show;
-    if (!u?.uStickCol || !o) return;
+    const u = this.people?.uniforms, o = this.show || { color: '#ffffff', mix: 0, fx: 'beat', ocean: 0 };
+    if (!u?.uStickCol) return;
     u.uStickCol.value.set(o.color);
     u.uStickMix.value = o.mix;
     u.uStickFx.value = { beat: 0, steady: 1, wave: 2 }[o.fx] ?? 0;
-    u.uStickAll.value = o.ocean;
+    // A K-pop show (BTS and the rest): every fan in the house holds up a light stick, show
+    // mode or not. Elsewhere the ocean, when asked for, is the whole crowd too.
+    u.uStickAll.value = o.ocean > 0 || this.venue?.meta?.style === 'kpop' ? 1 : 0;
     if (u.uCheer) u.uCheer.value = o.cheer || 0;
     u.uStage.value.set(this.focus?.x || 0, this.focus?.z || 0);
   }

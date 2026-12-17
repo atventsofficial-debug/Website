@@ -410,7 +410,7 @@ function paintShow() {
         ${seg('mix', [['0', 'Mixed'], ['1', 'All my colour']], o.mix > 0 ? '1' : '0')}</dd></div>
       <div><dt>Effect</dt><dd>${seg('fx', FX, o.fx)}</dd></div>
       ${hasSeats() ? `<div><dt>Everyone</dt><dd>${seg('stand', [['0', 'Seated'], ['1', 'Standing up']], o.stand ? '1' : '0')}</dd></div>` : ''}
-      <div><dt>Crowd</dt><dd>${seg('ocean', [['0', 'As it is'], ['0.85', 'Light-stick ocean']], o.ocean > 0 ? '0.85' : '0')}</dd></div>
+      <div><dt>Crowd</dt><dd>${seg('ocean', [['0', 'As it is'], ['1', 'Light-stick ocean']], o.ocean > 0 ? '1' : '0')}</dd></div>
       ${hasBand() ? `<div><dt>Artist</dt><dd>${seg('roam', [['1', 'Walk the stage'], ['0', 'Stay put']], o.roam === false ? '0' : '1')}</dd></div>` : ''}
       <div><dt>Lights</dt><dd>${seg('lights', [['1', 'Show lights'], ['0', 'House lights up']], state.showLights === false ? '0' : '1')}</dd></div>
     </dl>`;
