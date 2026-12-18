@@ -1077,9 +1077,10 @@ const seatsIn = (venue, cat) => venue.seats.filter(s => s.cat === cat);
 function paintPlusList(venue) {
   const kind = plusKind(venue), card = $('#price-list .pl-card.is-plus');
   if (!card) return;
-  const show = card.querySelector('li[data-peek="show"], li[data-was="show"]'), set = card.querySelector('li[data-peek="setlist"], li[data-was="setlist"]');
+  // data-line, not data-was: promo.js writes the struck-out price into every [data-was].
+  const show = card.querySelector('li[data-peek="show"], li[data-line="show"]'), set = card.querySelector('li[data-peek="setlist"], li[data-line="setlist"]');
   if (show) {
-    show.dataset.was = 'show';
+    show.dataset.line = 'show';
     show.hidden = kind === 'cinema';
     // The clip is a concert's: a match shows none.
     if (kind === 'concert') show.dataset.peek = 'show'; else delete show.dataset.peek;
@@ -1092,7 +1093,7 @@ function paintPlusList(venue) {
   if (lead?.nodeType === 3) lead.textContent = kind === 'concert' ? 'The view from your seat, and the show around it. Have a seat pass? Upgrade for '
     : kind === 'sport' ? 'The view from your seat, and the match around it. Have a seat pass? Upgrade for '
       : 'The view from your seat, from your own eye height, and the way in. Have a seat pass? Upgrade for ';
-  if (set) { set.dataset.was = 'setlist'; set.hidden = kind !== 'concert'; if (set.hidden) delete set.dataset.peek; else set.dataset.peek = 'setlist'; }
+  if (set) { set.dataset.line = 'setlist'; set.hidden = kind !== 'concert'; if (set.hidden) delete set.dataset.peek; else set.dataset.peek = 'setlist'; }
   const n = [...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length, more = card.querySelector('.pl-more span');
   if (more && !card.classList.contains('is-open')) more.textContent = `See what you get · ${n} features`;
 }
