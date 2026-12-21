@@ -6,8 +6,8 @@
 // tiket.com. They belong to the promoters: before launch, use the files from their media
 // kits, with permission.
 // `video`: a short silent loop for the big screens over a 360 stage in the 3D view (screenvideo.js).
-// The BTS one is cut from a fan's recording of the Busan concert (15 Oct 2022), without permission
-// yet: get it, or change the file, before it goes live.
+// The BTS one is cut from a fan's recording of the Busan concert (15 Oct 2022), used with
+// permission (the owner's word, 21 December 2026).
 // To add one: put a 3:2 file in assets/events/ (1200 px wide, with a -640 copy, or one 480 px
 // file marked `w: 480`; either way with a 360 px -360 copy for the phone lists), a 5:7 one in assets/events/card/ (800 px wide, with a -480 copy, named
 // after the key), add a line here, then `image: '<key>'` on the event, and run
