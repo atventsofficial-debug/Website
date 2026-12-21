@@ -92,6 +92,30 @@ const GENERAL = {
   ],
   tips: ['Come early', 'Go to the toilet before it starts', 'Drink plenty of water'],
 };
+// A film at the cinema: what XXI and the cinemas commonly ask.
+const CINEMA = {
+  general: true,
+  bring: [
+    ['ticket', 'Ticket or booking code', 'In the m.tix app or on paper'],
+    ['id', 'ID card', 'For films rated 17+ or 21+'],
+    ['wallet', 'Wallet'],
+    ['phone', 'Phone', 'On silent once the film starts'],
+  ],
+  banned: [
+    ['food', 'Food and drink from outside'],
+    ['camera', 'Cameras and recording', 'Filming the screen is against the law'],
+    ['smoke', 'Cigarettes and vapes'],
+    ['alcohol', 'Drugs and alcohol'],
+    ['knife', 'Weapons and sharp objects'],
+    ['pet', 'Pets'],
+  ],
+  inside: [
+    'Do not record or photograph the screen.',
+    'Keep your phone on silent and its screen dark.',
+    'Sit in the seat on your ticket.',
+  ],
+  tips: ['Come 15 minutes early', 'Go to the toilet before the film starts'],
+};
 const STICK = ['stick', 'Official light stick and spare batteries'];
 const lists = new Map();
 
@@ -102,7 +126,7 @@ export function packFor(e) {
   if (e.packing) return e.packing;
   if (lists.has(e.id)) return lists.get(e.id);
   if (!e.title) return null;
-  const p = e.style === 'kpop' ? { ...GENERAL, bring: [...GENERAL.bring.slice(0, 4), STICK, ...GENERAL.bring.slice(4)] } : GENERAL;
+  const p = e.type === 'cinema' ? CINEMA : e.style === 'kpop' ? { ...GENERAL, bring: [...GENERAL.bring.slice(0, 4), STICK, ...GENERAL.bring.slice(4)] } : GENERAL;
   lists.set(e.id, p);
   return p;
 }
