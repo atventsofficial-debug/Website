@@ -2595,7 +2595,7 @@ function gbkStadium(ctx, venue, brand, show) {
   const faces = [], hulls = [];
   for (const s of [-1, 1]) {
     const x = s * (irx - 1.6);
-    const f = new THREE.PlaneGeometry(SW, SH).rotateY(-s * Math.PI / 2).translate(x - s * 0.36, sy, 0);
+    const f = new THREE.PlaneGeometry(SW, SH).rotateY(-s * Math.PI / 2).translate(x - s * 0.6, sy, 0);   // well clear of its casing: closer, the casing shows through from across the stadium
     f.setAttribute('aRatio', new THREE.Float32BufferAttribute(new Array(f.attributes.position.count).fill(SW / SH), 1));
     faces.push(f);
     hulls.push(new THREE.BoxGeometry(0.7, SH + 0.6, SW + 0.6).translate(x, sy, 0));
