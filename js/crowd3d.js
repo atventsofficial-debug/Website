@@ -24,7 +24,7 @@
 import * as THREE from 'three';
 
 // Materials, as tagged on the vertices.
-const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6, plastic: 7, sleeve: 8, eye: 9, brow: 10, wood: 11, chrome: 12 };
+const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6, plastic: 7, sleeve: 8, eye: 9, brow: 10, wood: 11, chrome: 12, globe: 13, grip: 14, collar: 15, bead: 16 };
 // What a person does once the show is on (the house lights keep everyone at rest).
 export const ACT = { watch: 0, clap: 1, stick: 2, phone: 3, handsUp: 4, dance: 5,
   // On stage: singing into a handheld microphone, playing guitar or bass, drums (seated), keys,
@@ -111,7 +111,9 @@ const wristL = () => v3([-J.M.wristR[0], J.M.wristR[1], J.M.wristR[2]]);
 
 // Props as plain triangles (positions, normals), each tagged with a material and a prop id.
 // `side` is the hand that holds it ('R' or 'L'), or 'torso' for a prop strapped to the body.
-function props(detail, band = false) {
+// `stick`: 'bomb' for a show whose fans carry a round-headed light stick on a black handle (BTS).
+// `mid`: the plain level drawn for people a little way off, whose globe should still read as round.
+function props(detail, band = false, stick = null, mid = false) {
   const out = [];
   const add = (geo, mat, prop, pose, side = 'R') => {
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -138,8 +140,26 @@ function props(detail, band = false) {
     const dir = W.clone().sub(E).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     const at = (g, d) => g.applyQuaternion(q).translate(W.x + dir.x * d, W.y + dir.y * d, W.z + dir.z * d);
-    add(at(new THREE.CylinderGeometry(0.022, 0.026, 0.14, detail ? 8 : 4, 1, !detail), 0.2), MAT.glow, 2, POSE_STICK);
-    if (detail) add(at(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 6, 1, true), 0.07), MAT.plastic, 2, POSE_STICK);
+    if (stick === 'bomb') {
+      // A clear globe with a light inside (the shader's vGlobe), a silver collar under it, and a
+      // black grip. Far away only the globe, with as many triangles as the plain stick's head (8).
+      // A little way off the globe is only a few pixels: there it is drawn a size up and in its
+      // plain colour (as a plain stick's head), as the glass's white-hot middle would turn the
+      // whole dot white.
+      const R = mid ? 0.1 : 0.066;
+      const ball = detail ? new THREE.SphereGeometry(0.064, 16, 9) : mid ? new THREE.IcosahedronGeometry(R, 0) : new THREE.SphereGeometry(0.062, 4, 2);
+      if (mid) ball.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from(ball.attributes.position.array, v => v / R), 3));
+      add(at(ball, mid ? 0.26 : 0.24), detail ? MAT.globe : MAT.bead, 2, POSE_STICK);
+      if (detail) {
+        add(at(new THREE.CylinderGeometry(0.021, 0.026, 0.18, 10, 1, true), 0.075), MAT.grip, 2, POSE_STICK);
+        add(at(new THREE.CylinderGeometry(0.043, 0.03, 0.03, 16, 1, true), 0.178), MAT.collar, 2, POSE_STICK);
+      }
+    } else {
+      // Away from the seat a closed shape, as many triangles as an open tube (8): it widens with
+      // the distance (the shader's `across`), and a tube's open top would show from above.
+      add(at(detail ? new THREE.CylinderGeometry(0.022, 0.026, 0.14, 8) : new THREE.SphereGeometry(0.034, 4, 2).scale(1, 2.6, 1), 0.2), MAT.glow, 2, POSE_STICK);
+      if (detail) add(at(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 6, 1, true), 0.07), MAT.plastic, 2, POSE_STICK);
+    }
   }
   if (!band) return out;
   {
@@ -183,8 +203,8 @@ function props(detail, band = false) {
 }
 
 // A three.js geometry for one level of detail: the body plus the props.
-function bodyGeometry(lod, detail, band = false) {
-  const extra = props(detail, band);
+function bodyGeometry(lod, detail, band = false, stick = null, mid = false) {
+  const extra = props(detail, band, stick, mid);
   const nb = lod.P.length / 3, ne = extra.reduce((s, p) => s + p.P.length, 0), n = nb + ne;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), rig = new Float32Array(n * 4), tag = new Float32Array(n * 2), fem = new Float32Array(n * 3), fat = new Float32Array(n * 3);
   P.set(lod.P); N.set(lod.N); rig.set(lod.rig); tag.set(lod.tag); fem.set(lod.fem); fat.set(lod.fat);
@@ -237,7 +257,7 @@ uniform float uTime; uniform float uLive; uniform float uBpm;
 // beat, 1 steady, 2 a wave round the stage), the share of the crowd holding one up, the stage.
 uniform vec3 uStickCol; uniform float uStickMix; uniform float uStickFx; uniform float uStickAll; uniform vec2 uStage; uniform float uCheer;
 uniform vec3 uPick; uniform float uPickOn; varying float vPicked;
-varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec;
+varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
 mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
 mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
@@ -392,7 +412,13 @@ vec3 nrm = mix(boneTurn(aRig.x, objectNormal), boneTurn(aRig.y, objectNormal), a
 // A few vertices of the coarse body have no normal of their own.
 objectNormal = dot(nrm, nrm) > 1e-8 ? normalize(nrm) : vec3(0., 1., 0.);
 // Colour by material.
-vGlowCol = vec3(0.); vRimK = 1.; vAO = aRig.w; vSpec = 1.;
+vGlowCol = vec3(0.); vRimK = 1.; vAO = aRig.w; vSpec = 1.; vGlobe = 0.;
+// How far off the person looks (metres, less when the camera zooms in), and 0 to 1 across the house.
+float away = 0.;
+#if defined(USE_INSTANCING) && !defined(CROWD_DOT)
+away = length((modelViewMatrix * instanceMatrix * vec4(0., 1., 0., 1.)).xyz) / projectionMatrix[1][1];
+#endif
+float across = smoothstep(9., 24., away);
 if (mat == 0.) vCrowdCol = rgb(aCol.x);
 else if (mat == 1.) vCrowdCol = rgb(aCol.y);
 else if (mat == 2.) vCrowdCol = rgb(aCol.z);
@@ -406,17 +432,25 @@ else if (mat == 12.) vCrowdCol = vec3(0.3);
 else if (mat == 5.) { vCrowdCol = vec3(0.02); vRimK = 0.; vAO = 1.;
   float flick = 0.75 + 0.25 * sin(uTime * 2.3 + ph * 11.) * sin(uTime * 0.7 + ph * 5.);
   vGlowCol = vec3(0.72, 0.8, 1.0) * 1.25 * flick * on; }
-else if (mat == 6.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
+else if (mat == 6. || mat == 13. || mat == 15. || mat == 16.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
   float pulse = 1.5 + 0.7 * max(0., sin(beat * 2. * pi));
   #ifdef USE_INSTANCING
   if (uStickFx > 1.5) { vec3 wp = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
     pulse = 0.35 + 2.1 * pow(0.5 + 0.5 * sin(atan(wp.z - uStage.y, wp.x - uStage.x) * 2. - uTime * 2.4), 3.); }
   #endif
   if (uStickFx > 0.5 && uStickFx < 1.5) pulse = 1.85;
-  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), 0.7), uStickCol * 1.15, uStickMix) * pulse * on; }
+  // A globe a little way off is a few pixels: its colour full and not so bright that it burns white.
+  float bead = mat == 16. ? 1. : mat == 6. ? across : 0.;
+  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), mix(0.7, 0.95 - 0.12 * across, bead)), uStickCol * 1.15, uStickMix) * pulse * on * mix(1., 0.7, bead);
+  if (mat == 13.) vGlobe = 1.;
+  // The collar is silver, lit by the globe over it.
+  if (mat == 15.) { vCrowdCol = vec3(0.35); vRimK = 1.; vGlowCol = mix(vGlowCol, vec3(0.8), 0.5) * 0.16; } }
+else if (mat == 14.) { vCrowdCol = vec3(0.02); vRimK = 1.6; vAO = 1.; vGlowCol = vec3(0.012); }
 else vCrowdCol = vec3(0.035);
 // Performers are lit by the stage's own lights: no stand-in rim light from the stage, and
 // colours scaled for the wash, which on the deck is many times what reaches the floor.
+// Across the house a raised stick outshines the arm that holds it.
+if (act == 2.) vRimK *= 1. - 0.7 * across;
 if (act > 5.5 && act < 10.5) { vRimK = 0.; vSpec = 0.08; vCrowdCol *= 0.4; }
 `;
 
@@ -448,6 +482,9 @@ vec3 transformed = mix(boneMove(aRig.x, rest), boneMove(aRig.y, rest), aRig.z);
 // Seated, a smaller body still sits on the seat.
 transformed.y += (1. - stand) * fem * ${(J.M.hipL[1] - J.F.hipL[1]).toFixed(4)};
 if (keep < 0.5) transformed = g_shoulderR;
+// Across the house a light stick's head is less than a pixel, and only the arm would show: it
+// grows with the distance to stay a few pixels wide, up to about the size of a dot's top.
+else if (mat == 16. || mat == 6.) transformed += objectNormal * clamp(away * 0.008 - (mat == 6. ? 0.045 : 0.08), 0., 0.2);
 #endif
 // One fan picked from the list: they light up, everyone else fades back.
 vPicked = 0.;
@@ -462,7 +499,9 @@ transformed *= 1. + 0.3 * vPicked;
 // `share`: another crowd material whose clock and lights this one follows (the band), with
 // its own pick, so the band never fades with the crowd.
 // `dot`: the dots' material (dotGeometry), on the same uniforms as `share`, its pick included.
-export function crowdMaterial(share = null, { dot = false } = {}) {
+// `spot`: the people on stage, lit by follow spots once the show is on, so they read against
+// the dark stage instead of as silhouettes.
+export function crowdMaterial(share = null, { dot = false, spot = false } = {}) {
   const uniforms = share && dot ? share.userData.crowd : share ? { ...share.userData.crowd, uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 } } : {
     uTime: { value: 0 }, uLive: { value: 0 }, uBpm: { value: 118 },
     uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() }, uCheer: { value: 0 },
@@ -472,6 +511,7 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
   mat.userData.crowd = uniforms;
   if (dot) mat.defines = { CROWD_DOT: '' };
+  if (spot) mat.defines = { BAND_SPOT: '' };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERTEX_HEAD + sh.vertexShader
@@ -483,25 +523,32 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
         .replace('#include <normal_vertex>', 'transformedNormal = vec3(0., 0., 1.);\n#include <normal_vertex>')
         .replace('#include <project_vertex>', DOT_PROJECT);
     }
-    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;\n' + sh.fragmentShader
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         { float dimK = uPickOn * (1.0 - vPicked);
           vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
           gl_FragColor.rgb = mix(gl_FragColor.rgb, g * 0.2, dimK * 0.92); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vSpec;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\n#ifdef BAND_SPOT\ndiffuseColor.rgb /= mix(1.0, 0.6, uLive);\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vGlowCol;
         {
           vec3 V = normalize(vViewPosition);
+          // A clear globe: white-hot in the middle, its colour round that, a thin bright edge of glass.
+          float face = clamp(dot(normal, V), 0.0, 1.0);
+          vec3 globe = vGlowCol * (0.16 + 0.62 * face * face) + mix(vGlowCol, vec3(dot(vGlowCol, vec3(0.34))), 0.65) * (smoothstep(0.72, 0.98, face) * 0.75 + pow(1.0 - face, 3.0) * 0.4);
+          totalEmissiveRadiance += mix(vGlowCol, globe, vGlobe);
           float fr = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.4);
           float side = clamp(dot(normal, uRimDir) * 0.9 + 0.25, 0.0, 1.0);
           totalEmissiveRadiance += uRimCol * fr * side * uLive * vRimK * vAO * 0.9;
+          #ifdef BAND_SPOT
+          // Black stage clothes still catch the light: a floor under the darkest colours, and a bright edge.
+          totalEmissiveRadiance += (diffuseColor.rgb * 1.3 + vec3(0.03, 0.028, 0.032)) * uLive * (0.5 + 1.1 * face) + vec3(1.0, 0.95, 0.9) * fr * uLive * 0.6;
+          #endif
           totalEmissiveRadiance *= 1.0 - 0.85 * uPickOn * (1.0 - vPicked);
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-9-dot' : 'atv-crowd-9');
+  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-12-dot' : spot ? 'atv-crowd-12-spot' : 'atv-crowd-12');
   return mat;
 }
 
@@ -552,7 +599,8 @@ export class Crowd {
   // or 'cinema' (everyone still, watching the screen). `shirts`: the crowd's own colours,
   // as a home end in the club's shirt.
   // `dots`: the light mode, whose far views may draw the people as dots (setDots).
-  constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false } = {}) {
+  constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false, stick = null } = {}) {
+    this.stick = stick;
     this.scene = scene;
     this.n = spots.length;
     this.material = crowdMaterial();
@@ -606,8 +654,8 @@ export class Crowd {
     this.ready = loadBody().then(lods => {
       if (this.disposed) return;
       this.lods = lods;
-      this.far = this._mesh(bodyGeometry(lods[1], false), n);
-      this.tiny = lods[2] ? this._mesh(bodyGeometry(lods[2], false), n) : null;
+      this.far = this._mesh(bodyGeometry(lods[1], false, false, this.stick, true), n);
+      this.tiny = lods[2] ? this._mesh(bodyGeometry(lods[2], false, false, this.stick), n) : null;
       if (dots && n > Crowd.BIG) {
         this.dotMat = crowdMaterial(this.material, { dot: true });
         this.dot = this._mesh(dotGeometry(), n);
@@ -748,7 +796,7 @@ export class Crowd {
       return (h < 0.85 && dy < -0.9) || (!around && h < 1.8 && ahead < 0.55);
     }).map(c => c[1]));
     if (!this.near) {
-      this.near = this._mesh(bodyGeometry(this.lods[0], true), 900);
+      this.near = this._mesh(bodyGeometry(this.lods[0], true, false, this.stick), 900);
       this.scene.add(this.near);
       this.meshes.push(this.near);
     }
@@ -831,7 +879,7 @@ export class Crowd {
   // slot `k`, or (nobody drawn there) someone like slot 0 put in `place` (x, y, z, yaw).
   soloMesh(k, place) {
     if (!this.lods) return null;
-    this._soloGeo ||= bodyGeometry(this.lods[0], true);
+    this._soloGeo ||= bodyGeometry(this.lods[0], true, false, this.stick);
     this._soloMat ||= crowdMaterial(this.material);
     const geo = this._soloGeo, src = k >= 0 && k < this.n ? k : 0, d = this.data;
     const mesh = new THREE.InstancedMesh(geo, this._soloMat, 1);
@@ -1085,6 +1133,39 @@ export function walkAt(R, t) {
   return { d: lap + L + S[0], step: 0, stopped: true };
 }
 
+// Follow spots on the acts of a 360 stage: a soft beam from the rig and the pool it leaves on the
+// deck round each one, so they are found from the furthest seat. One draw for all of them.
+const FOLLOW_H = 18;
+function followSpots(n, uLive, drop) {
+  const cone = new THREE.CylinderGeometry(0.35, 1.7, FOLLOW_H, 20, 1, true).translate(0, FOLLOW_H / 2 - drop, 0).toNonIndexed();
+  const pool = new THREE.CircleGeometry(2.3, 28).rotateX(-Math.PI / 2).translate(0, 0.02 - drop, 0).toNonIndexed();
+  const geo = new THREE.BufferGeometry(), nc = cone.attributes.position.count, np = pool.attributes.position.count;
+  for (const [k, size] of [['position', 3], ['normal', 3]]) {
+    const a = new Float32Array((nc + np) * size);
+    a.set(cone.attributes[k].array); a.set(pool.attributes[k].array, nc * size);
+    geo.setAttribute(k, new THREE.BufferAttribute(a, size));
+  }
+  geo.setAttribute('aPool', new THREE.BufferAttribute(new Float32Array(nc + np).fill(1, nc), 1));
+  cone.dispose(); pool.dispose();
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uLive }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `attribute float aPool; varying float vPool, vEdge, vY, vR;
+      void main(){ vPool = aPool; vY = clamp(position.y, 0.0, 99.0) / ${FOLLOW_H.toFixed(1)}; vR = length(position.xz) / 2.3;
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vEdge = abs(dot(normalize(normalMatrix * normal), normalize(mv.xyz)));
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uLive; varying float vPool, vEdge, vY, vR;
+      void main(){ float beam = vEdge * vEdge * (0.07 + 0.16 * vY);
+        float pool = pow(1.0 - clamp(vR, 0.0, 1.0), 1.3) * 0.6;
+        gl_FragColor = vec4(vec3(1.0, 0.95, 0.86) * mix(beam, pool, vPool) * smoothstep(0.3, 1.0, uLive), 1.0); }`,
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, n);
+  mesh.frustumCulled = false;
+  mesh.userData.noShadow = true;
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
 export class Band {
   constructor(scene, material, lineup, { y = 1.8, front = -34, riserY = 2.4, riserZ = -44, risers = false, spread = 1, deckHalf = null, deckDepth = null, runway = null, runwayDy = 0, round = null, rnd = Math.random } = {}) {
     this.scene = scene;
@@ -1144,6 +1225,9 @@ export class Band {
       mesh.instanceMatrix.needsUpdate = true;
       this.mesh = mesh;
       this.group.add(mesh);
+      // A spot on everyone round a 360 stage; on an end stage on the singers and dancers in front.
+      this.lit = this.round ? spots.map((_, k) => k) : this.walkers;
+      if (this.lit.length) { this.follow = followSpots(this.lit.length, material.userData.crowd.uLive, STAND_LIFT_LOCAL); this.group.add(this.follow); this._follow(); }
     });
   }
 
@@ -1224,11 +1308,24 @@ export class Band {
     });
     mesh.instanceMatrix.needsUpdate = true;
     look.needsUpdate = true;
+    this._follow();
   }
 
   // Everyone back on their own spot, standing still.
   // Off the front edge of an end stage, out on its runway: that deck's height.
   _runwayY(z) { return this.runwayDy && z > (this.front ?? 0) + 0.05 ? this.runwayDy : 0; }
+
+  // The follow spots on where everyone stands now.
+  _follow() {
+    if (!this.follow) return;
+    const from = this.mesh.instanceMatrix.array, to = this.follow.instanceMatrix.array;
+    this.lit.forEach((who, n) => {
+      const i = n * 16, f = who * 16;
+      to[i] = to[i + 5] = to[i + 10] = to[i + 15] = 1;
+      for (let k = 12; k < 15; k++) to[i + k] = from[f + k];
+    });
+    this.follow.instanceMatrix.needsUpdate = true;
+  }
 
   _home() {
     const mesh = this.mesh;
@@ -1243,6 +1340,7 @@ export class Band {
     }
     mesh.instanceMatrix.needsUpdate = true;
     look.needsUpdate = true;
+    this._follow();
   }
 
   // A 360 stage (BTS): the line-up in a ring round the lift, facing out.
@@ -1344,6 +1442,8 @@ export class Band {
   dispose() {
     this.disposed = true;
     this.mesh?.geometry.dispose();
+    this.follow?.geometry.dispose();
+    this.follow?.material.dispose();
     this.scene.remove(this.group);
   }
 }

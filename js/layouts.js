@@ -332,7 +332,63 @@ export const GBK = {
   columns: [142, 116],
   track: { half: 42.2, r0: 36.5, r1: 46.26 },
   chair: 0.5, stand: 1.5, floor: 0.5,
+  // The vehicle gates (GBK_GATES): each a cut through the front rows of the lower tier, `half`
+  // metres either side of its middle and `depth` back to its beam, then a passage (`way` either
+  // side, `clear` high) under the rest of the stand and out through the outer wall. Estimated
+  // from public photos of the stadium, where people standing in the gates give the scale.
+  gate: { half: 5.5, depth: 17.2, way: 4, clear: 4.8, dir: [41.6, 28.8] },
 };
+
+// The four vehicle gates, one in each corner (the owner's word: GBK has four), yellow in the
+// north-west, blue in the north-east, red in the two southern corners. The middle of each at the
+// lower tier's front row, on the way the floor's lanes run out (GBK.gate.dir), and the way out
+// through the stand, square to the rows, nudged along the row so it passes between two pairs of
+// the roof's columns.
+export const GBK_GATES = (() => {
+  const { lower: { rx0, rz0 }, columns: [cx, cz], roof: { ribs }, gate: { dir: [dx, dz] } } = GBK;
+  const at = t => {
+    const x = rx0 * Math.cos(t), z = rz0 * Math.sin(t), l = Math.hypot(x / rx0 ** 2, z / rz0 ** 2);
+    return { x, z, nx: x / rx0 ** 2 / l, nz: z / rz0 ** 2 / l };
+  };
+  // How far the way out is from the middle of the gap between two pairs of columns, 0 to 0.5.
+  const off = t => {
+    const g = at(t);
+    let s = 0;
+    while (Math.hypot((g.x + g.nx * s) / cx, (g.z + g.nz * s) / cz) < 1) s += 0.05;
+    const k = Math.atan2((g.z + g.nz * s) / cz, (g.x + g.nx * s) / cx) / (2 * Math.PI) * ribs;
+    return Math.abs(k - Math.floor(k) - 0.5);
+  };
+  const t0 = Math.atan2(dz / rz0, dx / rx0);
+  let best = t0;
+  for (let d = -0.05; d <= 0.05; d += 0.001) if (off(t0 + d) < off(best) - 1e-6) best = t0 + d;
+  const g = at(best);
+  return [
+    { x: g.x, z: -g.z, nx: g.nx, nz: -g.nz, color: '#e0a800' },
+    { x: g.x, z: g.z, nx: g.nx, nz: g.nz, color: '#1f5fb4' },
+    { x: -g.x, z: g.z, nx: -g.nx, nz: g.nz, color: '#b3202c' },
+    { x: -g.x, z: -g.z, nx: -g.nx, nz: -g.nz, color: '#b3202c' },
+  ];
+})();
+// Whether a place in the lower tier is in one of the gates' cuts.
+const inGate = (x, z) => GBK_GATES.some(g => {
+  const dx = x - g.x, dz = z - g.z, out = dx * g.nx + dz * g.nz;
+  return out < GBK.gate.depth && out > -6 && Math.abs(dz * g.nx - dx * g.nz) < GBK.gate.half + GBK.stand / 2;
+});
+// Takes the lower tier's seats out of the gates. The others keep their numbers and ids, so a
+// ticket lands where it did. Returns where each seat taken out now goes, for passes that hold
+// one: the nearest seat left in its row.
+function cutGates(seats) {
+  const gone = [], rows = new Map();
+  let n = 0;
+  for (const s of seats) {
+    if (s.tier === 1 && inGate(s.x, s.z)) { gone.push(s); continue; }
+    if (s.tier === 1) { const k = `${s.sec}|${s.ri}`; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(s); }
+    seats[n++] = s;
+  }
+  seats.length = n;
+  const near = (s, q) => Math.hypot(s.x - q.x, s.z - q.z);
+  return new Map(gone.map(s => [s.id, rows.get(`${s.sec}|${s.ri}`).reduce((a, b) => (near(s, b) < near(s, a) ? b : a)).id]));
+}
 
 // BTS at Gelora Bung Karno, after iME Indonesia's seat map for the Jakarta shows and fans'
 // ticket census: an X-shaped stage in the middle of the field, its square body with a round
@@ -350,6 +406,13 @@ export const BTS_STAGE = {
   arm: { tip: [41.6, 28.8], w: 4.4 },
   // Towers holding the roof, clear of the arms: two on each side of the square body.
   posts: [[13.2, 3.6], [13.2, -3.6], [-13.2, 3.6], [-13.2, -3.6], [3.6, 13.2], [-3.6, 13.2], [3.6, -13.2], [-3.6, -13.2]],
+  // The floor takes up the Korean flag, as the tour's does: a taegeuk on the lift, a trigram on
+  // each runway. Its strips light in Atvents' coral.
+  flag: true, led: '#ff5a24',
+  // The screens round the roof, judged from photos of the Goyang and London shows: `h` high with
+  // their middle at `y`; the flat middle ones `z` and `x` out from the centre, `halfZ`/`halfX`
+  // to each side; the corners `out` metres along the arms.
+  screens: { out: 30, z: 14.2, x: 19, halfZ: 8, halfX: 6, h: 8.6, y: 21.2 },
   foh: [[0, -51], [0, 51]],
   production: [[-73, 0], [73, 0]],
   // The rest of the field sells nothing: the lanes the floor walks in by, from a gate in each
@@ -444,12 +507,15 @@ function gbkBts() {
   const seats = [];
   btsFloor(seats);
   gbkStands(seats);
+  const moved = cutGates(seats);
   return {
     key: 'gbk-bts',
     kind: 'stadium',
     show: 'round',
     arch: 'gbk',
     gbk: GBK,
+    // Rows cut by the gates miss the numbers of the seats taken out (cutGates).
+    rowGaps: true,
     stage: BTS_STAGE,
     zoneColors: true,
     label: 'Gelora Bung Karno, BTS 360 stage (iME plan)',
@@ -464,8 +530,8 @@ function gbkBts() {
       sec: 'Zone or block', secHint: 'e.g. 11 or 4B, or A on the floor', rowHint: 'e.g. 7, or R on the floor', numHint: 'e.g. 56',
       how: 'Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56; upper tier zones have a letter, as 4B. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.',
     },
-    // Seats on passes bought before this plan (js/btslegacy.js).
-    legacy: btsLegacy,
+    // Seats on passes bought before this plan (js/btslegacy.js) or before its gates.
+    legacy: (id, venue) => moved.get(id) || btsLegacy(id, venue),
     event: { title: 'Stadium concert', venue: 'Gelora Bung Karno Main Stadium' },
     focus: [0, 5, 0],
     overview: { pos: [0, 165, 190], target: [0, 0, 6], min: 60, max: 400 },

@@ -609,13 +609,7 @@ export function renderEvent(id) {
           <div class="row-btns">
             <button class="btn btn-line btn-sm" type="button" id="ev-share">${icon('i-share')}Share</button>
             ${e.style && looksFor('all', e.style).length ? `<a class="btn btn-line btn-sm" href="#tryon-${e.style}">${icon('i-hanger')}Outfits for this show</a>` : ''}
-            ${live ? `<button class="btn btn-line btn-sm" type="button" id="ev-alert-btn" aria-expanded="false" aria-controls="ev-alert">${icon('i-bell')}Alerts</button>` : ''}
           </div>
-          <form class="alert-form" id="ev-alert" novalidate hidden>
-            <input name="email" type="email" required autocomplete="email" placeholder="Email for news of this show" aria-label="Email">
-            <button class="btn btn-coral btn-sm" type="submit">Notify me</button>
-          </form>
-          <p class="form-msg" id="ev-alert-msg" role="status" hidden></p>
         </div>
       </div>
       <dl class="ev-specs">
@@ -625,13 +619,6 @@ export function renderEvent(id) {
       </dl>
     </div>`;
   $('#ev-share').addEventListener('click', () => share({ title: e.title, text: `${e.title} · ${w.date} · ${v.name}. See the venue in 3D:`, url }));
-  $('#ev-alert-btn')?.addEventListener('click', ev => {
-    const f = $('#ev-alert'), show = f.hidden;
-    f.hidden = !show;
-    ev.currentTarget.setAttribute('aria-expanded', show);
-    if (show) f.email.focus();
-  });
-  bindSubscribe($('#ev-alert'), { kind: 'alerts', eventId: id, done: 'Done. We email you when there is news about this show.' }, $('#ev-alert-msg'));
 
   $('#ev-bar').innerHTML = `<div class="ev-bar-in">
       <span class="ev-date"><b>${dm.day}</b><small>${dm.mon}</small></span>

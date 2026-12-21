@@ -17,6 +17,7 @@ import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } fr
 import { matchSeat, parseLabel } from './ticket.js';
 import { $, esc, icon, state, QUALITY, spotStats, rowSeat, share, toast } from './ui.js';
 import { plusList, plusKind } from './plusfeatures.js';
+import { bindPack, closePack, syncPack } from './packpanel.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
 import { startIntro, endIntro } from './coach.js';
@@ -114,6 +115,7 @@ function blockPins(p) {
 }
 function paintMates() {
   syncChat();
+  syncPack();
   const p = matesPass();
   if (p) {
     loadMates(p, paintViewer);
@@ -313,6 +315,7 @@ export function closeViewer() {
   paintCompare();
   closeAccess();
   closeSetlist();
+  closePack();
   closeEye();
   stopPreview();
   document.body.classList.remove('in-tour');
@@ -453,6 +456,7 @@ function setMode(mode, seat) {
   // Zoom above the venue too, not only in the seat: hidden only while the camera travels.
   $('#zoom').hidden = mode !== 'seat' && mode !== 'overview';
   showModeFor(mode);
+  syncPack();
   paintAccess({ tourSeat });
   if (mode === 'overview' && onOverview) { const go = onOverview; onOverview = null; go(); }
   // Show mode or the camera, asked for before the seat: once there.
@@ -633,6 +637,7 @@ export function bindViewer() {
   bindCompare({ leave: backToTour, repaint: () => { syncCompareBtn(); state.scene?.setMine([...markedIds(), ...(state.peek ? [state.peek.id] : [])]); if (state.viewing || state.peek) fillSeatCard(state.viewing || state.peek); } });
   bindShow();
   bindSetlist();
+  bindPack();
   bindChat({ pass: matesPass, chip: chatChip });
   bindEye();
   bindDock();
@@ -1037,9 +1042,9 @@ function bindTabs() {
   const watch = new MutationObserver(placeTabs);
   const tools = $('#tools');
   if (tools) watch.observe(tools, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-  ['#access', '#set-panel', '#show-panel', '#eye-panel'].forEach(p => { const el = $(p); if (el) watch.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  ['#access', '#set-panel', '#show-panel', '#eye-panel', '#pack-panel'].forEach(p => { const el = $(p); if (el) watch.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
   const chip = $('#app-chip');
-  if (window.ResizeObserver) { const ro = new ResizeObserver(queueTabs); [chip, tools, $('#app-side'), $('#access'), $('#set-panel'), $('#show-panel'), $('#eye-panel')].forEach(el => el && ro.observe(el)); }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(queueTabs); [chip, tools, $('#app-side'), $('#access'), $('#set-panel'), $('#show-panel'), $('#eye-panel'), $('#pack-panel')].forEach(el => el && ro.observe(el)); }
   window.addEventListener('resize', queueTabs);
   WIDE?.addEventListener?.('change', queueTabs);
 }
@@ -1050,10 +1055,10 @@ function bindTabs() {
 // and there is no rail on the left in the tour (css/styles.css). The row's buttons
 // stand in for the rail's (which keep the state and open the panels) and copy how those look:
 // on, locked, playing or hidden. Compare is a link of its own, for a Plus pass.
-const DOCK = { crowd: '#t-crowd', chat: '#chat-btn', set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access' };
-const TILE = { crowd: ['i-people', 'Crowd'], chat: ['i-livechat', 'Chat'], set: ['i-music', 'Setlist'], show: ['i-show', 'Show'], eye: ['i-eye', 'Height'], access: ['i-pin', 'Directions'] };
-const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'compare', 'set', 'show', 'eye', 'access'];
-function dock(keys = ['set', 'show', 'eye', 'access'], p = null) {
+const DOCK = { crowd: '#t-crowd', chat: '#chat-btn', set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access', pack: '#pack-btn' };
+const TILE = { crowd: ['i-people', 'Crowd'], chat: ['i-livechat', 'Chat'], set: ['i-music', 'Setlist'], show: ['i-show', 'Show'], eye: ['i-eye', 'Height'], access: ['i-pin', 'Directions'], pack: ['i-bag', 'Checklist'] };
+const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'compare', 'set', 'show', 'eye', 'access', 'pack'];
+function dock(keys = ['set', 'show', 'eye', 'access', 'pack'], p = null) {
   const tile = key => {
     if (key === 'capture') return `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>`;
     if (key === 'compare') return p?.plan === 'plus' ? `<a class="dock-b" href="#seats-${esc(p.eventId)}" data-cmp-go aria-label="Compare seats"><span class="dock-ic">${icon('i-compare')}</span><span class="dock-t" aria-hidden="true">Compare</span></a>` : '';

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BTS_STAGE } from '../js/layouts.js';
 import { EVENTS } from '../js/events.js';
-import { setlistFor } from '../js/setlists.js';
+import { setlistFor, hitsFor } from '../js/setlists.js';
 
 let crowd = null;
 try { crowd = await import('../js/crowd3d.js'); } catch { /* three.js only in the browser */ }
@@ -133,6 +133,12 @@ test('on an end stage a group goes out to both wings in pairs and comes to the f
   }
 });
 
+// The smart toilet break counts songs, so it needs the whole set of every concert.
+test('every concert has a full setlist', () => {
+  const missing = EVENTS.filter(e => e.style && !e.demo).filter(e => { const l = setlistFor(e.id); return !l || l.partial; }).map(e => e.id);
+  assert.deepEqual(missing, []);
+});
+
 test('every setlist names its source and has songs', () => {
   const ids = EVENTS.filter(e => !e.demo).map(e => e.id);
   const lists = ids.map(setlistFor).filter(Boolean);
@@ -143,4 +149,11 @@ test('every setlist names its source and has songs', () => {
   }
   assert.equal(setlistFor('evt-bts-arirang-2'), setlistFor('evt-bts-arirang-1'));
   assert.equal(setlistFor('nope'), null);
+});
+
+test('a hit is spelled as in the setlist, so the smart break counts it', () => {
+  for (const e of EVENTS) {
+    const songs = setlistFor(e.id)?.songs || [], low = new Map(songs.map(t => [t.toLowerCase(), t]));
+    for (const t of hitsFor(e.id)) assert.equal(low.get(t.toLowerCase()) ?? t, t, e.id);
+  }
 });

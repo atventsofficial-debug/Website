@@ -110,6 +110,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M4 9h16l-1.200 11H5.200zM8 9V7a4 4 0 0 1 8 0v2M9 14l2.200 2.200L15.200 12.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
@@ -344,6 +345,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
   </section>
 
   <section class="sec" id="ev-about"></section>
+
 
   <section class="sec">
     <header class="sec-head sec-head-sm"><h2 class="big big-sm"><span class="fade">Before</span> <span class="ol">you buy</span></h2></header>
@@ -833,6 +835,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
         <button class="sq is-on" id="t-crowd" aria-label="Show crowd" aria-pressed="true" title="Show crowd"><svg><use href="#i-people"/></svg><span class="sq-t" aria-hidden="true">Crowd</span></button>
         <a class="sq" id="t-compare" href="#concerts" aria-label="Compare seats" title="Compare seats" hidden><svg><use href="#i-compare"/></svg><span class="sq-t" aria-hidden="true">Compare</span></a>
         <button class="sq sq-drop" id="t-access" type="button" aria-pressed="false" aria-controls="access" aria-label="Getting there" title="Getting there"><svg><use href="#i-pin"/></svg><span class="sq-lock" aria-hidden="true"><svg><use href="#i-lock"/></svg></span><span class="sq-t" aria-hidden="true">Directions</span></button>
+        <button class="sq sq-drop" id="pack-btn" type="button" aria-expanded="false" aria-controls="pack-panel" aria-label="What to bring" title="What to bring" hidden><svg><use href="#i-bag"/></svg><span class="sq-t" aria-hidden="true">Checklist</span></button>
       </div>
       <div class="tools-g">
         <button class="sq sq-drop" id="set-btn" type="button" aria-expanded="false" aria-controls="set-panel" aria-label="Setlist" title="Setlist"><svg><use href="#i-music"/></svg><span class="sq-lock" aria-hidden="true"><svg><use href="#i-lock"/></svg></span><span class="sq-t" aria-hidden="true">Setlist</span></button>
@@ -880,6 +883,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     <section class="live-chat" id="live-chat" aria-label="Live chat" hidden></section>
     <section class="show-panel set-panel panel" id="set-panel" aria-label="Setlist" hidden></section>
     <section class="show-panel eye-panel panel" id="eye-panel" aria-label="Eye height" hidden></section>
+    <section class="show-panel pack-panel panel" id="pack-panel" aria-label="What to bring" hidden></section>
     <section class="compare panel" id="compare" aria-label="Compare seats" hidden></section>
     <section class="access panel" id="access" aria-label="Getting there" hidden></section>
     <section class="ig-panel" id="ig-panel" aria-label="Instagram" hidden></section>

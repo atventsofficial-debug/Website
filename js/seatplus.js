@@ -13,9 +13,9 @@
 import { formatFee, PLUS_FEE, UPGRADE_FEE } from './rules.js';
 import { activePass, canView, plusOpen, plusOnSale, upgradable } from './passes.js';
 import { compareSeats, pairText } from './compare.js';
-import { accessOf, wayIn } from './access.js';
+import { accessOf, wayIn, wayToToilet } from './access.js';
 import { $, esc, icon, state, share, toast, rowSeat } from './ui.js';
-import { setlistFor } from './setlists.js';
+import { setlistFor, hitsFor } from './setlists.js';
 import { isConcert } from './events.js';
 import { CityMap, KINDS, mapAreaOf } from './citymap.js';
 import { plusKind } from './plusfeatures.js';
@@ -123,7 +123,7 @@ export function bindCompare({ repaint, leave }) {
 
 // The seat the way in leads to: the one being looked at, the tour's, or the first compared.
 let routeSeat = null;
-const accessSeat = ({ tourSeat } = {}) => state.viewing || state.peek || tourSeat?.() || seatOf(compareIds()[0]) || null;
+const accessSeat = ({ tourSeat } = {}) => state.viewing || state.peek || tourSeat?.() || seatOf(compareIds()[0]) || (routeSeat ? seatOf(String(routeSeat).replace(/^wc:/, '')) : null) || null;
 
 // The map round the venue (citymap.js): opens with the panel where the venue has one.
 let city = null, mapView = false, mapReady = false, mapKind = null, mapStop = null, mapFailed = false;
@@ -132,7 +132,7 @@ const KIND_LABEL = Object.fromEntries(KINDS.map(([k, label]) => [k, label]));
 
 // On a computer a panel opens under its button in the bar at the top (css/styles.css): its left
 // edge under the button's, or its right edge when it would run off the screen.
-const DROPS = [['#t-access', '#access'], ['#set-btn', '#set-panel'], ['#show-btn', '#show-panel'], ['#eye-btn', '#eye-panel']];
+const DROPS = [['#t-access', '#access'], ['#set-btn', '#set-panel'], ['#show-btn', '#show-panel'], ['#eye-btn', '#eye-panel'], ['#pack-btn', '#pack-panel']];
 export function placeDrops() {
   const stage = $('#stage');
   if (!stage) return;
@@ -248,6 +248,37 @@ function mapHtml(open) {
     </div>`;
 }
 
+// Smart break: the toilet trip set against the night's songs. The fan picks the song they
+// would leave in; the trip (there and back, plus a queue) is counted in songs, so they see
+// which songs they miss and the one they are back for. A suggested moment misses the fewest
+// of the act's best-known songs, away from the opening and the finale. Songs are taken as
+// about SONG_MIN minutes with the talk between them; the queue is a guess.
+const SONG_MIN = 4, QUEUE_MIN = 8;
+let breakAt = null;
+function breakPlan(songs, hits, from, trip) {
+  const n = Math.max(1, Math.ceil(trip / SONG_MIN));
+  const missed = songs.slice(from, from + n);
+  return { missed, back: songs[from + n] || null, hits: missed.filter(t => hits.has(t)).length };
+}
+function breakHtml(w) {
+  const l = setlistFor(state.venue?.meta?.id);
+  if (!l?.songs?.length || l.partial) return '';
+  const songs = l.songs, hits = hitsFor(state.venue.meta.id), trip = w.minutes * 2 + QUEUE_MIN;
+  // The quietest moment: from the third song to four before the end.
+  let best = 2, bestHits = Infinity;
+  for (let i = 2; i < songs.length - 4; i++) { const p = breakPlan(songs, hits, i, trip); if (p.hits < bestHits) { best = i; bestHits = p.hits; } }
+  const at = breakAt == null || breakAt >= songs.length ? best : breakAt;
+  const p = breakPlan(songs, hits, at, trip);
+  return `<div class="acc-break">
+      <p class="cmp-tag"><b>${icon('i-music')}</b><span>Smart break</span></p>
+      <p class="acc-lede">About ${trip} min there and back with a queue: ${p.missed.length === 1 ? 'one song' : `${p.missed.length} songs`}.</p>
+      <label class="acc-break-pick">Leave during<select data-acc="breaksong">${songs.map((t, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${i + 1}. ${esc(t)}${i === best ? ' (suggested)' : ''}</option>`).join('')}</select></label>
+      <ul class="acc-break-miss">${p.missed.map(t => `<li${hits.has(t) ? ' class="is-hit"' : ''}>${esc(t)}</li>`).join('')}</ul>
+      <p class="acc-break-back">${p.back ? `Back in your seat for <b>${esc(p.back)}</b>` : 'Back for the end of the show'}${p.hits ? ` · misses ${p.hits === 1 ? 'a hit' : `${p.hits} hits`}` : ''}</p>
+      <p class="cmp-note mono">Songs from the tour's recent set; Jakarta's order may differ.</p>
+    </div>`;
+}
+
 export function paintAccess(opts = {}) {
   const box = $('#access');
   if (!box || box.hidden || !state.venue) return;
@@ -275,6 +306,15 @@ export function paintAccess(opts = {}) {
       ${open ? `<button class="btn ${on && !mapView ? 'btn-line' : 'btn-coral'} btn-sm" type="button" data-acc="${on && !mapView ? 'hide' : 'route'}" data-seat="${esc(seat.id)}">${on && !mapView ? 'Hide the route' : `Show the way to the seat in 3D ${icon('i-arrow')}`}</button>`
         : `<div class="cmp-lock">${plusOffer('The route in 3D')}</div>`}</div>`;
   }
+  // The nearest toilet from the seat, in 3D, from the same panel.
+  if (seat && !mapView) {
+    const w = wayToToilet(v, seat), on = routeSeat === `wc:${seat.id}`;
+    way += `<div class="acc-way acc-wc"><p class="cmp-tag"><b>WC</b><span>Nearest toilet</span></p>
+      <p class="acc-walk"><b>${w.minutes}</b><span>min on foot<br>${w.metres} m from your seat</span></p>
+      <button class="btn ${on ? 'btn-line' : 'btn-coral'} btn-sm" type="button" data-acc="${on ? 'hide' : 'wc'}" data-seat="${esc(seat.id)}">${on ? 'Hide the route' : `Show the way to the toilet ${icon('i-arrow')}`}</button>
+      ${breakHtml(w)}
+      <p class="cmp-note mono">Toilet spots are approximate: the venue's signs on the day come first.</p></div>`;
+  }
   const hasMap = !!mapArea() && !mapFailed;
   const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Streets round it</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
   box.innerHTML = `${head}
@@ -299,8 +339,15 @@ export function bindAccess(opts = {}) {
     paintAccess(opts);
     if (plusOpen(state.venue) && mapArea() && !mapFailed) openMap(opts);
   });
+  box.addEventListener('change', e => {
+    const sel = e.target.closest('[data-acc="breaksong"]');
+    if (!sel) return;
+    breakAt = +sel.value;
+    paintAccess(opts);
+  });
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-acc]');
+    if (b?.dataset.acc === 'breaksong') return;
     if (!b) return;
     const act = b.dataset.acc, seat = seatOf(b.dataset.seat);
     if (act === 'close') { closeAccess(); return; }
@@ -308,6 +355,13 @@ export function bindAccess(opts = {}) {
     if (act === 'kind') { mapKind = b.dataset.kind; const first = city?.walks.find(w => w.kind === mapKind); if (first) { pickStop(first.id, opts); return; } }
     if (act === 'stop') { pickStop(+b.dataset.stop, opts); return; }
     if (act === 'hide') { routeSeat = null; state.scene?.setRoute(null); }
+    if (act === 'wc' && seat && plusOpen(state.venue)) {
+      routeSeat = `wc:${seat.id}`;
+      const pts = wayToToilet(state.venue, seat).points;
+      state.scene?.setRoute(pts, { end: true, label: 'WC' });
+      if (state.scene?.mode !== 'overview') state.scene?.backToOverview();
+      else state.scene?.frameRoute(pts);
+    }
     if (act === 'route' && seat && plusOpen(state.venue)) {
       closeMap();
       routeSeat = seat.id;

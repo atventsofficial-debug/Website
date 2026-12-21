@@ -9,6 +9,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Crowd, Band, Cast, crowdMaterial } from './crowd3d.js';
+import { IMAGES } from './media.js';
+import { ScreenVideo } from './screenvideo.js';
 import { LensPass, GradePass, depthTarget } from './post.js';
 import { treadShading, concreteNormalMap } from './arena-detail.js';
 import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
@@ -43,7 +45,10 @@ const treadBox = () => {
 };
 // A scene blurred behind the buy popup draws at BACKDROP_FPS and BACKDROP_RATIO (frame).
 // Elsewhere it keeps its full pace: a capped 30 fps read as stutter on phones.
-const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 10;
+// From a seat, people further out than about DOT_PX_SEAT pixels tall are dots: 16, not 10, so a
+// GBK seat on a phone draws about 2.6 million triangles a frame, not 3.9 million.
+const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 16;
+const SHARP = [1.6, 2], REST_FPS = 30;   // see _sharpen
 const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5, BACKDROP_CALM = 900;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
@@ -129,14 +134,14 @@ export class SeatScene {
     this.ready = false;
     this.running = false;
 
-    // Phones and tablets (also below): they draw through the lens and bloom passes from
-    // the first frame, which do not use the canvas's own antialiasing, so it would only cost
-    // graphics memory there.
+    // Phones and tablets (also below). Drawn through the lens and bloom passes (?quality=) they
+    // do not use the canvas's own antialiasing, so it would only cost graphics memory there; the
+    // light mode draws straight to the canvas and needs it for smooth edges.
     this.small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
     // The light mode (level 0 and the lighter geometry below): every device by default,
     // laptops and desktops too, so the 3D stays smooth. ?quality=medium or high asks for more.
     this.lite = quality === 'auto' || quality === 'low';
-    this.renderer = new THREE.WebGLRenderer({ antialias: !this.small, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.small || this.lite, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -199,6 +204,7 @@ export class SeatScene {
     const run = this.onScreen && !this.disposed && !this.paused;
     if (run === this.running) return;
     this.running = run;
+    this.screenVideo?.run(run && !this.backdrop);
     if (run) this.clock.getDelta();   // a pause is not elapsed animation time
     this.renderer.setAnimationLoop(run ? now => this.frame(now) : null);
   }
@@ -264,6 +270,7 @@ export class SeatScene {
     this.rig = [];
     this.cutaways = [];
     this.details = [];
+    this.videoScreens = [];   // the screens a show's video plays on (stageScreens)
     this.moodValue = 0;
     this.moodTarget = 0;
     this.realColors = false;
@@ -308,6 +315,8 @@ export class SeatScene {
     this.perf = { frames: 0, time: 0, checks: 0 };
     await this._compile();
     if (this.disposed || this.loadToken !== token) return false;
+    // Only in the 3D view itself: the home hero and the story clips keep the poster.
+    if (this.interactive) this.screenVideo = new ScreenVideo(IMAGES[venue.meta?.image]?.video, this.videoScreens, () => (this.composer ? this.level : 0));
     this.cb.onMode?.('overview');
     return true;
   }
@@ -330,6 +339,8 @@ export class SeatScene {
 
   disposeScene() {
     if (!this.scene) return;
+    this.screenVideo?.stop();
+    this.screenVideo = null;
     this.setRoute(null);
     this.scene.traverse(o => {
       if (o.isCSS2DObject) o.element.remove();
@@ -477,6 +488,80 @@ export class SeatScene {
 
   // `gap`: the interval this frame aimed for (frame), so the slower pace of a still or
   // blurred scene is never taken for a slow device.
+  // The light mode starts at a modest resolution and takes more only while this device keeps its
+  // pace: SHARP steps up to the screen's own density (2 at most), one at a time, back down one as
+  // soon as frames get slower. What each view (from above, from a seat) can take is remembered.
+  // The view from above, drawing every seat, is the dearest: where it cannot take the full
+  // density at full pace it takes it whenever the camera rests, at REST_FPS, and gives it back
+  // the moment the camera moves (_rests).
+  // True once settled, so a video on the screens is timed on its own (screenvideo.js).
+  _sharpen(ms, gap) {
+    if (!this.lite || this.level !== 0 || !this.interactive) return true;
+    const base = Math.min(window.devicePixelRatio || 1, 1.25), top = Math.min(window.devicePixelRatio || 1, 2);
+    if (top <= base) return true;
+    if (this.anim || this.backdrop || this._liteRatio != null || this.pendingRatio) { this._sharpRun = null; return false; }
+    const views = this._sharpViews ||= {};
+    const v = views[this.mode] ||= { r: base, cap: top, done: false };
+    if (this.resting) {
+      v.rest ??= top;
+      if (Math.abs(this.wantRatio - v.rest) > 0.01) { this._setRatio(v.rest); this._sharpRun = null; }
+      const run = this._sharpRun ||= { n: 0, sum: 0 };
+      if (++run.n <= 5) return true;
+      run.sum += Math.min(ms, 200);
+      if (run.n < 50) return true;
+      // Under about 20 frames a second even at rest: less, down to what it moves with.
+      if (run.sum / 45 > 50) v.rest = Math.max(v.r, v.rest - 0.4);
+      this._sharpRun = null;
+      return true;
+    }
+    if (Math.abs(this.wantRatio - v.r) > 0.01) { this._setRatio(v.r); this._sharpRun = null; }
+    const run = this._sharpRun ||= { n: 0, sum: 0 };
+    if (++run.n <= 15) return v.done;
+    run.sum += Math.min(ms, 100);
+    const count = v.done ? 150 : 45;
+    if (run.n < 15 + count) return v.done;
+    const slow = run.sum / count / gap;
+    this._sharpRun = null;
+    const steps = SHARP.filter(x => x > base && x < top).concat(top);
+    // The first step is worth a few frames a second (it needs about 46, and is kept above 41);
+    // the steps past it only come free, and from above, where a resting camera gets it all, so does the first.
+    const first = this.mode === 'overview' ? 0 : steps[0];
+    if (slow > (v.r === first ? 1.45 : v.done ? 1.35 : 1.2) && v.r > base) {
+      v.r = [base, ...steps].filter(x => x < v.r).pop();
+      v.cap = v.r;
+      v.done = true;
+    } else if (!v.done) {
+      const next = steps.find(x => x > v.r && x <= v.cap);
+      if (next && slow <= (next === first ? 1.3 : 1.12)) v.r = next; else v.done = true;
+    }
+    return v.done;
+  }
+
+  // A phone or laptop saving its battery refreshes the page 30 times a second whatever is drawn.
+  // An even 30 is taken as that limit (ms per refresh, else 0), not as a slow device, so the
+  // picture stays sharp. One that really is slow turns uneven or slower with the next step up,
+  // and goes back down as before.
+  _heldPace(now) {
+    const h = this._held ||= { t: now, gaps: [], pace: 0, seen: false };
+    h.gaps.push(now - h.t); h.t = now;
+    if (h.gaps.length < 40) return h.pace;
+    const g = h.gaps.sort((a, b) => a - b);
+    h.pace = g[4] >= 30 && g[35] <= 37 ? 1000 / 30 : 0;
+    h.gaps = [];
+    if (h.pace && !h.seen) { h.seen = true; this._sharpViews = null; this._sharpRun = null; }
+    return h.pace;
+  }
+
+  // From above, once this device's moving pace is known and is short of full sharpness: true
+  // while the camera has been still for a moment.
+  _rests(now) {
+    const v = this._sharpViews?.[this.mode], c = this.camera, last = this._restAt ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), t: now };
+    if (last.p.distanceToSquared(c.position) > 0.04 || Math.abs(last.q.dot(c.quaternion)) < 1 - 2e-7 || this.anim) {
+      last.p.copy(c.position); last.q.copy(c.quaternion); last.t = now;
+    }
+    return this.mode === 'overview' && !!v?.done && v.r < Math.min(window.devicePixelRatio || 1, 2) - 0.01 && !this.backdrop && now - last.t > 260;
+  }
+
   _watchPerf(dt, gap) {
     if (this.qualityMode !== 'auto' || this.level === 0 || this.anim || this.backdrop) return;
     const p = this.perf;
@@ -664,13 +749,13 @@ export class SeatScene {
     });
     let seed2 = 5;
     this.people = new Crowd(this.scene, spots, () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647),
-      { mood, dots: this.lite, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || (venue.day ? ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2'] : ['#0e7a3f', '#0e7a3f', '#0b5e31', '#f4f4f2', '#f4f4f2'])) : null });
+      { mood, dots: this.lite, stick: /^evt-bts-/.test(venue.meta?.id || '') ? 'bomb' : null, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || (venue.day ? ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2'] : ['#0e7a3f', '#0e7a3f', '#0b5e31', '#f4f4f2', '#f4f4f2'])) : null });
     // How far the crowd reaches from the middle of the bowl: the nearest people to an overview
     // camera are about this much closer than its target (_crowdDots).
     this.crowdReach = spots.reduce((m, s) => Math.max(m, Math.hypot(s.x, s.z)), 0);
     this.people.uniforms.uRimCol.value.set(airOf(venue).rim);
     // From a seat on a phone, the light figures stop at the nearest 2,500 people.
-    if (this.lite) this.people.midMax = 2500;
+    if (this.lite) this.people.midMax = 1600;
     this.people.ready.then(() => this._warmCrowd());
     this.people.setVisible(this.showCrowd);
     // The bodies arrive from their file after the scene is built, so their material joins the
@@ -1231,7 +1316,7 @@ export class SeatScene {
     // of view outward, the far stands are dots (_crowdDots).
     const h = this.container.clientHeight || 1;
     const dotR = this.lite ? 1.7 * h / (2 * Math.tan(THREE.MathUtils.degToRad(SEAT_FOV) / 2) * DOT_PX_SEAT) : 0;
-    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : this.lite ? 10 : 14, this.level === 2 ? 900 : this.lite ? 160 : 320, false, dotR);
+    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : this.lite ? 10 : 14, this.level === 2 ? 900 : this.lite ? 120 : 320, false, dotR);
 
     const start = this.camera.position.clone();
     const startAng = this._currentAngles();
@@ -1398,7 +1483,7 @@ export class SeatScene {
   // The band's own copy of the crowd's material: same clock and lights, never faded.
   bandMat() {
     // One per crowd: it follows that crowd's clock and lights.
-    if (this._bandFor !== this.people.material) { this._bandMat = crowdMaterial(this.people.material); this._bandFor = this.people.material; }
+    if (this._bandFor !== this.people.material) { this._bandMat = crowdMaterial(this.people.material, { spot: true }); this._bandFor = this.people.material; }
     return this._bandMat;
   }
 
@@ -1664,10 +1749,12 @@ export class SeatScene {
 
   // The way in to a seat (access.js): a coral path from the outside of the venue to the seat,
   // with a light running along it. null takes it away.
-  setRoute(points) {
+  // `opts.end`: the ring marks the end of the way (a toilet) instead of its start (a gate);
+  // `opts.label`, a word over it.
+  setRoute(points, opts = {}) {
     if (this.route) {
       this.scene?.remove(this.route.group);
-      this.route.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      this.route.group.traverse(o => { if (o.isCSS2DObject) o.element.remove(); o.geometry?.dispose(); o.material?.dispose(); });
       this.ticks = this.ticks.filter(f => f !== this.route.tick);
       this.route = null;
     }
@@ -1678,12 +1765,50 @@ export class SeatScene {
     const spark = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
     const gate = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.4, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false }));
     gate.rotation.x = -Math.PI / 2;
-    gate.position.copy(curve.getPoint(0)).y += 0.1;
+    gate.position.copy(curve.getPoint(opts.end ? 1 : 0)).y += 0.1;
     for (const m of [line, spark, gate]) { m.renderOrder = 20; group.add(m); }
+    if (opts.label) {
+      const el = document.createElement('div');
+      el.className = 'route-tag';
+      el.textContent = opts.label;
+      const tag = new CSS2DObject(el);
+      tag.position.copy(gate.position).y += 4;
+      group.add(tag);
+    }
     this.scene.add(group);
     const tick = t => { spark.position.copy(curve.getPointAt((t * 0.18) % 1)); gate.scale.setScalar(1 + 0.25 * Math.sin(t * 4)); };
     this.onTick(tick);
     this.route = { group, tick };
+  }
+
+  // From above and a little outside, the whole of a route (setRoute) in the picture.
+  frameRoute(points, { dur = 1.6 } = {}) {
+    if (!this.scene || !points?.length || this.mode !== 'overview') return;
+    const c = new THREE.Vector3();
+    for (const p of points) c.add(new THREE.Vector3(...p));
+    c.divideScalar(points.length);
+    let spread = 0;
+    for (const [x, , z] of points) spread = Math.max(spread, Math.hypot(x - c.x, z - c.z));
+    const out = new THREE.Vector3(c.x - this.focus.x, 0, c.z - this.focus.z);
+    if (out.lengthSq() < 1) out.set(0, 0, 1);
+    out.normalize();
+    const aspect = this.camera.aspect || 1;
+    const dist = THREE.MathUtils.clamp(spread * (aspect < 1 ? 2.6 : 1.7) + 30, 45, 220);
+    const end = c.clone().addScaledVector(out, -dist * 0.35).add(new THREE.Vector3(0, dist * 0.95, 0));
+    const start = this.camera.position.clone(), t0 = this.controls.target.clone(), fov0 = this.camera.fov;
+    this.controls.enabled = false;
+    this.anim = {
+      t: 0, dur,
+      step: t => {
+        const k = ease(t / dur);
+        this.camera.position.lerpVectors(start, end, k);
+        this.controls.target.lerpVectors(t0, c, k);
+        this.camera.fov = fov0 + (MAP_FOV - fov0) * k;
+        this.camera.lookAt(this.controls.target);
+        this.camera.updateProjectionMatrix();
+      },
+      done: () => { this.controls.enabled = this.interactive; this.controls.update(); },
+    };
   }
 
   // ---------- show mode ----------
@@ -1798,8 +1923,16 @@ export class SeatScene {
     this._backdrop(document.documentElement.classList.contains('has-buy'));
     // Skip display refreshes beyond the frame-rate cap (120 Hz screens, the 30 fps hero).
     let gap = this.frameGap;
+    const held = this._heldPace(now);
     if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
+    const resting = this._rests(now);
+    if (resting !== !!this.resting) { this.resting = resting; this._sharpRun = null; }
+    if (resting) gap = Math.max(gap, 1000 / REST_FPS);
     if (now - this.lastFrame < gap - 4) return;
+    this.screenVideo?.run(!this.backdrop);
+    gap = Math.max(gap, held);
+    const settled = this._sharpen(now - this.lastFrame, gap);
+    this.screenVideo?.tick(now - this.lastFrame, !!this.anim || !!this.backdrop || !settled, gap);
     // Behind the popup, once the camera has come to rest, the blurred venue stops drawing
     // altogether: the last frame stays on screen, and the phone's main thread and graphics are
     // left to the form. Drawing on (even at BACKDROP_FPS) under a full-screen blur kept a phone

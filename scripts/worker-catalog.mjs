@@ -7,7 +7,9 @@
 // numbers its seats from its first to its last without gaps, so a row packs to
 // [category, first, last], with the row's name on the ticket last where it is not its letters
 // (GBK numbers its rows: row AD is "30"). The build stops if any seat does not fit that, rather than ship
-// a catalog that refuses real seats. Concerts on the same layout share one seat map.
+// a catalog that refuses real seats. A venue with `rowGaps` (GBK, whose corner gates cut its
+// front rows) may miss numbers inside a row: the Worker takes those too, and the page seats
+// such a pass at the nearest seat of the row (`legacy` in js/layouts.js). Concerts on the same layout share one seat map.
 import fs from 'node:fs';
 import path from 'node:path';
 import { EVENTS, isConcert, getEvent, placeOf } from '../js/events.js';
@@ -42,7 +44,7 @@ export function workerCatalog() {
     }
     for (const [sec, v] of Object.entries(secs)) {
       for (const [row, r] of Object.entries(v.rows)) {
-        if (r.n !== r.last - r.first + 1) throw new Error(`${e.id}: row ${sec} ${row} has gaps in its numbers`);
+        if (r.n !== r.last - r.first + 1 && !venue.rowGaps) throw new Error(`${e.id}: row ${sec} ${row} has gaps in its numbers`);
         v.rows[row] = r.name ? [r.cat, r.first, r.last, r.name] : [r.cat, r.first, r.last];
       }
     }
