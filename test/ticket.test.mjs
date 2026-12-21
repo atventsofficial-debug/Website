@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanTicket, cleanLabel, ticketLabel, parseLabel, matchSeat, rowIndex } from '../js/ticket.js';
-import { getVenue, BTS_STAGE } from '../js/layouts.js';
+import { getVenue, BTS_STAGE, GBK, GBK_GATES } from '../js/layouts.js';
 
 const bts = getVenue('gbk-bts');
 const words = bts.ticket.words;
@@ -144,4 +144,28 @@ test('floor chairs stand side by side, half a metre apart, and a ticket\'s seat 
   }
   assert.equal(matchSeat(bts, 'vip', { sec: 'A', row: 'J', num: '20' }).id, 'VA-J20');
   assert.equal(matchSeat(bts, 'plat', { sec: 'B', row: 'AG', num: '7' }).id, 'PB-AG7');
+});
+
+test('GBK has a gate in each corner: no seat in the way, and passes for seats there still open', () => {
+  const taken = bts.seats.filter(s => s.tier === 1);
+  for (const g of GBK_GATES) {
+    const at = s => { const dx = s.x - g.x, dz = s.z - g.z; return [dx * g.nx + dz * g.nz, Math.abs(dz * g.nx - dx * g.nz)]; };
+    assert.equal(taken.filter(s => { const [out, u] = at(s); return out > -6 && out < GBK.gate.depth && u < GBK.gate.half; }).length, 0);
+    // The rows run on behind the gate's beam.
+    assert.ok(taken.some(s => { const [out, u] = at(s); return out > GBK.gate.depth && out < GBK.gate.depth + 3 && u < 2; }));
+  }
+  // Every seat number the rows had before the gates still opens, in its own zone and row.
+  let moved = 0;
+  const rows = new Map();
+  for (const s of taken) { const k = `${s.sec}-${s.row}`; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(s); }
+  for (const [k, row] of rows) {
+    const nums = new Set(row.map(s => s.num));
+    for (let n = 1; n <= Math.max(...nums); n++) {
+      if (nums.has(n)) continue;
+      const to = bts.seats[bts.seatById.get(`${k}${n}`)];
+      assert.ok(to && `${to.sec}-${to.row}` === k, `${k}${n}`);
+      moved++;
+    }
+  }
+  assert.ok(moved > 400 && moved < 1200, String(moved));
 });

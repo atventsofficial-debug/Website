@@ -332,22 +332,55 @@ export const GBK = {
   columns: [142, 116],
   track: { half: 42.2, r0: 36.5, r1: 46.26 },
   chair: 0.5, stand: 1.5, floor: 0.5,
-  // The four corner gates: at each corner of the field a tunnel for vehicles (stage trucks,
-  // ambulances) runs in under the lower tier from the outside, so its first `rows` rows are
-  // cut away over the mouth, `half` metres either side of the corner. `t` is the angle round
-  // the bowl of each corner; the outer wall opens there too, `outer` metres either side, up to
-  // `high` metres.
-  gates: { t: [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4], half: 7, rows: 14, outer: 8, high: 7 },
+  // The vehicle gate in each corner: a cut through the front rows of the lower tier, `half`
+  // metres either side of its middle and `depth` back to its beam, then a passage (`way` either
+  // side, `clear` high) under the rest of the stand and out through the outer wall. Estimated
+  // from public photos of the stadium, where people standing in the gates give the scale.
+  gate: { half: 5.5, depth: 17.2, way: 4, clear: 4.8, dir: [41.6, 28.8] },
 };
-// How far (as an angle round the bowl) a point at `off` metres out from the lower front row is
-// from the nearest corner gate, and that gate's half width there as an angle.
-export function gbkGateAt(x, z, off = 0) {
-  const { lower, gates } = GBK, rx = lower.rx0 + off, rz = lower.rz0 + off;
-  const t = Math.atan2(z / rz, x / rx);
-  let best = Infinity;
-  for (const g of gates.t) best = Math.min(best, Math.abs(Math.atan2(Math.sin(t - g), Math.cos(t - g))));
-  const speed = Math.hypot(rx, rz) / Math.SQRT2;   // metres per radian round the ellipse at 45 degrees
-  return { d: best, half: gates.half / speed };
+
+// The four gates, on the way the floor's lanes run out (GBK.gate.dir): the middle of each at
+// the lower tier's front row, and the way out through the stand, square to the rows. Each is
+// nudged along the row so its way out passes between two pairs of the roof's columns.
+export const GBK_GATES = (() => {
+  const { lower: { rx0, rz0 }, columns: [cx, cz], roof: { ribs }, gate: { dir: [dx, dz] } } = GBK;
+  const at = t => {
+    const x = rx0 * Math.cos(t), z = rz0 * Math.sin(t), l = Math.hypot(x / rx0 ** 2, z / rz0 ** 2);
+    return { x, z, nx: x / rx0 ** 2 / l, nz: z / rz0 ** 2 / l };
+  };
+  // How far the way out is from the middle of the gap between two pairs of columns, 0 to 0.5.
+  const off = t => {
+    const g = at(t);
+    let s = 0;
+    while (Math.hypot((g.x + g.nx * s) / cx, (g.z + g.nz * s) / cz) < 1) s += 0.05;
+    const k = Math.atan2((g.z + g.nz * s) / cz, (g.x + g.nx * s) / cx) / (2 * Math.PI) * ribs;
+    return Math.abs(k - Math.floor(k) - 0.5);
+  };
+  const t0 = Math.atan2(dz / rz0, dx / rx0);
+  let best = t0;
+  for (let d = -0.05; d <= 0.05; d += 0.001) if (off(t0 + d) < off(best) - 1e-6) best = t0 + d;
+  const g = at(best);
+  return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => ({ x: g.x * a, z: g.z * b, nx: g.nx * a, nz: g.nz * b }));
+})();
+// Whether a place in the lower tier is in one of the gates' cuts.
+const inGate = (x, z) => GBK_GATES.some(g => {
+  const dx = x - g.x, dz = z - g.z, out = dx * g.nx + dz * g.nz;
+  return out < GBK.gate.depth && out > -6 && Math.abs(dz * g.nx - dx * g.nz) < GBK.gate.half + GBK.stand / 2;
+});
+// Takes the lower tier's seats out of the gates. The others keep their numbers and ids, so a
+// ticket lands where it did. Returns where each seat taken out now goes, for passes that hold
+// one: the nearest seat left in its row.
+function cutGates(seats) {
+  const gone = [], rows = new Map();
+  let n = 0;
+  for (const s of seats) {
+    if (s.tier === 1 && inGate(s.x, s.z)) { gone.push(s); continue; }
+    if (s.tier === 1) { const k = `${s.sec}|${s.ri}`; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(s); }
+    seats[n++] = s;
+  }
+  seats.length = n;
+  const near = (s, q) => Math.hypot(s.x - q.x, s.z - q.z);
+  return new Map(gone.map(s => [s.id, rows.get(`${s.sec}|${s.ri}`).reduce((a, b) => (near(s, b) < near(s, a) ? b : a)).id]));
 }
 
 // BTS at Gelora Bung Karno, after iME Indonesia's seat map for the Jakarta shows and fans'
@@ -456,28 +489,19 @@ function gbkStands(seats) {
       name: h => ({ code: `Z${n}${h ? 'A' : 'B'}`, label: `Zone ${n}${h ? 'A' : 'B'}` }) });
   }
 }
-// The lower tier's first rows over the corner gates are not there: the tunnel's mouth is.
-function gbkGateCut(seats) {
-  const { lower, gates } = GBK;
-  return seats.filter(s => {
-    if (s.tier !== 1 || s.ri >= gates.rows) return true;
-    const { d, half } = gbkGateAt(s.x, s.z, s.ri * lower.gap);
-    return d > half + 0.01;
-  });
-}
 function gbkBts() {
-  let seats = [];
+  const seats = [];
   btsFloor(seats);
   gbkStands(seats);
-  seats = gbkGateCut(seats);
+  const moved = cutGates(seats);
   return {
     key: 'gbk-bts',
     kind: 'stadium',
-    // The corner gates leave gaps in some rows' numbers (gbkGateCut).
-    seatGaps: true,
     show: 'round',
     arch: 'gbk',
     gbk: GBK,
+    // Rows cut by the corner gates miss the numbers of the seats taken out (cutGates).
+    rowGaps: true,
     stage: BTS_STAGE,
     zoneColors: true,
     label: 'Gelora Bung Karno, BTS 360 stage (iME plan)',
@@ -492,8 +516,8 @@ function gbkBts() {
       sec: 'Zone or block', secHint: 'e.g. 11 or 4B, or A on the floor', rowHint: 'e.g. 7, or R on the floor', numHint: 'e.g. 56',
       how: 'Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56; upper tier zones have a letter, as 4B. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.',
     },
-    // Seats on passes bought before this plan (js/btslegacy.js).
-    legacy: btsLegacy,
+    // Seats on passes bought before this plan (js/btslegacy.js) or before its corner gates.
+    legacy: (id, venue) => moved.get(id) || btsLegacy(id, venue),
     event: { title: 'Stadium concert', venue: 'Gelora Bung Karno Main Stadium' },
     focus: [0, 5, 0],
     overview: { pos: [0, 165, 190], target: [0, 0, 6], min: 60, max: 400 },

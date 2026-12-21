@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { superPoint, formatRpShort, getVenue } from './layouts.js';
+import { superPoint, formatRpShort, getVenue, GBK_GATES } from './layouts.js';
 import { lang } from './i18n.js';
 import { IMAGES } from './media.js';
 import { themeOf } from './themes.js';
@@ -2308,6 +2308,68 @@ function ellipseDisc(rx, rz, p = 1, segs = 180) {
   return g;
 }
 
+// A sloping strip between two rings, each with its own stretch of angles.
+function slopeStrip(a, ya, a0, a1, b, yb, b0, b1, segs = 40) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const f = i / segs, [x0, z0] = superPoint(a0 + (a1 - a0) * f, a.rx, a.rz, a.p), [x1, z1] = superPoint(b0 + (b1 - b0) * f, b.rx, b.rz, b.p);
+    pos.push(x0, ya, z0, x1, yb, z1);
+    uv.push(f * 10, 0, f * 10, 1);
+    if (i < segs) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// GBK's four vehicle gates, after photos of the stadium: a cut in the front half of the lower
+// tier with sloping walls and a rail up both sides, a coloured beam with a rail across its back,
+// and the road running on under the stand and out through the outer wall. Built once across
+// local x with +z the way out, and drawn at each corner: five draw calls for all four.
+function gbkGates(ctx, gates, { gh, gd, way, clear, out, top, concrete, shade, white }) {
+  const end = out + 0.4, beamTop = top(gd) + 0.25;
+  const walls = [], dark = [], rails = [];
+  for (const s of [-1, 1]) {
+    // The side of the cut, its top following the rows, and the rail on it.
+    const shape = new THREE.Shape([[-0.4, 0], [gd, 0], [gd, top(gd)], [-0.4, top(-0.4)]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const side = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false });
+    side.rotateY(-Math.PI / 2);
+    side.translate(s > 0 ? gh + 0.3 : -gh, 0, 0);
+    walls.push(side);
+    const run = Math.hypot(gd, top(gd) - top(0)), rx = -Math.atan2(top(gd) - top(0), gd), my = (top(0) + top(gd)) / 2;
+    for (const h of [0.55, 1.05]) rails.push(box(0.06, 0.06, run, s * (gh + 0.15), my + h, gd / 2, rx));
+    for (let k = 0; k <= 8; k++) rails.push(box(0.06, 1.05, 0.06, s * (gh + 0.15), top(gd * k / 8) + 0.52, gd * k / 8));
+    // Beside the passage at the back of the cut, and the passage's own walls.
+    walls.push(box(gh - way, clear, 0.35, s * (gh + way) / 2, clear / 2, gd));
+    dark.push(box(0.3, clear, end - gd, s * (way + 0.15), clear / 2, (gd + end) / 2));
+  }
+  dark.push(box(way * 2 + 0.6, 0.25, end - gd, 0, clear + 0.12, (gd + end) / 2));
+  for (const h of [0.55, 1.05]) rails.push(box(gh * 2, 0.06, 0.06, 0, beamTop + h, gd));
+  for (let k = 0; k <= 8; k++) rails.push(box(0.06, 1.05, 0.06, gh * (k / 4 - 1), beamTop + 0.52, gd));
+  const beam = box(gh * 2, beamTop - clear, 0.5, 0, (beamTop + clear) / 2, gd - 0.1);
+  const road = box(way * 2, 0.03, end + 14, 0, 0.03, (end + 14) / 2);
+  const plain = list => mergeGeometries(list.map(g => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; }));
+  const o = new THREE.Object3D();
+  for (const [geo, mat] of [
+    [plain(walls), concrete], [plain(dark), shade], [plain(rails), white],
+    [beam, new THREE.MeshStandardMaterial({ color: '#b3202c', roughness: 0.6 })],
+    [road, new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.95 })],
+  ]) {
+    const mesh = new THREE.InstancedMesh(geo, mat, gates.length);
+    gates.forEach((q, i) => {
+      o.position.set(q.x, 0, q.z);
+      o.rotation.set(0, Math.atan2(q.nx, q.nz), 0);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.computeBoundingSphere();
+    ctx.scene.add(mesh);
+  }
+}
+
 // GBK from its measured plan (layouts.js GBK, venue.gbk): the red running track round the field
 // and its apron out to the stands; the lower tier rising from a low wall; the upper tier over
 // the back of it, its white front lit with the show's name and the concourse wall under it; the
@@ -2325,26 +2387,34 @@ function gbkStadium(ctx, venue, brand, show) {
   const lf = -lower.gap / 2, lb = (lower.rows - 0.5) * lower.gap, lt = lower.baseY + (lower.rows - 1) * lower.rise;
   const uf = up0 - upper.gap / 2, ub = up0 + (upper.rows - 0.5) * upper.gap, ut = upper.baseY + (upper.rows - 1) * upper.rise;
   const soffit = 2.4;
+  // The gates in the four corners (layouts.js GBK_GATES), and the ring at a distance out with
+  // the gates left open, `half` metres either side of each: the angles of the stretches between.
+  const { half: gh, depth: gd, way, clear } = G.gate;
+  const gates = GBK_GATES.map(q => ({ ...q, t: Math.atan2(q.z / lower.rz0, q.x / lower.rx0) })).sort((a, b) => a.t - b.t);
+  const between = (off, half) => {
+    const { rx, rz } = ring(off);
+    // Where the gate's side, u metres along the row, crosses the ring.
+    const cross = (q, u) => {
+      let t = Math.atan2(q.z / rz, q.x / rx);
+      for (let k = 0; k < 12; k++) {
+        const x = rx * Math.cos(t), z = rz * Math.sin(t);
+        const miss = u - ((z - q.z) * q.nx - (x - q.x) * q.nz);
+        t += miss / (rz * Math.cos(t) * q.nx + rx * Math.sin(t) * q.nz);
+      }
+      return t;
+    };
+    return gates.map((q, k) => {
+      const n = gates[(k + 1) % gates.length];
+      return [cross(q, half), cross(n, -half) + (k === gates.length - 1 ? Math.PI * 2 : 0)];
+    });
+  };
+  const openBand = (off, y0, y1, mat, half, uRepeat = 24) => between(off, half).forEach(([from, to]) =>
+    add(ribbon({ ...ring(off), y0, y1, from, to, segs: 48, uRepeat: uRepeat * (to - from) / (Math.PI * 2) }), mat));
   // Height of the upper tier's underside at a distance out.
   const underAt = off => upper.baseY - soffit + (off - uf) / (ub - uf) * (ut - upper.baseY);
 
-  // The corner gates (layouts.js GBK.gates): the arcs of a ring at `off` that run between
-  // them, leaving `metres` either side of each corner open.
-  const gates = G.gates;
-  const halfAt = (off, metres) => metres / (Math.hypot(lower.rx0 + off, lower.rz0 + off) / Math.SQRT2);
-  const between = (off, metres) => {
-    if (!gates) return [[0, Math.PI * 2]];
-    const h = halfAt(off, metres), g = gates.t;
-    return g.map((t, i) => [t + h, (i + 1 < g.length ? g[i + 1] : g[0] + Math.PI * 2) - h]);
-  };
-  const bandArcs = (off, y0, y1, mat, metres, uRepeat = 24) => between(off, metres).map(([from, to]) =>
-    add(ribbon({ ...ring(off), y0, y1, from, to, segs: 48, uRepeat: uRepeat * (to - from) / (Math.PI * 2) }), mat));
-  const slabArcs = (o0, y0, o1, y1, mat, metres) => between(o0, metres).map(([from, to]) =>
-    add(loft({ ...ring(o0), y: y0, from, to }, { ...ring(o1), y: y1 }, 48), mat));
-
   const concrete = new THREE.MeshStandardMaterial({ color: '#a9a8a3', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
   const shade = new THREE.MeshStandardMaterial({ color: '#6f706f', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
-  const dark = new THREE.MeshStandardMaterial({ color: '#16171a', roughness: 1, side: THREE.DoubleSide });
   const white = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
 
   // The field: the apron and the track, the infield grass (under the floor's deck).
@@ -2356,42 +2426,24 @@ function gbkStadium(ctx, venue, brand, show) {
   add(trackDisc(track.half, track.r0), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 4)).position.y = 0.006;
 
   // The lower tier: the wall at its front with an LED band, and the raker its treads stand on.
-  // The corner gates cut the front wall, its LED band and the first rows' raker; behind the
-  // cut the raker carries on over the tunnel, which runs on in under the stand to the outside.
-  const gm = gates?.half ?? 0;
-  bandArcs(lf - 0.06, 0, lower.baseY + 0.7, white, gm);
+  openBand(lf - 0.06, 0, lower.baseY + 0.7, white, gh);
   const words = show ? brand.band : [groundName(venue), 'GELORA BUNG KARNO', 'JAKARTA'];
   const tex = bandTexture(words, { bg: theme.bandBg || '#0b0b0d', fg: '#ffffff', accent: theme.band });
   tex.repeat.set(14, 1);
   const led = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });   // facing the field
-  if (gates) bandArcs(lf - 0.12, 0.35, 1.25, led, gm, 1).forEach(m => { m.material = led; });
-  else band(lf - 0.12, 0.35, 1.25, led, 1);
-  if (gates) {
-    const cut = (gates.rows - 0.5) * lower.gap, yCut = lower.baseY - 0.9 + (gates.rows - 0.5) * lower.rise;
-    slabArcs(lf, lower.baseY - 0.9, cut, yCut, concrete, gm).forEach(m => { m.castShadow = true; });
-    slab(cut, yCut, lb, lt - 0.9, concrete).castShadow = true;
-    // Each gate: the tunnel's dark back under the stand, its side walls and its floor running
-    // out to the outer wall, a lintel over the mouth, and GATE lettering above it.
-    const mouth = Math.min(yCut, 4.2);
-    for (const t of gates.t) {
-      const h0 = halfAt(lf, gm), h1 = halfAt(cut, gm);
-      add(ribbon({ ...ring(cut), y0: 0, y1: yCut, from: t - h1, to: t + h1, segs: 8, uRepeat: 1 }), dark);
-      for (const k of [-1, 1]) {
-        const g = new THREE.BufferGeometry();
-        const [ax, az] = superPoint(t + k * h0, lower.rx0 + lf, lower.rz0 + lf, p), [bx, bz] = superPoint(t + k * h1, lower.rx0 + cut, lower.rz0 + cut, p);
-        const yA = lower.baseY - 0.9;
-        g.setAttribute('position', new THREE.Float32BufferAttribute([ax, 0, az, bx, 0, bz, ax, yA, az, bx, yCut, bz], 3));
-        g.setIndex([0, 1, 2, 2, 1, 3]);
-        g.computeVertexNormals();
-        add(g, shade);
-      }
-      // The tunnel's road: dark asphalt from the track out to the outer wall.
-      add(loft({ ...ring(lf), y: 0.03, from: t - h0, to: t + h0 }, { ...ring(ub + 0.1), y: 0.03 }, 6), dark);
-      const sign = bandTexture(['GATE'], { bg: '#0b0b0d', fg: '#ffffff', accent: theme.band });
-      sign.repeat.set(1, 1);
-      add(ribbon({ ...ring(lf - 0.1), y0: mouth - 0.2, y1: mouth + 0.6, from: t - h0, to: t + h0, segs: 8, uRepeat: 1 }), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false }));
-    }
-  } else slab(lf, lower.baseY - 0.9, lb, lt - 0.9, concrete).castShadow = true;
+  openBand(lf - 0.12, 0.35, 1.25, led, gh, 1);
+  // The raker: whole behind the gates' beams, and in stretches between the gates in front.
+  const rakeAt = off => lower.baseY - 0.9 + (off - lf) / (lb - lf) * (lt - lower.baseY);
+  slab(gd, rakeAt(gd), lb, lt - 0.9, concrete).castShadow = true;
+  const STRIPS = 4;   // a gate's sides are straight, the rows round: short strips keep to both
+  const rake = [];
+  for (let k = 0; k < STRIPS; k++) {
+    const o0 = lf + (gd - lf) * k / STRIPS, o1 = lf + (gd - lf) * (k + 1) / STRIPS;
+    const a = between(o0, gh), b = between(o1, gh);
+    a.forEach(([f0, t0], n) => rake.push(slopeStrip(ring(o0), rakeAt(o0), f0, t0, ring(o1), rakeAt(o1), ...b[n])));
+  }
+  add(mergeGeometries(rake), concrete);
+  gbkGates(ctx, gates, { gh, gd, way, clear, out: ub + 0.1, top: off => rakeAt(off) + 0.95, concrete, shade, white });
   // Behind its last row, the wall up to the upper tier's underside, where the concourse is.
   band(lb + 0.05, lt - 0.9, underAt(lb) + 0.05, shade);
 
@@ -2405,15 +2457,8 @@ function gbkStadium(ctx, venue, brand, show) {
   band(ub + 0.05, ut - 0.9, ut + 2.4, concrete);
   // The outer wall, under the upper tier from the ground: the stadium's skin.
   const skinMat = new THREE.MeshStandardMaterial({ color: '#cfccc4', map: grime(), roughness: 0.9, side: THREE.DoubleSide });
-  if (gates) {
-    // Open at the four corners from the ground up to the gate's head, for the vehicles.
-    bandArcs(ub + 0.1, 0, ut - soffit, skinMat, gates.outer, 120).forEach(m => { m.castShadow = true; });
-    for (const t of gates.t) {
-      const h = halfAt(ub + 0.1, gates.outer);
-      add(ribbon({ ...ring(ub + 0.1), y0: gates.high, y1: ut - soffit, from: t - h, to: t + h, segs: 8, uRepeat: 4 }), skinMat);
-      add(ribbon({ ...ring(ub + 0.16), y0: gates.high - 0.8, y1: gates.high, from: t - h, to: t + h, segs: 8, uRepeat: 1 }), mats.blackMetal());
-    }
-  } else band(ub + 0.1, 0, ut - soffit, skinMat, 120).castShadow = true;
+  openBand(ub + 0.1, 0, clear, skinMat, way, 120);
+  band(ub + 0.1, clear, ut - soffit, skinMat, 120).castShadow = true;
 
   // The ring roof, its ribs and its inner edge.
   const [irx, irz] = roof.inner, [orx, orz] = roof.outer;
