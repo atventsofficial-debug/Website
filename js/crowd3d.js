@@ -1212,7 +1212,9 @@ export class Band {
       mesh.instanceMatrix.needsUpdate = true;
       this.mesh = mesh;
       this.group.add(mesh);
-      if (this.round) { this.follow = followSpots(n, material.userData.crowd.uLive, spots[0].y - y); this.group.add(this.follow); this._follow(); }
+      // A spot on everyone round a 360 stage; on an end stage on the singers and dancers in front.
+      this.lit = this.round ? spots.map((_, k) => k) : this.walkers;
+      if (this.lit.length) { this.follow = followSpots(this.lit.length, material.userData.crowd.uLive, STAND_LIFT_LOCAL); this.group.add(this.follow); this._follow(); }
     });
   }
 
@@ -1304,10 +1306,11 @@ export class Band {
   _follow() {
     if (!this.follow) return;
     const from = this.mesh.instanceMatrix.array, to = this.follow.instanceMatrix.array;
-    for (let i = 0; i < from.length; i += 16) {
+    this.lit.forEach((who, n) => {
+      const i = n * 16, f = who * 16;
       to[i] = to[i + 5] = to[i + 10] = to[i + 15] = 1;
-      for (let k = 12; k < 15; k++) to[i + k] = from[i + k];
-    }
+      for (let k = 12; k < 15; k++) to[i + k] = from[f + k];
+    });
     this.follow.instanceMatrix.needsUpdate = true;
   }
 
