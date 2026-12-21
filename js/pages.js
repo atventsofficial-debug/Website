@@ -24,6 +24,7 @@ import { FAQ_FANS, faqHtml } from './content.js';
 import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signInWithToken, signOut, refreshMe } from './account.js';
 import { looksFor } from './looks.js';
 import { renderPacking } from './packing.js';
+import { THEMES } from './themes.js';
 import { matchSeat, ticketLabel, cleanTicket, parseLabel } from './ticket.js';
 import { forgetTeam } from './team.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
@@ -578,6 +579,10 @@ export function renderEvent(id) {
   const others = datesOf(e).filter(x => x.id !== id && upcoming(x));
   const opts = optionsOf(e);
   const poster = posterFig(e);
+  // The show's own accent on its page, where its theme has one (themes.js `ui`).
+  const ui = THEMES[e.theme]?.ui, view = $('#view-event');
+  ['--coral', '--coral-2', '--coral-3'].forEach((k, i) => (ui ? view.style.setProperty(k, ui[i]) : view.style.removeProperty(k)));
+  view.classList.toggle('has-theme', !!ui);
   $('#ev-hero').classList.toggle('has-poster', !!poster);
   $('#ev-hero').classList.toggle('has-still', !!HERO_STILLS[id]);
   $('#ev-hero').classList.remove('has-3d');
