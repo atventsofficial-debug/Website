@@ -411,6 +411,12 @@ vec3 nrm = mix(boneTurn(aRig.x, objectNormal), boneTurn(aRig.y, objectNormal), a
 objectNormal = dot(nrm, nrm) > 1e-8 ? normalize(nrm) : vec3(0., 1., 0.);
 // Colour by material.
 vGlowCol = vec3(0.); vRimK = 1.; vAO = aRig.w; vSpec = 1.; vGlobe = 0.;
+// How far off the person looks (metres, less when the camera zooms in), and 0 to 1 across the house.
+float away = 0.;
+#if defined(USE_INSTANCING) && !defined(CROWD_DOT)
+away = length((modelViewMatrix * instanceMatrix * vec4(0., 1., 0., 1.)).xyz) / projectionMatrix[1][1];
+#endif
+float across = smoothstep(9., 24., away);
 if (mat == 0.) vCrowdCol = rgb(aCol.x);
 else if (mat == 1.) vCrowdCol = rgb(aCol.y);
 else if (mat == 2.) vCrowdCol = rgb(aCol.z);
@@ -432,8 +438,8 @@ else if (mat == 6. || mat == 13. || mat == 15. || mat == 16.) { vCrowdCol = vec3
   #endif
   if (uStickFx > 0.5 && uStickFx < 1.5) pulse = 1.85;
   // A globe a little way off is a few pixels: its colour full and not so bright that it burns white.
-  float bead = mat == 16. ? 1. : 0.;
-  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), mix(0.7, 0.95, bead)), uStickCol * 1.15, uStickMix) * pulse * on * mix(1., 0.7, bead);
+  float bead = mat == 16. ? 1. : mat == 6. ? across : 0.;
+  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), mix(0.7, 0.95 - 0.12 * across, bead)), uStickCol * 1.15, uStickMix) * pulse * on * mix(1., 0.7, bead);
   if (mat == 13.) vGlobe = 1.;
   // The collar is silver, lit by the globe over it.
   if (mat == 15.) { vCrowdCol = vec3(0.35); vRimK = 1.; vGlowCol = mix(vGlowCol, vec3(0.8), 0.5) * 0.16; } }
@@ -441,6 +447,8 @@ else if (mat == 14.) { vCrowdCol = vec3(0.02); vRimK = 1.6; vAO = 1.; vGlowCol =
 else vCrowdCol = vec3(0.035);
 // Performers are lit by the stage's own lights: no stand-in rim light from the stage, and
 // colours scaled for the wash, which on the deck is many times what reaches the floor.
+// Across the house a raised stick outshines the arm that holds it.
+if (act == 2.) vRimK *= 1. - 0.7 * across;
 if (act > 5.5 && act < 10.5) { vRimK = 0.; vSpec = 0.08; vCrowdCol *= 0.4; }
 `;
 
@@ -472,6 +480,9 @@ vec3 transformed = mix(boneMove(aRig.x, rest), boneMove(aRig.y, rest), aRig.z);
 // Seated, a smaller body still sits on the seat.
 transformed.y += (1. - stand) * fem * ${(J.M.hipL[1] - J.F.hipL[1]).toFixed(4)};
 if (keep < 0.5) transformed = g_shoulderR;
+// Across the house a light stick's head is less than a pixel, and only the arm would show: it
+// grows with the distance to stay a few pixels wide, up to about the size of a dot's top.
+else if (mat == 16. || mat == 6.) transformed += objectNormal * clamp(away * 0.008 - (mat == 6. ? 0.045 : 0.08), 0., 0.2);
 #endif
 // One fan picked from the list: they light up, everyone else fades back.
 vPicked = 0.;
