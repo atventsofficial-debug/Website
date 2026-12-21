@@ -2543,22 +2543,46 @@ function gbkStadium(ctx, venue, brand, show) {
   // Hidden on the map, so the stands show from above.
   [top, fascia, ribs].forEach(m => ctx.cutaway(m));
 
-  // The Royal Box and the sky boxes either side of it, in the middle of the main (west) stand:
-  // a band of lit rooms behind glass on the wall between the lower tier's last row and the
-  // upper tier, as in photos of the stadium. Part of the building only: no seats are sold there.
-  const W = Math.PI / 2, boxY0 = lt - 0.55, boxY1 = Math.min(underAt(lb) - 0.2, boxY0 + 4.2);
+  // The Royal Box in the middle of the west stand (-z, by zones 12 and 1): two floors of lit
+  // rooms behind glass on the wall between the tiers, under a white canopy that stands out over
+  // the lower tier with downlights in it and a glass-railed terrace on top, after photos of the
+  // stadium. Of the four sky boxes, three are in the east stand (Detik, 12 January 2018); which
+  // end of the west stand has the fourth is not in any source found. No seats are sold in them.
+  const WEST = -Math.PI / 2, EAST = Math.PI / 2, boxY0 = lt - 0.55, boxY1 = Math.min(underAt(lb) - 0.2, boxY0 + 4.2);
+  const frames = [], upright = (t, off, y0, y1, w) => {
+    const [x, z] = superPoint(t, ring(off).rx, ring(off).rz, p);
+    frames.push(new THREE.BoxGeometry(w, y1 - y0, w).translate(x, (y0 + y1) / 2, z));
+  };
   const room = (from, to, tint) => {
     const mat = new THREE.MeshBasicMaterial({ map: boxWindows(), color: tint, toneMapped: false, side: THREE.DoubleSide });
     add(ribbon({ ...ring(lb - 0.05), y0: boxY0, y1: boxY1, from, to, uRepeat: Math.round((to - from) * lower.rx0 / 4.2) }), mat);
     add(ribbon({ ...ring(lb - 0.35), y0: boxY0 - 0.15, y1: boxY1 + 0.15, from, to }), mats.glass());
+    for (const t of [from, to]) upright(t, lb - 0.3, boxY0 - 0.2, boxY1 + 0.2, 0.5);
   };
-  room(W - 0.1, W + 0.1, new THREE.Color('#ffffff'));                       // the Royal Box, two floors of it
-  for (const s of [-1, 1]) room(W + s * 0.12, W + s * 0.3, new THREE.Color('#c9d2dc'));   // sky boxes
-  const frames = [];
-  for (const s of [-1, 1]) for (const e of [0.1, 0.12, 0.3]) {
-    const [x, z] = superPoint(W + s * e, ring(lb - 0.3).rx, ring(lb - 0.3).rz, p);
-    frames.push(new THREE.BoxGeometry(0.5, boxY1 - boxY0 + 0.4, 0.5).translate(x, (boxY0 + boxY1) / 2, z));
+  const RB = 0.14, sky = new THREE.Color('#c9d2dc');
+  room(WEST - RB, WEST + RB, new THREE.Color('#ffffff'));
+  room(WEST + RB + 0.03, WEST + RB + 0.15, sky);
+  for (const k of [-1, 0, 1]) room(EAST + k * 0.16 - 0.06, EAST + k * 0.16 + 0.06, sky);
+  // The canopy: from under the upper tier's front out over the lower tier; the second floor's
+  // windows stand on it, in front of the lit strip, under a narrow roof of their own. High
+  // enough that the last rows under it see as much of the stage's screens as the tier above lets them.
+  const c0 = uf - 4.6, cy = upper.baseY - soffit + 0.85, arc = { from: WEST - RB, to: WEST + RB, segs: 24 };
+  const plain = g => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
+  const plate = (o0, o1, y0, y1) => [
+    loft({ ...ring(o0), y: y0, from: arc.from, to: arc.to }, { ...ring(o1), y: y0 }, arc.segs),
+    loft({ ...ring(o0), y: y1, from: arc.from, to: arc.to }, { ...ring(o1), y: y1 }, arc.segs),
+    ribbon({ ...ring(o0), y0, y1, ...arc }),
+  ].map(plain);
+  add(mergeGeometries([...plate(c0, uf - 0.1, cy, cy + 0.45), ...plate(uf - 1.7, uf - 0.1, upper.baseY + 0.45, upper.baseY + 0.86), plain(ribbon({ ...ring(uf - 0.4), y0: upper.baseY - soffit - 0.05, y1: cy, ...arc }))]), new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: 0.6, side: THREE.DoubleSide }));
+  add(ribbon({ ...ring(uf - 0.4), y0: cy + 0.45, y1: upper.baseY + 0.45, uRepeat: 9, ...arc }), new THREE.MeshBasicMaterial({ map: boxWindows(), toneMapped: false, side: THREE.DoubleSide }));
+  add(ribbon({ ...ring(c0 + 0.15), y0: cy + 0.45, y1: cy + 1.4, ...arc }), mats.glass());
+  for (const t of [WEST - RB, WEST + RB]) { upright(t, c0 + 0.3, cy, cy + 1.4, 0.2); upright(t, uf - 0.5, cy, upper.baseY + 0.86, 0.5); }
+  const lamps = [];
+  for (const off of [c0 + 1.2, c0 + 3.2]) for (let k = 0; k < 9; k++) {
+    const [x, z] = superPoint(WEST - RB * 0.9 + RB * 1.8 * k / 8, ring(off).rx, ring(off).rz, p);
+    lamps.push(new THREE.CircleGeometry(0.16, 10).rotateX(Math.PI / 2).translate(x, cy - 0.03, z));
   }
+  add(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false }));
   add(mergeGeometries(frames), white);
 
   // A big screen hung under the roof's edge at each end, facing the field, clear of the upper
@@ -2613,7 +2637,7 @@ function gbkStadium(ctx, venue, brand, show) {
     ctx.mood(stepMat.color, 'b', 0.12, 0.36);
     scene.add(instanceAlong(new THREE.BoxGeometry(0.06, 0.07, 0.34), stepMat, steps));
   }
-  // EXIT signs round the back of each tier, clear of the boxes in the main stand.
+  // EXIT signs round the back of each tier, clear of the boxes.
   const exitTex = textTexture(256, 96, (g, w, h) => {
     g.fillStyle = '#0a7a3a'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#eafff2'; g.font = '800 54px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -2625,7 +2649,7 @@ function gbkStadium(ctx, venue, brand, show) {
     const { rx, rz } = ring(off);
     for (let i = 0; i < 32; i++) {
       const t = (i + 0.5) / 32 * Math.PI * 2;
-      if (off < ub - 1 && Math.abs(Math.atan2(Math.sin(t - W), Math.cos(t - W))) < 0.34) continue;
+      if (off < ub - 1 && [[WEST, 0.34], [EAST, 0.25]].some(([w, half]) => Math.abs(Math.atan2(Math.sin(t - w), Math.cos(t - w))) < half)) continue;
       const [x, z] = superPoint(t, rx, rz, p);
       signs.push(new THREE.PlaneGeometry(1.1, 0.42).lookAt(new THREE.Vector3(-x, 0, -z)).translate(x, y, z));
     }
