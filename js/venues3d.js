@@ -2543,9 +2543,47 @@ function gbkStadium(ctx, venue, brand, show) {
   // Hidden on the map, so the stands show from above.
   [top, fascia, ribs].forEach(m => ctx.cutaway(m));
 
+  // The Royal Box and the sky boxes either side of it, in the middle of the main (west) stand:
+  // a band of lit rooms behind glass on the wall between the lower tier's last row and the
+  // upper tier, as in photos of the stadium. Part of the building only: no seats are sold there.
+  const W = Math.PI / 2, boxY0 = lt - 0.55, boxY1 = Math.min(underAt(lb) - 0.2, boxY0 + 4.2);
+  const room = (from, to, tint) => {
+    const mat = new THREE.MeshBasicMaterial({ map: boxWindows(), color: tint, toneMapped: false, side: THREE.DoubleSide });
+    add(ribbon({ ...ring(lb - 0.05), y0: boxY0, y1: boxY1, from, to, uRepeat: Math.round((to - from) * lower.rx0 / 4.2) }), mat);
+    add(ribbon({ ...ring(lb - 0.35), y0: boxY0 - 0.15, y1: boxY1 + 0.15, from, to }), mats.glass());
+  };
+  room(W - 0.1, W + 0.1, new THREE.Color('#ffffff'));                       // the Royal Box, two floors of it
+  for (const s of [-1, 1]) room(W + s * 0.12, W + s * 0.3, new THREE.Color('#c9d2dc'));   // sky boxes
+  const frames = [];
+  for (const s of [-1, 1]) for (const e of [0.1, 0.12, 0.3]) {
+    const [x, z] = superPoint(W + s * e, ring(lb - 0.3).rx, ring(lb - 0.3).rz, p);
+    frames.push(new THREE.BoxGeometry(0.5, boxY1 - boxY0 + 0.4, 0.5).translate(x, (boxY0 + boxY1) / 2, z));
+  }
+  add(mergeGeometries(frames), white);
+
+  // A big screen hung under the roof's edge at each end, facing the field, clear of the upper
+  // tier's sightlines. At a concert it shows what the stage screens show; at a match, the score.
+  const SW = 26, SH = 8.4, sy = roof.innerY - 1.8 - SH / 2;
+  const scrTex = show ? screenArt(brand, venue)(SW / SH) : scoreTexture(brand);
+  const endMat = screenMaterial({ ...theme.screen, tex: scrTex, pixel: 90 });
+  ctx.mood(endMat.uniforms.uLevel, 'value', 0.9, 2.0);
+  if (show) ctx.videoScreens?.push(endMat);
+  const faces = [], hulls = [];
+  for (const s of [-1, 1]) {
+    const x = s * (irx - 1.6);
+    const f = new THREE.PlaneGeometry(SW, SH).rotateY(-s * Math.PI / 2).translate(x - s * 0.36, sy, 0);
+    f.setAttribute('aRatio', new THREE.Float32BufferAttribute(new Array(f.attributes.position.count).fill(SW / SH), 1));
+    faces.push(f);
+    hulls.push(new THREE.BoxGeometry(0.7, SH + 0.6, SW + 0.6).translate(x, sy, 0));
+    for (const k of [-1, 1]) hulls.push(new THREE.BoxGeometry(0.18, roof.innerY - sy - SH / 2, 0.18).translate(x, (roof.innerY + sy + SH / 2) / 2, k * SW * 0.35));
+  }
+  const endScreens = add(mergeGeometries(faces), endMat), endHulls = add(mergeGeometries(hulls), mats.blackMetal());
+  [endScreens, endHulls].forEach(m => ctx.cutaway(m));
+
   ctx.onTick((t, dt) => {
     tex.offset.x = (tex.offset.x + dt * 0.02) % 1;
     tex2.offset.x = (tex2.offset.x - dt * 0.01) % 1;
+    endMat.uniforms.uTime.value = t;
   });
 }
 
