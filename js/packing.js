@@ -74,40 +74,24 @@ function saveTicks(id, set) {
 // One small photo an item (assets/packing/<item>.webp, 240 px, cut out), loaded only near the screen.
 const packPic = k => `<img src="assets/packing/${k}.webp" width="240" height="240" alt="" loading="lazy" decoding="async">`;
 
-// How each thing sits in the bag or the tray: a tilt of its own, so they look put down by hand.
-const TILT = [-7, 5, -4, 8, -9, 6, -5, 9, -8, 4, 7, -6, 5, -9, 6];
-
-// The list itself, shown in the 3D view (packpanel.js): the fan's bag, seen
-// through, with every thing to bring in it (ticked, it gets a check and settles at its own tilt); the gate's barrier under it; and the tray at the bag check with what gets
-// taken off you there. Whose rules they are stands at the foot, in small print.
+// The list itself, shown in the 3D view (packpanel.js), straight on the dark panel: a row of
+// the ten things in miniature that light up as they are packed, the things to bring three to a row on a soft spotlight (a dark thing
+// still reads on the dark panel; ticked, the light turns coral and the thing lifts), then what is
+// not allowed in, smaller, four to a row, in grey under a red sign. The venue's rules fold
+// away below, and whose rules they are stands at the foot, in small print.
 export function packHtml(e, { rules = true } = {}) {
   const p = packFor(e);
   if (!p) return '';
   const done = ticks(e.id), n = p.bring.filter(([k]) => done.has(k)).length;
   const words = (t, s) => `<span class="pack-name">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span>`;
   return `<div class="packing" data-pack-for="${esc(e.id)}">
-    <div class="pack-main">
-      <div class="pack-bag${n === p.bring.length ? ' is-full' : ''}">
-        <i class="pack-straps" aria-hidden="true"></i>
-        <div class="pack-body">
-          <div class="pack-top">
-            <h3>Bring these</h3>
-            <p class="pack-count" aria-live="polite"><b>${n}</b> of ${p.bring.length} packed</p>
-          </div>
-          <ul class="pack-in">${p.bring.map(([k, t, s], i) => `<li><label class="pack-slot" style="--tilt:${TILT[i % TILT.length]}deg"><input type="checkbox" data-pack="${esc(k)}"${done.has(k) ? ' checked' : ''}><span class="pack-art">${packPic(k)}<b aria-hidden="true">${icon('i-check')}</b></span>${words(t, s)}</label></li>`).join('')}</ul>
-          <div class="pack-foot"><p class="pack-ready">Ready to go</p><button class="pack-reset" type="button">Clear ticks</button></div>
-        </div>
-      </div>
-      ${rules ? `<div class="pack-notes">
-        <div><h3>Inside the venue</h3><ul>${p.inside.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
-        ${p.tips?.length ? `<div><h3>Good to know</h3><ul>${p.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-      </div>` : ''}
-    </div>
-    <div class="pack-gate" aria-hidden="true"></div>
-    <div class="pack-tray">
-      <div class="pack-top"><h3>Not allowed in</h3><p>These get stopped at the bag check.</p></div>
-      <ul class="pack-out">${p.banned.map(([k, t, s], i) => `<li style="--tilt:${TILT[(i + 3) % TILT.length]}deg"><span class="pack-art">${packPic(k)}<b aria-hidden="true">${icon('i-x')}</b></span>${words(t, s)}</li>`).join('')}</ul>
-    </div>
+    <div class="pack-bar${n === p.bring.length ? ' is-full' : ''}"><p class="pack-count" aria-live="polite"><b>${n}</b> of ${p.bring.length} packed</p><span class="pack-mini" aria-hidden="true">${p.bring.map(([k]) => `<img data-mini="${esc(k)}"${done.has(k) ? ' class="on"' : ''} src="assets/packing/${k}.webp" width="240" height="240" alt="" loading="lazy" decoding="async">`).join('')}</span></div>
+    <div class="pack-top"><h3>${icon('i-check')}Bring these</h3><button class="pack-reset" type="button">Clear ticks</button></div>
+    <ul class="pack-in">${p.bring.map(([k, t, s]) => `<li><label class="pack-slot"><input type="checkbox" data-pack="${esc(k)}"${done.has(k) ? ' checked' : ''}><span class="pack-art">${packPic(k)}<b aria-hidden="true"></b></span>${words(t, s)}</label></li>`).join('')}</ul>
+    <div class="pack-top pack-no"><h3>${icon('i-x')}Not allowed in</h3><p>These get stopped at the bag check.</p></div>
+    <ul class="pack-out">${p.banned.map(([k, t]) => `<li><span class="pack-art">${packPic(k)}<i aria-hidden="true"></i></span>${words(t)}</li>`).join('')}</ul>
+    ${rules ? `<details class="pack-notes"><summary><span>Inside the venue</span><b>${p.inside.length}</b></summary><ul>${p.inside.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      ${p.tips?.length ? `<p class="pack-tips-h">Good to know</p><ul>${p.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>` : ''}
     <p class="pack-src"><span>Based on the rules ${esc(p.promoter)} published, checked ${esc(p.checked)}. The promoter's own posts have the last word.</span> <span>Sources:</span> ${p.sources.map(([n2, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n2)}</a>`).join(', ')}</p>
   </div>`;
 }
@@ -121,7 +105,8 @@ function paintTicks(id) {
     all.forEach(c => { c.checked = done.has(c.dataset.pack); });
     const n = all.filter(c => c.checked).length;
     box.querySelector('.pack-count b').textContent = n;
-    box.querySelector('.pack-bag').classList.toggle('is-full', n === all.length);
+    box.querySelectorAll('[data-mini]').forEach(m => m.classList.toggle('on', done.has(m.dataset.mini)));
+    box.querySelector('.pack-bar').classList.toggle('is-full', n === all.length);
   });
 }
 
