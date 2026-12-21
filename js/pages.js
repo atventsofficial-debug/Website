@@ -24,7 +24,6 @@ import { FAQ_FANS, faqHtml } from './content.js';
 import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWithGoogle, signInWithToken, signOut, refreshMe } from './account.js';
 import { looksFor } from './looks.js';
 import { renderPacking } from './packing.js';
-import { THEMES } from './themes.js';
 import { matchSeat, ticketLabel, cleanTicket, parseLabel } from './ticket.js';
 import { forgetTeam } from './team.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
@@ -579,10 +578,6 @@ export function renderEvent(id) {
   const others = datesOf(e).filter(x => x.id !== id && upcoming(x));
   const opts = optionsOf(e);
   const poster = posterFig(e);
-  // The show's own accent on its page, where its theme has one (themes.js `ui`).
-  const ui = THEMES[e.theme]?.ui, view = $('#view-event');
-  ['--coral', '--coral-2', '--coral-3'].forEach((k, i) => (ui ? view.style.setProperty(k, ui[i]) : view.style.removeProperty(k)));
-  view.classList.toggle('has-theme', !!ui);
   $('#ev-hero').classList.toggle('has-poster', !!poster);
   $('#ev-hero').classList.toggle('has-still', !!HERO_STILLS[id]);
   $('#ev-hero').classList.remove('has-3d');
@@ -615,13 +610,7 @@ export function renderEvent(id) {
           <div class="row-btns">
             <button class="btn btn-line btn-sm" type="button" id="ev-share">${icon('i-share')}Share</button>
             ${e.style && looksFor('all', e.style).length ? `<a class="btn btn-line btn-sm" href="#tryon-${e.style}">${icon('i-hanger')}Outfits for this show</a>` : ''}
-            ${live ? `<button class="btn btn-line btn-sm" type="button" id="ev-alert-btn" aria-expanded="false" aria-controls="ev-alert">${icon('i-bell')}Alerts</button>` : ''}
           </div>
-          <form class="alert-form" id="ev-alert" novalidate hidden>
-            <input name="email" type="email" required autocomplete="email" placeholder="Email for news of this show" aria-label="Email">
-            <button class="btn btn-coral btn-sm" type="submit">Notify me</button>
-          </form>
-          <p class="form-msg" id="ev-alert-msg" role="status" hidden></p>
         </div>
       </div>
       <dl class="ev-specs">
@@ -631,13 +620,6 @@ export function renderEvent(id) {
       </dl>
     </div>`;
   $('#ev-share').addEventListener('click', () => share({ title: e.title, text: `${e.title} · ${w.date} · ${v.name}. See the venue in 3D:`, url }));
-  $('#ev-alert-btn')?.addEventListener('click', ev => {
-    const f = $('#ev-alert'), show = f.hidden;
-    f.hidden = !show;
-    ev.currentTarget.setAttribute('aria-expanded', show);
-    if (show) f.email.focus();
-  });
-  bindSubscribe($('#ev-alert'), { kind: 'alerts', eventId: id, done: 'Done. We email you when there is news about this show.' }, $('#ev-alert-msg'));
 
   $('#ev-bar').innerHTML = `<div class="ev-bar-in">
       <span class="ev-date"><b>${dm.day}</b><small>${dm.mon}</small></span>

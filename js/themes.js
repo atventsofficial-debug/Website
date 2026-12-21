@@ -13,9 +13,7 @@ export const THEMES = {
   mcr: { beams: ['#ffffff', '#d0102a', '#f0f0f0'], wash: '#f4f4f4', glow: '#b8001c', screen: { a: '#050505', b: '#4c0812', c: '#f5f5f5' }, band: '#d0102a', seat: '#1c1c1f' },
   // BTS ARIRANG at GBK: ARMY purple, the LED boards round the stadium and the stage lights
   // alike (`bandBg`: the boards' own colour behind the words, where a theme has one).
-  // `ui`: the event page's accent in the show's colours (buttons, eyebrows, the buy bar),
-  // [main, hover, deep], in place of the house coral (pages.js renderEvent).
-  bts: { beams: ['#b57cff', '#7a2cff', '#eadcff'], wash: '#d2b8ff', glow: '#8a3dff', screen: { a: '#0b0616', b: '#3b1672', c: '#efe6ff' }, band: '#c9a2ff', bandBg: '#2a0a5c', seat: '#b5122c', ui: ['#8b3dff', '#a267ff', '#6a1fd6'] },
+  bts: { beams: ['#b57cff', '#7a2cff', '#eadcff'], wash: '#d2b8ff', glow: '#8a3dff', screen: { a: '#0b0616', b: '#3b1672', c: '#efe6ff' }, band: '#c9a2ff', bandBg: '#2a0a5c', seat: '#b5122c' },
   // BIGBANG XX: COSMOS: sepia, khaki and old gold.
   bigbang: { beams: ['#f3e6c4', '#c9a86a', '#ffffff'], wash: '#f0dfb8', glow: '#b08a4a', screen: { a: '#0a0906', b: '#4a3e26', c: '#e6dcc4' }, band: '#c9a25a', seat: '#7d6a46' },
   // ENHYPEN Blood Saga: deep teal and bronze.
