@@ -4032,15 +4032,24 @@ html.has-buy { overflow: hidden; }
 /* The list sizes itself by the room it is given (the event page or the narrow 3D panel). */
 .packing { container: packing / inline-size; }
 .packing ul { list-style: none; margin: 0; padding: 0; }
-/* What is packed so far: the count, and the ten things in miniature, lit once ticked. */
-.pack-bar { display: flex; align-items: center; gap: 14px; margin-top: 6px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
-.pack-count { flex: none; max-width: 78px; margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.25; }
-.pack-count b { display: block; color: var(--text); font-family: var(--display); font-size: 26px; font-weight: 800; line-height: 1; }
-.pack-bar.is-full { border-color: rgba(236, 84, 70, .5); }
-.pack-bar.is-full .pack-count b { color: var(--coral-2); }
-.pack-mini { flex: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
-.pack-mini img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; opacity: .22; filter: grayscale(1); transition: opacity .2s, filter .2s, transform .25s cubic-bezier(.3, 1.5, .5, 1); }
-.pack-mini img.on { opacity: 1; filter: drop-shadow(0 0 4px rgba(236, 84, 70, .55)); transform: translateY(-2px); }
+/* What is packed so far: a ring round the count (green once all is in), and what is left. */
+.pack-bar { position: relative; display: flex; align-items: center; gap: 14px; margin-top: 6px; padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.pack-ring { flex: none; width: 70px; height: 70px; }
+.pack-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pack-ring circle { fill: none; stroke: rgba(255, 255, 255, .1); stroke-width: 7; }
+.pack-ring circle.on { stroke: var(--coral); stroke-linecap: round; transition: stroke-dashoffset .35s cubic-bezier(.3, 1.2, .5, 1), stroke .25s; }
+.pack-count { position: absolute; left: 12px; top: 50%; width: 70px; margin: 0; transform: translateY(-50%); text-align: center; line-height: 1; }
+.pack-count b { display: block; font-family: var(--display); font-size: 22px; font-weight: 800; }
+.pack-count small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+.pack-left { min-width: 0; }
+.pack-left p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.pack-left p b { color: var(--text); font-weight: 600; }
+.pack-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.pack-chips img { width: 30px; height: 30px; padding: 3px; border-radius: 8px; object-fit: contain; background: rgba(255, 255, 255, .07); }
+.pack-done { margin-top: 2px !important; }
+.pack-bar.is-full { border-color: rgba(52, 199, 120, .45); background: rgba(52, 199, 120, .07); }
+.pack-bar.is-full .pack-ring circle.on { stroke: #34c778; }
+.pack-bar.is-full .pack-count b, .pack-bar.is-full .pack-left p b { color: #6fe3a1; }
 .pack-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin: 22px 0 8px; }
 .pack-top h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
 .pack-top h3 svg { width: 20px; height: 20px; padding: 4px; border-radius: 50%; background: var(--coral); color: #fff; }
@@ -4090,7 +4099,7 @@ html.has-buy { overflow: hidden; }
 .pack-src a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .show-panel.pack-panel { width: 392px; }
 @media (max-width: 960px) { .show-panel.pack-panel { width: auto; max-height: 78%; } }
-@media (prefers-reduced-motion: reduce) { .pack-slot .pack-art img, .pack-slot .pack-art b, .pack-mini img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pack-slot .pack-art img, .pack-slot .pack-art b, .pack-ring circle.on { transition: none; } }
 
 /* The nearest toilet (access.js wayToToilet): its block in the Directions panel, its tag in 3D. */
 .acc-wc .cmp-tag b { font-size: 11px; letter-spacing: 0.02em; }

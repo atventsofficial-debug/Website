@@ -74,8 +74,20 @@ function saveTicks(id, set) {
 // One small photo an item (assets/packing/<item>.webp, 240 px, cut out), loaded only near the screen.
 const packPic = k => `<img src="assets/packing/${k}.webp" width="240" height="240" alt="" loading="lazy" decoding="async">`;
 
-// The list itself, shown in the 3D view (packpanel.js), straight on the dark panel: a row of
-// the ten things in miniature that light up as they are packed, the things to bring three to a row on a soft spotlight (a dark thing
+// What is packed so far: a ring that fills (green once everything is in), and what is left
+// to pack, in small pictures.
+const RING = 2 * Math.PI * 31;
+function progress(p, done) {
+  const n = p.bring.filter(([k]) => done.has(k)).length, all = p.bring.length, left = p.bring.filter(([k]) => !done.has(k));
+  return `<span class="pack-ring" aria-hidden="true"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="31"/><circle class="on" cx="37" cy="37" r="31" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - n / all)).toFixed(1)}"/></svg></span>
+    <p class="pack-count" aria-live="polite"><b>${n}</b><small>of ${all}</small></p>
+    <div class="pack-left">${left.length
+      ? `<p><b>${left.length} more</b> <span>before you're ready to go</span></p><span class="pack-chips">${left.map(([k, t]) => `<img src="assets/packing/${k}.webp" width="240" height="240" alt="${esc(t)}" title="${esc(t)}" loading="lazy" decoding="async">`).join('')}</span>`
+      : `<p><b>Ready to go</b></p><p class="pack-done">Everything is packed.</p>`}</div>`;
+}
+
+// The list itself, shown in the 3D view (packpanel.js), straight on the dark panel: a ring for
+// what is packed and small pictures of what is left, the things to bring three to a row on a soft spotlight (a dark thing
 // still reads on the dark panel; ticked, the light turns coral and the thing lifts), then what is
 // not allowed in, smaller, four to a row, in grey under a red sign. The venue's rules fold
 // away below, and whose rules they are stands at the foot, in small print.
@@ -85,7 +97,7 @@ export function packHtml(e, { rules = true } = {}) {
   const done = ticks(e.id), n = p.bring.filter(([k]) => done.has(k)).length;
   const words = (t, s) => `<span class="pack-name">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span>`;
   return `<div class="packing" data-pack-for="${esc(e.id)}">
-    <div class="pack-bar${n === p.bring.length ? ' is-full' : ''}"><p class="pack-count" aria-live="polite"><b>${n}</b> of ${p.bring.length} packed</p><span class="pack-mini" aria-hidden="true">${p.bring.map(([k]) => `<img data-mini="${esc(k)}"${done.has(k) ? ' class="on"' : ''} src="assets/packing/${k}.webp" width="240" height="240" alt="" loading="lazy" decoding="async">`).join('')}</span></div>
+    <div class="pack-bar${n === p.bring.length ? ' is-full' : ''}">${progress(p, done)}</div>
     <div class="pack-top"><h3>${icon('i-check')}Bring these</h3><button class="pack-reset" type="button">Clear ticks</button></div>
     <ul class="pack-in">${p.bring.map(([k, t, s]) => `<li><label class="pack-slot"><input type="checkbox" data-pack="${esc(k)}"${done.has(k) ? ' checked' : ''}><span class="pack-art">${packPic(k)}<b aria-hidden="true"></b></span>${words(t, s)}</label></li>`).join('')}</ul>
     <div class="pack-top pack-no"><h3>${icon('i-x')}Not allowed in</h3><p>These get stopped at the bag check.</p></div>
@@ -104,9 +116,9 @@ function paintTicks(id) {
     const all = [...box.querySelectorAll('[data-pack]')];
     all.forEach(c => { c.checked = done.has(c.dataset.pack); });
     const n = all.filter(c => c.checked).length;
-    box.querySelector('.pack-count b').textContent = n;
-    box.querySelectorAll('[data-mini]').forEach(m => m.classList.toggle('on', done.has(m.dataset.mini)));
-    box.querySelector('.pack-bar').classList.toggle('is-full', n === all.length);
+    const bar = box.querySelector('.pack-bar'), p = packFor({ id });
+    if (p) bar.innerHTML = progress(p, done);
+    bar.classList.toggle('is-full', n === all.length);
   });
 }
 
