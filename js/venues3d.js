@@ -1625,6 +1625,7 @@ export function buildStadium(ctx, venue) {
   ground.position.y = -0.2;
   ground.receiveShadow = true;
   scene.add(ground);
+  ctx.ground = ground;
   if (!venue.arch) {
     const apron = new THREE.Mesh(new THREE.PlaneGeometry(122, 86), new THREE.MeshStandardMaterial({ color: show ? '#2c2d30' : night ? '#2f6a35' : '#3f7a3e', roughness: 1 }));
     apron.rotation.x = -Math.PI / 2;
@@ -1710,6 +1711,23 @@ function boxWindows() {
   });
   boxTex.wrapS = THREE.RepeatWrapping;
   return boxTex;
+}
+
+// The sky boxes: the same windows with the lights off and nobody in. No seats are sold in them
+// for the shows here, so they must not look taken.
+let darkBoxTex;
+function darkWindows() {
+  if (darkBoxTex) return darkBoxTex;
+  darkBoxTex = canvasTex(256, 96, (g, w, h) => {
+    g.fillStyle = '#0b0c0f'; g.fillRect(0, 0, w, h);
+    const grd = g.createLinearGradient(0, 10, w * 0.4, h);
+    grd.addColorStop(0, '#2a3038'); grd.addColorStop(0.5, '#171b21'); grd.addColorStop(1, '#101317');
+    g.fillStyle = grd; g.fillRect(8, 12, w - 16, h - 26);
+    g.fillStyle = '#0b0c0f';
+    for (let x = 8; x <= w - 8; x += (w - 16) / 4) g.fillRect(x - 1.5, 12, 3, h - 26);
+  });
+  darkBoxTex.wrapS = THREE.RepeatWrapping;
+  return darkBoxTex;
 }
 
 // The light of a night match, as in the Stadium 2034 reference: glowing green LED strips
@@ -2335,10 +2353,10 @@ function slopeStrip(a, ya, a0, a1, b, yb, b0, b1, segs = 40) {
   return g;
 }
 
-// GBK's four vehicle gates, after photos of the stadium: a cut in the front half of the lower
+// GBK's vehicle gates, after photos of the stadium: a cut in the front half of the lower
 // tier with sloping walls and a rail up both sides, a coloured beam with a rail across its back,
 // and the road running on under the stand and out through the back wall of the galleries. Built once across
-// local x with +z the way out, and drawn at each corner: five draw calls for all four.
+// local x with +z the way out, and drawn at each gate.
 function gbkGates(ctx, gates, { gh, gd, way, clear, out, top, concrete, shade, white }) {
   const end = out + 0.4, beamTop = top(gd) + 0.25;
   const walls = [], dark = [], rails = [];
@@ -2366,7 +2384,6 @@ function gbkGates(ctx, gates, { gh, gd, way, clear, out, top, concrete, shade, w
   const o = new THREE.Object3D();
   for (const [geo, mat] of [
     [plain(walls), concrete], [plain(dark), shade], [plain(rails), white],
-    [beam, new THREE.MeshStandardMaterial({ color: '#b3202c', roughness: 0.6 })],
     [road, new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.95 })],
   ]) {
     const mesh = new THREE.InstancedMesh(geo, mat, gates.length);
@@ -2377,6 +2394,15 @@ function gbkGates(ctx, gates, { gh, gd, way, clear, out, top, concrete, shade, w
       mesh.setMatrixAt(i, o.matrix);
     });
     mesh.computeBoundingSphere();
+    ctx.scene.add(mesh);
+  }
+  // Each beam in its gate's colour, still told apart with the house lights out.
+  for (const q of gates) {
+    const mat = new THREE.MeshStandardMaterial({ color: q.color, roughness: 0.6, emissive: q.color, emissiveIntensity: 0 });
+    ctx.mood(mat, 'emissiveIntensity', 0, 0.35);
+    const mesh = new THREE.Mesh(beam, mat);
+    mesh.position.set(q.x, 0, q.z);
+    mesh.rotation.y = Math.atan2(q.nx, q.nz);
     ctx.scene.add(mesh);
   }
 }
@@ -2400,7 +2426,7 @@ function gbkStadium(ctx, venue, brand, show) {
   const soffit = 2.4;
   // The back wall of the open galleries outside, under the upper tier.
   const wall = ub - 7;
-  // The gates in the four corners (layouts.js GBK_GATES), and the ring at a distance out with
+  // The gates (layouts.js GBK_GATES), and the ring at a distance out with
   // the gates left open, `half` metres either side of each: the angles of the stretches between.
   const { half: gh, depth: gd, way, clear } = G.gate;
   const gates = GBK_GATES.map(q => ({ ...q, t: Math.atan2(q.z / lower.rz0, q.x / lower.rx0) })).sort((a, b) => a.t - b.t);
@@ -2431,8 +2457,43 @@ function gbkStadium(ctx, venue, brand, show) {
   const white = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
 
   // The field: the apron and the track, the infield grass (under the floor's deck).
-  add(ellipseDisc(lower.rx0 + lf, lower.rz0 + lf, p), below(new THREE.MeshStandardMaterial({ color: '#8f3f31', map: grime(), roughness: 0.95 }), 4)).position.y = 0.004;
+  const apron = add(ellipseDisc(lower.rx0 + lf, lower.rz0 + lf, p), below(new THREE.MeshStandardMaterial({ color: '#8f3f31', map: grime(), roughness: 0.95 }), 4));
+  apron.position.y = 0.004;
   add(trackRing(track.half, track.r0, track.r1), below(new THREE.MeshStandardMaterial({ color: '#b04a35', roughness: 0.92 }), 3)).position.y = 0.01;
+  // Between the track and each long stand, a ditch sunk 2 m with a white rail on the field's side
+  // and a bridge in the middle, after photos: cut through the apron and the ground under it.
+  const ditch = [], ditchRail = [], cuts = [];
+  for (const m of [-Math.PI / 2, Math.PI / 2]) for (const [a, b] of [[-0.6, -0.035], [0.035, 0.6]]) {
+    const from = m + a, to = m + b, segs = 24, D0 = -3.7, D1 = -0.75, edge = [];
+    const at = (off, k) => superPoint(from + (to - from) * k / segs, ring(off).rx, ring(off).rz, p);
+    for (let k = 0; k <= segs; k++) edge.push(at(D0, k));
+    for (let k = segs; k >= 0; k--) edge.push(at(D1, k));
+    cuts.push(edge);
+    ditch.push(loft({ ...ring(D0), y: -2, from, to }, { ...ring(D1), y: -2 }, segs));
+    for (const off of [D0, D1]) ditch.push(ribbon({ ...ring(off), y0: -2, y1: 0.004, from, to, segs }));
+    for (const k of [0, segs]) {
+      const [x0, z0] = at(D0, k), [x1, z1] = at(D1, k), g = new THREE.PlaneGeometry(1, 1), v = [x0, 0, z0, x1, 0, z1, x0, -2, z0, x1, -2, z1];
+      g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+      ditch.push(g);
+    }
+    for (const y of [0.55, 1.05]) ditchRail.push(ribbon({ ...ring(D0 - 0.15), y0: y - 0.03, y1: y + 0.03, from, to, segs }));
+    for (let k = 0; k <= segs; k++) { const [x, z] = at(D0 - 0.15, k); ditchRail.push(box(0.06, 1.05, 0.06, x, 0.52, z)); }
+  }
+  const holed = pts => {
+    const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    shape.holes = cuts.map(c => new THREE.Path(c.map(([x, z]) => new THREE.Vector2(x, -z))));
+    return new THREE.ShapeGeometry(shape);
+  };
+  const rim = Array.from({ length: 180 }, (_, i) => superPoint(i / 90 * Math.PI, lower.rx0 + lf, lower.rz0 + lf, p));
+  apron.geometry.dispose(); apron.geometry = holed(rim).rotateX(-Math.PI / 2);
+  if (ctx.ground) {
+    const g = holed([[-700, -700], [700, -700], [700, 700], [-700, 700]]), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1400 + 0.5, uv.getY(i) / 1400 + 0.5);
+    ctx.ground.geometry.dispose(); ctx.ground.geometry = g;
+  }
+  const flat = g => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
+  add(mergeGeometries(ditch.map(flat)), concrete);
+  add(mergeGeometries(ditchRail.map(flat)), white);
   const lines = [];
   for (let k = 0; k <= 8; k++) { const r = track.r0 + k * (track.r1 - track.r0) / 8; lines.push(trackRing(track.half, r - 0.03, r + 0.03, 32)); }
   add(mergeGeometries(lines), below(new THREE.MeshStandardMaterial({ color: '#f1efe9', roughness: 0.9 }), 2)).position.y = 0.02;
@@ -2506,6 +2567,7 @@ function gbkStadium(ctx, venue, brand, show) {
   ribs.castShadow = true;
   scene.add(ribs);
   // The columns: a pair under each rib, 18 m in from the roof's outer edge.
+  const open = new Set(gates.map(q => q.rib));   // the pair a gate's road runs through
   const [crx, crz] = G.columns, colTop = roof.outerY + (roof.innerY - roof.outerY) * 18 / 66;
   const cols = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.55, colTop, 10).translate(0, colTop / 2, 0), white, roof.ribs * 2);
   for (let i = 0; i < roof.ribs; i++) {
@@ -2515,7 +2577,7 @@ function gbkStadium(ctx, venue, brand, show) {
       const s = k ? 0.8 : -0.8;
       o3.position.set(x + tx / tl * s, 0, z + tz / tl * s);
       o3.rotation.set(0, 0, 0);
-      o3.scale.set(1, 1, 1);
+      o3.scale.setScalar(open.has(i) ? 0 : 1);
       o3.updateMatrix();
       cols.setMatrixAt(i * 2 + k, o3.matrix);
     }
@@ -2536,6 +2598,7 @@ function gbkStadium(ctx, venue, brand, show) {
     side3.addScaledVector(up, -side3.dot(up)).normalize();
     out3.crossVectors(side3, up);
     m4.makeBasis(side3, up.clone().multiplyScalar(len), out3).setPosition(a3.add(b3).multiplyScalar(0.5));
+    if (open.has(i)) m4.makeScale(0, 0, 0);
     piers.setMatrixAt(i, m4);
   }
   piers.castShadow = true;
@@ -2547,24 +2610,26 @@ function gbkStadium(ctx, venue, brand, show) {
   // rooms behind glass on the wall between the tiers, under a white canopy that stands out over
   // the lower tier with downlights in it and a glass-railed terrace on top, after photos of the
   // stadium. Of the four sky boxes, three are in the east stand (Detik, 12 January 2018); which
-  // end of the west stand has the fourth is not in any source found. No seats are sold in them.
+  // end of the west stand has the fourth is not in any source found. No seats are sold in them,
+  // so the sky boxes are dark.
   const WEST = -Math.PI / 2, EAST = Math.PI / 2, boxY0 = lt - 0.55, boxY1 = Math.min(underAt(lb) - 0.2, boxY0 + 4.2);
   const frames = [], upright = (t, off, y0, y1, w) => {
     const [x, z] = superPoint(t, ring(off).rx, ring(off).rz, p);
     frames.push(new THREE.BoxGeometry(w, y1 - y0, w).translate(x, (y0 + y1) / 2, z));
   };
-  const room = (from, to, tint) => {
-    const mat = new THREE.MeshBasicMaterial({ map: boxWindows(), color: tint, toneMapped: false, side: THREE.DoubleSide });
+  const room = (from, to, lit) => {
+    const mat = new THREE.MeshBasicMaterial({ map: lit ? boxWindows() : darkWindows(), toneMapped: false, side: THREE.DoubleSide });
     add(ribbon({ ...ring(lb - 0.05), y0: boxY0, y1: boxY1, from, to, uRepeat: Math.round((to - from) * lower.rx0 / 4.2) }), mat);
     add(ribbon({ ...ring(lb - 0.35), y0: boxY0 - 0.15, y1: boxY1 + 0.15, from, to }), mats.glass());
     for (const t of [from, to]) upright(t, lb - 0.3, boxY0 - 0.2, boxY1 + 0.2, 0.5);
   };
-  const RB = 0.14, sky = new THREE.Color('#c9d2dc');
-  room(WEST - RB, WEST + RB, new THREE.Color('#ffffff'));
-  room(WEST + RB + 0.03, WEST + RB + 0.15, sky);
-  for (const k of [-1, 0, 1]) room(EAST + k * 0.16 - 0.06, EAST + k * 0.16 + 0.06, sky);
+  const RB = 0.14;
+  room(WEST - RB, WEST + RB, true);
+  room(WEST + RB + 0.03, WEST + RB + 0.15, false);
+  for (const k of [-1, 0, 1]) room(EAST + k * 0.16 - 0.06, EAST + k * 0.16 + 0.06, false);
   // The canopy: from under the upper tier's front out over the lower tier; the second floor's
-  // windows stand on it, in front of the lit strip, under a narrow roof of their own. High
+  // windows stand on it, in front of the lit strip, kept below the front of the tier above: its
+  // first row looks down over them to the whole floor. The canopy is high
   // enough that the last rows under it see as much of the stage's screens as the tier above lets them.
   const c0 = uf - 4.6, cy = upper.baseY - soffit + 0.85, arc = { from: WEST - RB, to: WEST + RB, segs: 24 };
   const plain = g => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
@@ -2573,16 +2638,30 @@ function gbkStadium(ctx, venue, brand, show) {
     loft({ ...ring(o0), y: y1, from: arc.from, to: arc.to }, { ...ring(o1), y: y1 }, arc.segs),
     ribbon({ ...ring(o0), y0, y1, ...arc }),
   ].map(plain);
-  add(mergeGeometries([...plate(c0, uf - 0.1, cy, cy + 0.45), ...plate(uf - 1.7, uf - 0.1, upper.baseY + 0.45, upper.baseY + 0.86), plain(ribbon({ ...ring(uf - 0.4), y0: upper.baseY - soffit - 0.05, y1: cy, ...arc }))]), new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: 0.6, side: THREE.DoubleSide }));
-  add(ribbon({ ...ring(uf - 0.4), y0: cy + 0.45, y1: upper.baseY + 0.45, uRepeat: 9, ...arc }), new THREE.MeshBasicMaterial({ map: boxWindows(), toneMapped: false, side: THREE.DoubleSide }));
+  add(mergeGeometries([...plate(c0, uf - 0.1, cy, cy + 0.45), ...plate(uf - 0.5, uf - 0.1, upper.baseY + 0.3, upper.baseY + 0.45), plain(ribbon({ ...ring(uf - 0.4), y0: upper.baseY - soffit - 0.05, y1: cy, ...arc }))]), new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: 0.6, side: THREE.DoubleSide }));
+  add(ribbon({ ...ring(uf - 0.4), y0: cy + 0.45, y1: upper.baseY + 0.3, uRepeat: 9, ...arc }), new THREE.MeshBasicMaterial({ map: boxWindows(), toneMapped: false, side: THREE.DoubleSide }));
   add(ribbon({ ...ring(c0 + 0.15), y0: cy + 0.45, y1: cy + 1.4, ...arc }), mats.glass());
-  for (const t of [WEST - RB, WEST + RB]) { upright(t, c0 + 0.3, cy, cy + 1.4, 0.2); upright(t, uf - 0.5, cy, upper.baseY + 0.86, 0.5); }
+  for (const t of [WEST - RB, WEST + RB]) { upright(t, c0 + 0.3, cy, cy + 1.4, 0.2); upright(t, uf - 0.35, cy, upper.baseY + 0.45, 0.4); }
   const lamps = [];
   for (const off of [c0 + 1.2, c0 + 3.2]) for (let k = 0; k < 9; k++) {
     const [x, z] = superPoint(WEST - RB * 0.9 + RB * 1.8 * k / 8, ring(off).rx, ring(off).rz, p);
     lamps.push(new THREE.CircleGeometry(0.16, 10).rotateX(Math.PI / 2).translate(x, cy - 0.03, z));
   }
   add(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false }));
+  // Its terrace, after a photo: two rows of red tip-up chairs between the glass front and the rail.
+  const chairs = [];
+  for (const [off, y] of [[c0 + 1.5, cy + 0.45], [c0 + 2.8, cy + 0.65]]) {
+    const { rx, rz } = ring(off), n = Math.floor(2 * RB * rx / 0.75);
+    for (let k = 0; k < n; k++) {
+      const t = WEST - RB + 2 * RB * (k + 0.5) / n, [x, z] = superPoint(t, rx, rz, p);
+      if (Math.abs(x) < 0.9) continue;   // the way down the middle
+      const turn = Math.atan2(-x, -z);
+      for (const c of [box(0.52, 0.1, 0.46, 0, 0.42, 0.05), box(0.52, 0.5, 0.09, 0, 0.7, -0.22)]) chairs.push(plain(c).rotateY(turn).translate(x, y, z));
+    }
+  }
+  const chairMat = new THREE.MeshStandardMaterial({ color: '#a33a36', roughness: 0.7, emissive: '#a33a36', emissiveIntensity: 0 });
+  ctx.mood(chairMat, 'emissiveIntensity', 0, 0.22);
+  add(mergeGeometries(chairs), chairMat);
   add(mergeGeometries(frames), white);
 
   // A big screen hung under the roof's edge at each end, facing the field, clear of the upper

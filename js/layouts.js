@@ -332,16 +332,19 @@ export const GBK = {
   columns: [142, 116],
   track: { half: 42.2, r0: 36.5, r1: 46.26 },
   chair: 0.5, stand: 1.5, floor: 0.5,
-  // The vehicle gate in each corner: a cut through the front rows of the lower tier, `half`
+  // The vehicle gates (GBK_GATES): each a cut through the front rows of the lower tier, `half`
   // metres either side of its middle and `depth` back to its beam, then a passage (`way` either
   // side, `clear` high) under the rest of the stand and out through the outer wall. Estimated
   // from public photos of the stadium, where people standing in the gates give the scale.
   gate: { half: 5.5, depth: 17.2, way: 4, clear: 4.8, dir: [41.6, 28.8] },
 };
 
-// The four gates, on the way the floor's lanes run out (GBK.gate.dir): the middle of each at
-// the lower tier's front row, and the way out through the stand, square to the rows. Each is
-// nudged along the row so its way out passes between two pairs of the roof's columns.
+// The three gates, each with its colour: yellow in the north-west corner, blue in the north-east,
+// red in the middle of the south end (the stadium's access plan in the 2024 papal mass guidebook,
+// and the red gate's place in a photo of the bowl). The middle of each at the lower tier's front
+// row, and the way out through the stand, square to the rows. The corner ones stand on the way the
+// floor's lanes run out (GBK.gate.dir), nudged along the row so the way out passes between two
+// pairs of the roof's columns; `rib` is the pair left out where the south one passes.
 export const GBK_GATES = (() => {
   const { lower: { rx0, rz0 }, columns: [cx, cz], roof: { ribs }, gate: { dir: [dx, dz] } } = GBK;
   const at = t => {
@@ -360,7 +363,11 @@ export const GBK_GATES = (() => {
   let best = t0;
   for (let d = -0.05; d <= 0.05; d += 0.001) if (off(t0 + d) < off(best) - 1e-6) best = t0 + d;
   const g = at(best);
-  return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => ({ x: g.x * a, z: g.z * b, nx: g.nx * a, nz: g.nz * b }));
+  return [
+    { x: g.x, z: -g.z, nx: g.nx, nz: -g.nz, color: '#e0a800' },
+    { x: g.x, z: g.z, nx: g.nx, nz: g.nz, color: '#1f5fb4' },
+    { x: -rx0, z: 0, nx: -1, nz: 0, color: '#b3202c', rib: ribs / 2 },
+  ];
 })();
 // Whether a place in the lower tier is in one of the gates' cuts.
 const inGate = (x, z) => GBK_GATES.some(g => {
@@ -507,7 +514,7 @@ function gbkBts() {
     show: 'round',
     arch: 'gbk',
     gbk: GBK,
-    // Rows cut by the corner gates miss the numbers of the seats taken out (cutGates).
+    // Rows cut by the gates miss the numbers of the seats taken out (cutGates).
     rowGaps: true,
     stage: BTS_STAGE,
     zoneColors: true,
@@ -523,7 +530,7 @@ function gbkBts() {
       sec: 'Zone or block', secHint: 'e.g. 11 or 4B, or A on the floor', rowHint: 'e.g. 7, or R on the floor', numHint: 'e.g. 56',
       how: 'Stands: zone, door, row and seat. A ticket that reads ZONE 11 | DOOR 43 | 7-56 is zone 11, door 43, row 7, seat 56; upper tier zones have a letter, as 4B. Floor (VIP Package, Platinum Floor): block A to D, the row letter and the seat.',
     },
-    // Seats on passes bought before this plan (js/btslegacy.js) or before its corner gates.
+    // Seats on passes bought before this plan (js/btslegacy.js) or before its gates.
     legacy: (id, venue) => moved.get(id) || btsLegacy(id, venue),
     event: { title: 'Stadium concert', venue: 'Gelora Bung Karno Main Stadium' },
     focus: [0, 5, 0],
