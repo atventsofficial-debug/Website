@@ -155,7 +155,9 @@ function props(detail, band = false, stick = null, mid = false) {
         add(at(new THREE.CylinderGeometry(0.043, 0.03, 0.03, 16, 1, true), 0.178), MAT.collar, 2, POSE_STICK);
       }
     } else {
-      add(at(new THREE.CylinderGeometry(0.022, 0.026, 0.14, detail ? 8 : 4, 1, !detail), 0.2), MAT.glow, 2, POSE_STICK);
+      // Away from the seat a closed shape, as many triangles as an open tube (8): it widens with
+      // the distance (the shader's `across`), and a tube's open top would show from above.
+      add(at(detail ? new THREE.CylinderGeometry(0.022, 0.026, 0.14, 8) : new THREE.SphereGeometry(0.034, 4, 2).scale(1, 2.6, 1), 0.2), MAT.glow, 2, POSE_STICK);
       if (detail) add(at(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 6, 1, true), 0.07), MAT.plastic, 2, POSE_STICK);
     }
   }

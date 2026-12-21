@@ -689,7 +689,7 @@ export function buildConcert(ctx, venue) {
 
   // Tier front walls with glass balustrade and a ribbon board on the upper tier.
   const front = new THREE.MeshStandardMaterial({ color: '#3b3c40', map: grime(), roughness: 0.9, side: THREE.DoubleSide });
-  showWash(ctx, [[front, 0.22], [wallMat, 0.1]]);
+  showWash(ctx, [[front, 1.1], [wallMat, 0.9]]);
   let bandTex = null;
   if (HALL) hallStands(scene, HALL, front);
   else {
@@ -1715,11 +1715,21 @@ function boxWindows() {
 }
 
 // With the house lights out a building is not black: the stage, the screens and the crowd's
-// lights wash its roof and concrete. [material, how strongly].
+// lights wash its roof and concrete. The wash comes from over the middle of the floor, so it
+// falls on what faces the show and fades with the distance, and the roof keeps its beams and
+// the stands their edges. [material, how strongly]. No light is added: it is worked out in the
+// material's own shader.
 function showWash(ctx, list) {
   for (const [m, k] of list) {
-    m.emissive = new THREE.Color('#33384f');
+    m.emissive = new THREE.Color('#8a90ad');
     m.emissiveIntensity = 0;
+    m.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 toShow = (viewMatrix * vec4(0., 9., 0., 1.)).xyz + vViewPosition;
+          float far = length(toShow);
+          totalEmissiveRadiance *= diffuseColor.rgb * (0.3 + abs(dot(normal, toShow / far))) / (0.62 + far * far / 26000.); }`);
+    };
+    m.customProgramCacheKey = () => 'atv-wash-1';
     ctx.mood(m, 'emissiveIntensity', 0, k);
   }
 }
@@ -2122,7 +2132,7 @@ function standsAndRoof(ctx, venue, brand, show, night = false) {
   facade.castShadow = true;
   scene.add(facade);
   const roofMat = new THREE.MeshStandardMaterial({ color: night ? '#9a8e7c' : '#e9eaec', roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
-  if (show) showWash(ctx, [[roofMat, 0.2], [concrete, 0.16]]);
+  if (show) showWash(ctx, [[roofMat, 0.3], [concrete, 0.24]]);
   const roof = new THREE.Mesh(loft({ rx: 70, rz: 52, p: 0.5, y: 30.5 }, { rx: 90, rz: 72, p: 0.5, y: 25 }), roofMat);
   roof.castShadow = true;
   scene.add(roof);
@@ -2264,7 +2274,7 @@ function madyaStadium(ctx, venue, brand, show) {
   const concrete = new THREE.MeshStandardMaterial({ color: '#b3b2ac', map: grime(), roughness: 0.95 });
   const white = new THREE.MeshStandardMaterial({ color: '#e8e9eb', roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
   const under = new THREE.MeshStandardMaterial({ color: '#5d6066', roughness: 0.8, side: THREE.DoubleSide });
-  if (show) showWash(ctx, [[concrete, 0.16], [white, 0.18], [under, 0.2]]);
+  if (show) showWash(ctx, [[concrete, 0.24], [white, 0.2], [under, 0.6]]);
   const len = M.blocks * (M.blockSeats * M.spacing + M.aisle) + 3, x0 = -len / 2, x1 = len / 2;
   const front = M.standFront - M.rowDepth / 2, back = M.standFront + (M.rows - 0.5) * M.rowDepth;
   const top = M.baseY + (M.rows - 1) * M.rise;
@@ -2564,7 +2574,8 @@ function gbkStadium(ctx, venue, brand, show) {
   const top = add(loft({ rx: irx, rz: irz, p, y: roof.innerY }, { rx: orx, rz: orz, p, y: roof.outerY }), roofMat);
   top.castShadow = true;
   const fascia = add(ribbon({ rx: irx, rz: irz, p, y0: roof.innerY - 1.6, y1: roof.innerY + 0.1 }), mats.blackMetal());
-  const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 1), mats.steel(), roof.ribs);
+  const ribMat = mats.steel();
+  const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 1), ribMat, roof.ribs);
   const o3 = new THREE.Object3D();
   for (let i = 0; i < roof.ribs; i++) {
     const t = (i / roof.ribs) * Math.PI * 2;
@@ -2699,7 +2710,7 @@ function gbkStadium(ctx, venue, brand, show) {
   // With the house lights out the stadium is not black: the stage, the screens and the light
   // sticks wash the roof and the concrete, the aisle steps keep their lights and every way out
   // its green sign.
-  showWash(ctx, [[roofMat, 0.22], [concrete, 0.16], [shade, 0.14], [white, 0.18]]);
+  showWash(ctx, [[roofMat, 0.32], [ribMat, 0.62], [concrete, 0.22], [shade, 0.32], [white, 0.2]]);
   // Step lights: a small warm light where each row meets an aisle, every other row.
   const steps = [];
   const rows = new Map();
@@ -2864,7 +2875,7 @@ function jisStadium(ctx, venue, brand, show) {
   const eaves = 33.5, inner = 62, innerY = 42, outer = back(upper) + 5;
   const skin = new THREE.MeshStandardMaterial({ map: finTexture(), roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#f2f3f5', roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
-  if (show) showWash(ctx, [[roofMat, 0.16], [concrete, 0.16], [white, 0.18], [skin, 0.14]]);
+  if (show) showWash(ctx, [[roofMat, 0.12], [concrete, 0.24], [white, 0.16], [skin, 0.14]]);
   const cut = [
     band(back(upper) + 0.1, top(upper) - 0.9, eaves, {}, concrete),
     band(outer, 0, eaves, {}, skin, 150),
