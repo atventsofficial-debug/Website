@@ -339,11 +339,12 @@ export const GBK = {
   gate: { half: 5.5, depth: 17.2, way: 4, clear: 4.8, dir: [41.6, 28.8] },
 };
 
-// The four vehicle gates, one in each corner (the owner's word: GBK has four), yellow in the
-// north-west, blue in the north-east, red in the two southern corners. The middle of each at the
-// lower tier's front row, on the way the floor's lanes run out (GBK.gate.dir), and the way out
-// through the stand, square to the rows, nudged along the row so it passes between two pairs of
-// the roof's columns.
+// The three gates, each with its colour: yellow in the north-west corner, blue in the north-east,
+// red in the middle of the south end (the stadium's access plan in the 2024 papal mass guidebook,
+// and the red gate's place in a photo of the bowl). The middle of each at the lower tier's front
+// row, and the way out through the stand, square to the rows. The corner ones stand on the way the
+// floor's lanes run out (GBK.gate.dir), nudged along the row so the way out passes between two
+// pairs of the roof's columns; `rib` is the pair left out where the south one passes.
 export const GBK_GATES = (() => {
   const { lower: { rx0, rz0 }, columns: [cx, cz], roof: { ribs }, gate: { dir: [dx, dz] } } = GBK;
   const at = t => {
@@ -365,8 +366,7 @@ export const GBK_GATES = (() => {
   return [
     { x: g.x, z: -g.z, nx: g.nx, nz: -g.nz, color: '#e0a800' },
     { x: g.x, z: g.z, nx: g.nx, nz: g.nz, color: '#1f5fb4' },
-    { x: -g.x, z: g.z, nx: -g.nx, nz: g.nz, color: '#b3202c' },
-    { x: -g.x, z: -g.z, nx: -g.nx, nz: -g.nz, color: '#b3202c' },
+    { x: -rx0, z: 0, nx: -1, nz: 0, color: '#b3202c', rib: ribs / 2 },
   ];
 })();
 // Whether a place in the lower tier is in one of the gates' cuts.
