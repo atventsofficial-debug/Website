@@ -1468,7 +1468,7 @@ export class SeatScene {
   // The band's own copy of the crowd's material: same clock and lights, never faded.
   bandMat() {
     // One per crowd: it follows that crowd's clock and lights.
-    if (this._bandFor !== this.people.material) { this._bandMat = crowdMaterial(this.people.material); this._bandFor = this.people.material; }
+    if (this._bandFor !== this.people.material) { this._bandMat = crowdMaterial(this.people.material, { spot: true }); this._bandFor = this.people.material; }
     return this._bandMat;
   }
 

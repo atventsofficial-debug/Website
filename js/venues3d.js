@@ -3758,6 +3758,9 @@ function floorDressing(ctx, venue, { stage, foh, steel, gates = 2, lane = 3 }) {
   });
   const y = Math.max(0, Math.min(...floor.map(s => s.y ?? 0))) + 0.05;
   const mat = below(new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.55 }), -1);
+  // The painted lines are for finding your way in the house lights; with the show on they go.
+  ctx.mood(mat, 'opacity', 1, 0);
+  ctx.mood(mat, 'emissiveIntensity', 0.55, 0);
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(PU1 - PU0, PV1 - PV0), mat);
   plan.rotation.order = 'YXZ';
   // Local x is u; the canvas's top (local +y before the turn) is towards the stage.
@@ -3843,6 +3846,9 @@ function fieldPlan(ctx, S, steel) {
     }
   });
   const mat = below(new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.55 }), -1);
+  // The painted lines are for finding your way in the house lights; with the show on they go.
+  ctx.mood(mat, 'opacity', 1, 0);
+  ctx.mood(mat, 'emissiveIntensity', 0.55, 0);
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(DX * 2, DZ * 2), mat);
   plan.rotation.x = -Math.PI / 2;
   plan.position.y = 0.05;

@@ -480,7 +480,9 @@ transformed *= 1. + 0.3 * vPicked;
 // `share`: another crowd material whose clock and lights this one follows (the band), with
 // its own pick, so the band never fades with the crowd.
 // `dot`: the dots' material (dotGeometry), on the same uniforms as `share`, its pick included.
-export function crowdMaterial(share = null, { dot = false } = {}) {
+// `spot`: the people on stage, lit by follow spots once the show is on, so they read against
+// the dark stage instead of as silhouettes.
+export function crowdMaterial(share = null, { dot = false, spot = false } = {}) {
   const uniforms = share && dot ? share.userData.crowd : share ? { ...share.userData.crowd, uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 } } : {
     uTime: { value: 0 }, uLive: { value: 0 }, uBpm: { value: 118 },
     uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() }, uCheer: { value: 0 },
@@ -490,6 +492,7 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
   mat.userData.crowd = uniforms;
   if (dot) mat.defines = { CROWD_DOT: '' };
+  if (spot) mat.defines = { BAND_SPOT: '' };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERTEX_HEAD + sh.vertexShader
@@ -507,7 +510,7 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
           vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
           gl_FragColor.rgb = mix(gl_FragColor.rgb, g * 0.2, dimK * 0.92); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vSpec;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\n#ifdef BAND_SPOT\ndiffuseColor.rgb /= mix(1.0, 0.6, uLive);\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec3 V = normalize(vViewPosition);
@@ -518,11 +521,14 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
           float fr = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.4);
           float side = clamp(dot(normal, uRimDir) * 0.9 + 0.25, 0.0, 1.0);
           totalEmissiveRadiance += uRimCol * fr * side * uLive * vRimK * vAO * 0.9;
+          #ifdef BAND_SPOT
+          totalEmissiveRadiance += diffuseColor.rgb * uLive * (0.45 + 0.75 * face) + vec3(1.0, 0.95, 0.9) * fr * uLive * 0.35;
+          #endif
           totalEmissiveRadiance *= 1.0 - 0.85 * uPickOn * (1.0 - vPicked);
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-10-dot' : 'atv-crowd-10');
+  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-10-dot' : spot ? 'atv-crowd-10-spot' : 'atv-crowd-10');
   return mat;
 }
 
