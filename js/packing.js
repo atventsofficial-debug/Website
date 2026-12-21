@@ -72,46 +72,89 @@ function saveTicks(id, set) {
   try { localStorage.setItem(KEY(id), JSON.stringify([...set])); } catch {}
 }
 
+// How each thing sits in the bag or the tray: a tilt of its own, so they look put down by hand.
+const TILT = [-7, 5, -4, 8, -9, 6, -5, 9, -8, 4, 7, -6, 5, -9, 6];
+
+// The list itself, used on the event page and in the 3D view (packpanel.js): the fan's bag, seen
+// through, with a place for every thing to bring (a dashed outline until it is ticked, then the
+// thing itself); the gate's barrier under it; and the tray at the bag check with what gets
+// taken off you there. Whose rules they are stands at the foot, in small print.
+export function packHtml(e, { rules = true } = {}) {
+  const p = packFor(e);
+  if (!p) return '';
+  const done = ticks(e.id), n = p.bring.filter(([k]) => done.has(k)).length;
+  const words = (t, s) => `<span class="pack-name">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span>`;
+  return `<div class="packing" data-pack-for="${esc(e.id)}">
+    <div class="pack-main">
+      <div class="pack-bag${n === p.bring.length ? ' is-full' : ''}">
+        <i class="pack-straps" aria-hidden="true"></i>
+        <div class="pack-body">
+          <div class="pack-top">
+            <h3>Bring these</h3>
+            <p class="pack-count" aria-live="polite"><b>${n}</b> of ${p.bring.length} packed</p>
+          </div>
+          <ul class="pack-in">${p.bring.map(([k, t, s], i) => `<li><label class="pack-slot" style="--tilt:${TILT[i % TILT.length]}deg"><input type="checkbox" data-pack="${esc(k)}"${done.has(k) ? ' checked' : ''}><span class="pack-art">${packIcon(k)}</span>${words(t, s)}</label></li>`).join('')}</ul>
+          <div class="pack-foot"><p class="pack-ready">Ready to go</p><button class="pack-reset" type="button">Clear ticks</button></div>
+        </div>
+      </div>
+      ${rules ? `<div class="pack-notes">
+        <div><h3>Inside the venue</h3><ul>${p.inside.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+        ${p.tips?.length ? `<div><h3>Good to know</h3><ul>${p.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+      </div>` : ''}
+    </div>
+    <div class="pack-gate" aria-hidden="true"></div>
+    <div class="pack-tray">
+      <div class="pack-top"><h3>Not allowed in</h3><p>These get stopped at the bag check.</p></div>
+      <ul class="pack-out">${p.banned.map(([k, t, s], i) => `<li style="--tilt:${TILT[(i + 3) % TILT.length]}deg"><span class="pack-art">${packIcon(k)}<b aria-hidden="true">${icon('i-x')}</b></span>${words(t, s)}</li>`).join('')}</ul>
+    </div>
+    <p class="pack-src"><span>Based on the rules ${esc(p.promoter)} published, checked ${esc(p.checked)}. The promoter's own posts have the last word.</span> <span>Sources:</span> ${p.sources.map(([n2, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n2)}</a>`).join(', ')}</p>
+  </div>`;
+}
+
+// Ticks made in one place show in the other: every list of the concert on the page is painted.
+function paintTicks(id) {
+  const done = ticks(id);
+  document.querySelectorAll('[data-pack-for]').forEach(box => {
+    if (box.dataset.packFor !== id) return;
+    const all = [...box.querySelectorAll('[data-pack]')];
+    all.forEach(c => { c.checked = done.has(c.dataset.pack); });
+    const n = all.filter(c => c.checked).length;
+    box.querySelector('.pack-count b').textContent = n;
+    box.querySelector('.pack-bag').classList.toggle('is-full', n === all.length);
+  });
+}
+
+// One listener for the lifetime of a box, whatever is painted in it.
+export function bindPacking(box) {
+  if (!box || box.dataset.packBound) return;
+  box.dataset.packBound = '1';
+  box.addEventListener('change', ev => {
+    const c = ev.target.closest('[data-pack]'), id = c?.closest('[data-pack-for]')?.dataset.packFor;
+    if (!id) return;
+    const done = ticks(id);
+    if (c.checked) done.add(c.dataset.pack); else done.delete(c.dataset.pack);
+    saveTicks(id, done);
+    paintTicks(id);
+  });
+  box.addEventListener('click', ev => {
+    const id = ev.target.closest('.pack-reset')?.closest('[data-pack-for]')?.dataset.packFor;
+    if (!id) return;
+    saveTicks(id, new Set());
+    paintTicks(id);
+  });
+}
+
 // The section on the event page (#ev-pack). Hidden for a concert with no rules.
 export function renderPacking(box, e) {
   if (!box) return;
   const p = packFor(e);
   box.hidden = !p;
   if (!p) { box.innerHTML = ''; return; }
-  const done = ticks(e.id);
-  const count = () => p.bring.filter(([k]) => done.has(k)).length;
   box.innerHTML = `
     <header class="sec-head">
       <h2 class="big big-sm"><span class="fade">What to</span> <span class="ol">bring</span></h2>
       <div class="sec-side"><p>Tap each thing once it is in your bag. The list stays on this device.</p></div>
     </header>
-    <div class="pack-part">
-      <div class="pack-top">
-        <h3>${icon('i-check')}Bring these</h3>
-        <p class="pack-count mono" aria-live="polite"><b>${count()}</b> of ${p.bring.length} packed</p>
-        <button class="pack-reset mono" type="button">Clear ticks</button>
-      </div>
-      <ul class="pack-tags">${p.bring.map(([k, t, s]) => `<li><label class="pack-tag"><input type="checkbox" data-pack="${esc(k)}"${done.has(k) ? ' checked' : ''}><span class="pack-art">${packIcon(k)}<b class="pack-stamp" aria-hidden="true">Packed</b></span><span class="pack-name">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span></label></li>`).join('')}</ul>
-    </div>
-    <div class="pack-part pack-no">
-      <div class="pack-top"><h3>${icon('i-x')}Not allowed in</h3></div>
-      <ul class="pack-bans">${p.banned.map(([k, t, s]) => `<li><span class="pack-art">${packIcon(k)}</span><span class="pack-name">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span></li>`).join('')}</ul>
-    </div>
-    <div class="pack-notes">
-      <div><p class="eyebrow">Inside the venue</p><ul>${p.inside.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
-      ${p.tips?.length ? `<div><p class="eyebrow">Good to know</p><ul>${p.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-    </div>
-    <p class="pack-src"><span>Based on the rules ${esc(p.promoter)} published, checked ${esc(p.checked)}. The promoter's own posts have the last word.</span> <span>Sources:</span> ${p.sources.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}</p>`;
-  const paint = () => { const b = box.querySelector('.pack-count b'); if (b) b.textContent = count(); };
-  box.querySelectorAll('[data-pack]').forEach(c => c.addEventListener('change', () => {
-    if (c.checked) done.add(c.dataset.pack); else done.delete(c.dataset.pack);
-    saveTicks(e.id, done);
-    paint();
-  }));
-  box.querySelector('.pack-reset').addEventListener('click', () => {
-    done.clear();
-    saveTicks(e.id, done);
-    box.querySelectorAll('[data-pack]').forEach(c => { c.checked = false; });
-    paint();
-  });
+    ${packHtml(e)}`;
+  bindPacking(box);
 }

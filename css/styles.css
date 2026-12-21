@@ -1006,6 +1006,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   #stage .tools::after { content: ""; order: 50; flex: 1 1 0; min-width: 0; }
   .tools-g { display: contents; }
   .tools #t-access { order: 10; }
+  .tools #pack-btn { order: 15; }
   .tools #t-crowd { order: 20; }
   .tools #t-compare { order: 25; text-decoration: none; }
   .tools #set-btn { order: 55; }
@@ -1047,7 +1048,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   .in-tour .tools #t-reset, .in-tour .tour-end { display: none; }
   /* The panels open under their buttons, as see-through as the bar, above the categories. */
   .stage { --glass-2: rgba(24, 21, 21, 0.86); }
-  .stage:is(.show-open, .set-open, .eye-open, .access-open) .pov-hint { opacity: 0; }
+  .stage:is(.show-open, .set-open, .eye-open, .pack-open, .access-open) .pov-hint { opacity: 0; }
   .stage .show-panel, .stage .access { top: calc(var(--bar-b) + 14px); left: var(--drop-x, 14px); right: auto; max-height: calc(100% - var(--bar-b) - 14px - 104px); background: var(--glass-2); border-color: rgba(255, 255, 255, 0.12); border-radius: 22px; -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%); }
   .stage.is-seat .show-panel, .stage.is-seat .access, .stage.map-open .access { max-height: calc(100% - var(--bar-b) - 14px - 18px); }
   .stage :is(.event-card, .compare, .pov-hint) { top: calc(var(--bar-b) + 14px); }
@@ -1066,11 +1067,11 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   .stage.is-tight .tools .sq:not(.is-on.sq-drop):not(.zoom .sq) { padding: 0 11px; }
   .stage.is-tight .tools .sq-lock { left: 20px; }
   /* Only one side short of room: that side's buttons alone give up their words. */
-  .stage.is-tight-l .tools :is(#t-access, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop) .sq-t,
+  .stage.is-tight-l .tools :is(#t-access, #pack-btn, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop) .sq-t,
   .stage.is-tight-r .tools :is(#set-btn, #show-btn, #eye-btn, #t-capture, #t-reset):not(.is-on.sq-drop) .sq-t { display: none; }
-  .stage.is-tight-l .tools :is(#t-access, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop),
+  .stage.is-tight-l .tools :is(#t-access, #pack-btn, #chat-btn, #t-crowd, #t-compare):not(.is-on.sq-drop),
   .stage.is-tight-r .tools :is(#set-btn, #show-btn, #eye-btn, #t-capture, #t-reset):not(.is-on.sq-drop) { padding: 0 11px; }
-  .stage.is-tight-l .tools :is(#t-access, #chat-btn, #t-crowd, #t-compare) .sq-lock,
+  .stage.is-tight-l .tools :is(#t-access, #pack-btn, #chat-btn, #t-crowd, #t-compare) .sq-lock,
   .stage.is-tight-r .tools :is(#set-btn, #show-btn, #eye-btn, #t-capture, #t-reset) .sq-lock { left: 20px; }
 }
 @media (max-width: 960px) {
@@ -1228,6 +1229,10 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   .tools .zoom, .tools .zoom[hidden] { display: none; }
   /* Four to a row, the outer two flush with the card's other parts (its buttons and text). */
   .app-side .dock { display: grid; grid-template-columns: repeat(4, 64px); justify-content: space-between; gap: 12px 0; width: 100%; }
+  /* A Plus pass has nine tools (with Compare): five to a row, a little smaller, so still two rows. */
+  .app-side .dock:has(> :nth-child(9)) { grid-template-columns: repeat(5, 58px); }
+  .app-side .dock:has(> :nth-child(9)) .dock-ic { width: 56px; height: 56px; border-radius: 18px; margin: 0 auto; }
+  .app-side .dock:has(> :nth-child(9)) .dock-t { max-width: 66px; font-size: 11px; }
   /* In the seat the card's parts get room between them; the note leads, with no title over it. */
   .in-tour .stage .app-side { gap: 16px; }
   .app-side .tour-view-h { display: none; }
@@ -1251,7 +1256,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   .ig-panel .mates-scroll { max-height: 48svh; }
   .ig-panel .mates-form .btn-line { background: transparent; color: var(--text); border-color: rgba(255, 255, 255, 0.24); }
   /* A sheet from the bottom (show mode, the setlist) takes the panel's place while open. */
-  .stage:is(.show-open, .set-open, .eye-open) .app-side, .in-tour .stage.is-seat:is(.show-open, .set-open, .eye-open) .app-side { opacity: 0; pointer-events: none; }
+  .stage:is(.show-open, .set-open, .eye-open, .pack-open) .app-side, .in-tour .stage.is-seat:is(.show-open, .set-open, .eye-open, .pack-open) .app-side { opacity: 0; pointer-events: none; }
   .tools .sq { width: 42px; height: 42px; }
   .tools .sq svg { width: 19px; height: 19px; }
   .stage.is-seat .tools { top: calc(max(16px, env(safe-area-inset-top, 0px)) + 62px); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + var(--seat-h, 0px) + 28px); }
@@ -3337,7 +3342,7 @@ html.lang-swap body { opacity: .35; }
 /* From a seat the tray is only the switcher between the two seats. */
 .stage.is-seat .compare :is(.cmp-lede, .cmp-score, .cmp-rows, .cmp-foot, .cmp-note) { display: none; }
 .stage.is-seat .compare h2 { font-size: 18px; }
-.in-tour .compare, .stage.show-open .compare, .stage.set-open .compare, .stage.eye-open .compare { display: none; }
+.in-tour .compare, .stage.show-open .compare, .stage.set-open .compare, .stage.eye-open .compare, .stage.pack-open .compare { display: none; }
 
 .show-panel { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 66px); top: 80px; width: 340px; max-height: calc(100% - 104px - var(--seat-h, 0px)); }
 .show-lede { font-size: 14px; color: rgba(244, 240, 238, 0.82); }
@@ -3408,7 +3413,7 @@ html.lang-swap body { opacity: .35; }
   .stage.has-compare:not(.is-peek):not(.is-seat) .tools { bottom: calc(var(--cmp-h, 0px) + max(12px, env(safe-area-inset-bottom, 0px)) + 20px); }
   .stage.has-compare .event-card { opacity: 0; pointer-events: none; }
   /* With the tray up the rail keeps Crowd and Chat, as in the tour, so it fits above it. */
-  .stage.has-compare:not(.is-seat) .tools :is(#t-access, #set-btn, #show-btn, #eye-btn) { display: none; }
+  .stage.has-compare:not(.is-seat) .tools :is(#t-access, #set-btn, #show-btn, #eye-btn, #pack-btn) { display: none; }
   .compare h2 { margin-top: 6px; }
   .cmp-lede { margin-top: 4px; font-size: 13px; }
   .cmp-seat { padding: 10px 12px 12px; }
@@ -4024,61 +4029,91 @@ html.has-buy { overflow: hidden; }
 .buy-modal.is-free .buy-steps li:nth-child(2) { display: none; }
 
 /* What to bring (js/packing.js): the promoter's rules as a checklist on the event page. */
-.pack-part { padding: var(--s6); border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
-.pack-part + .pack-part { margin-top: var(--s4); }
-.pack-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: var(--s5); }
-.pack-top h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
-.pack-top h3 svg { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--coral); color: #fff; }
-.pack-count { margin: 0 0 0 auto; color: var(--muted); font-size: 13px; }
-.pack-count b { color: var(--text); }
-.pack-reset { padding: 6px 0; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.pack-reset:hover { color: var(--text); }
-.pack-tags, .pack-bans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
-.pack-art { position: relative; display: block; }
-.pack-art svg.pk { display: block; width: 92px; height: 92px; max-width: 100%; margin: 0 auto; }
+/* The list sizes itself by the room it is given (the event page or the narrow 3D panel). */
+.packing { container: packing / inline-size; }
+.packing h3 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.packing ul { list-style: none; margin: 0; padding: 0; }
+.pack-main { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: var(--s6) var(--s7); align-items: end; }
+.pack-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
+.pack-top p { margin: 0; font-size: 13.5px; }
+/* The drawings (packicons.js): ink outline, two flat fills. */
 .pk { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pk .f { fill: var(--pk-fill); }
 .pk .h { fill: var(--pk-hot); }
-.pk .d { stroke-dasharray: 2.5 3.5; }
-.pack-name { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
-.pack-name small { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 400; line-height: 1.35; }
-/* To bring: a luggage tag an item, on ticket paper, with its punched hole; stamped once packed. */
-.pack-tag { --pk-fill: #fff; --pk-hot: var(--coral); position: relative; display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 34px 16px 18px; background: #f1ebe4; color: var(--ink); border-radius: 14px; clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%, 0 20px); cursor: pointer; transition: background .2s; }
-.pack-tag::before { content: ""; position: absolute; left: 50%; top: 12px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: var(--panel); }
-.pack-tag .pack-name { padding-top: 12px; border-top: 1.5px dashed rgba(20, 18, 18, .22); }
-.pack-tag small { color: var(--ink-muted); }
-.pack-tag input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.pack-tag:hover { background: #fff; }
-.pack-tag:has(input:focus-visible) { box-shadow: inset 0 0 0 3px var(--coral); }
-.pack-tag:has(input:checked) { background: #ffd9cd; }
-.pack-tag input:checked ~ .pack-art .pk { opacity: .45; }
-.pack-stamp { position: absolute; left: 50%; top: 50%; padding: 4px 12px; border: 2.5px solid var(--coral-3); border-radius: 6px; background: #ffd9cd; color: var(--coral-3); font-size: 17px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(1.5); transition: opacity .12s, transform .18s cubic-bezier(.3, 1.4, .6, 1); }
-.pack-tag input:checked ~ .pack-art .pack-stamp { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg); }
-/* Not allowed: the same drawings gone dark, each struck through. */
-.pack-bans li { --pk-fill: rgba(255, 255, 255, .05); --pk-hot: rgba(255, 255, 255, .2); display: flex; flex-direction: column; gap: 14px; padding: 20px 14px 18px; border: 1px solid var(--line); border-radius: 14px; color: rgba(244, 240, 238, .8); text-align: center; }
-.pack-bans .pack-art { width: 88px; height: 88px; margin: 0 auto; padding: 17px; border-radius: 50%; border: 3px solid var(--coral); }
-.pack-bans .pack-art::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: var(--coral); transform: rotate(45deg); }
-.pack-bans .pack-art svg.pk { width: 100%; height: 100%; }
-.pack-bans small { color: var(--muted); }
-.pack-notes { display: grid; grid-template-columns: 2fr 1fr; gap: var(--s5) var(--s7); padding: var(--s6) var(--s6) 0; }
-.pack-notes ul { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: 8px; color: rgba(244, 240, 238, .78); font-size: 14px; line-height: 1.45; }
+.pack-art { position: relative; display: block; }
+.pack-art svg.pk { display: block; width: 100%; height: 100%; }
+.pack-name { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.pack-name small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; line-height: 1.3; }
+/* The bag: two straps, then a cream body, wider at the foot, stitched along the top. */
+.pack-bag { color: var(--ink); }
+.pack-straps { display: block; position: relative; height: 84px; }
+.pack-straps::before, .pack-straps::after { content: ""; position: absolute; left: 50%; bottom: -26px; width: 38%; height: 104px; transform: translateX(-50%); border: 13px solid var(--coral-3); border-bottom: 0; border-radius: 90px 90px 0 0; }
+.pack-straps::after { bottom: -34px; width: 42%; border-color: var(--coral); }
+.pack-body { position: relative; padding: 34px 40px 24px; background: #f1ebe4; border-radius: 16px 16px 44px 44px; }
+.pack-body::before { content: ""; position: absolute; left: 14px; right: 14px; top: 12px; border-top: 2px dashed rgba(20, 18, 18, .28); }
+.pack-count { color: var(--ink-muted); }
+.pack-count b { color: var(--ink); }
+.pack-in { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 12px; padding-top: 24px !important; }
+.pack-slot { --pk-fill: none; --pk-hot: none; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; border-radius: 12px; text-align: center; cursor: pointer; }
+.pack-slot input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pack-slot .pack-art { width: 84px; height: 84px; transition: transform .28s cubic-bezier(.3, 1.5, .5, 1); }
+.pack-slot .pk { opacity: .5; stroke-dasharray: 3 3.4; }
+.pack-slot .pk * { stroke-dasharray: inherit; }
+.pack-slot .pack-name { color: #4d4643; }
+.pack-slot small { color: var(--ink-muted); }
+.pack-slot:hover .pk { opacity: .85; }
+.pack-slot:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 4px; }
+.pack-slot:has(input:checked) { --pk-fill: #fff; --pk-hot: var(--coral); }
+.pack-slot input:checked ~ .pack-art { transform: rotate(var(--tilt)) scale(1.1); }
+.pack-slot input:checked ~ .pack-art .pk { opacity: 1; stroke-dasharray: none; }
+.pack-slot input:checked ~ .pack-name { color: var(--ink); }
+.pack-foot { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin-top: 18px; }
+.pack-ready { margin: 0; padding: 6px 14px; border-radius: 8px; background: var(--coral-3); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transform: rotate(-3deg) scale(.8); transition: opacity .15s, transform .25s cubic-bezier(.3, 1.5, .5, 1); }
+.is-full .pack-ready { opacity: 1; transform: rotate(-3deg); }
+.pack-reset { margin-left: auto; padding: 6px 0; border: 0; background: none; color: var(--ink-muted); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pack-reset:hover { color: var(--ink); }
+.pack-notes { display: grid; gap: var(--s6); padding-bottom: var(--s4); }
+.pack-notes h3 { font-size: 16px; }
+.pack-notes ul { display: grid; gap: 9px; margin-top: var(--s3); color: rgba(244, 240, 238, .78); font-size: 14px; line-height: 1.45; }
 .pack-notes li { position: relative; padding-left: 16px; }
 .pack-notes li::before { content: ""; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--coral); }
-.pack-src { margin: var(--s6) var(--s6) 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+/* The gate: a striped barrier between what goes in and what stays out. */
+.pack-gate { height: 16px; margin: var(--s7) 0 0; border-radius: 4px; background: repeating-linear-gradient(-45deg, var(--coral) 0 18px, #f1ebe4 18px 36px); }
+/* The tray at the bag check: a raised rim, and the things lying in it. */
+.pack-tray { margin: 0 14px; padding: 28px 32px 34px; background: #24201f; border: 10px solid #37302e; border-top: 0; border-radius: 0 0 34px 34px; box-shadow: inset 0 18px 30px -18px rgba(0, 0, 0, .7); }
+.pack-tray .pack-top p { color: #b5aba7; }
+.pack-out { --pk-fill: #4a4240; --pk-hot: #7a6e6a; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 14px; padding-top: 26px !important; }
+.pack-out li { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #f4f0ee; }
+.pack-out .pack-art { width: 78px; height: 78px; }
+.pack-out .pk { transform: rotate(var(--tilt)); }
+.pack-out .pack-art b { position: absolute; right: -8px; top: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--coral-3); color: #fff; box-shadow: 0 0 0 3px #24201f; }
+.pack-out .pack-art b svg { width: 13px; height: 13px; }
+.pack-out small { color: #b5aba7; }
+.pack-src { margin: var(--s5) 14px 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
 .pack-src a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 980px) { .pack-tags, .pack-bans { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pack-notes { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) {
-  .pack-part { padding: var(--s5) var(--s4); }
-  .pack-tags { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .pack-bans { gap: 18px 8px; }
-  .pack-bans li { padding: 0; border: 0; gap: 10px; }
-  .pack-bans .pack-art { width: 76px; height: 76px; padding: 14px; }
-  .pack-bans .pack-name { font-size: 13px; }
-  .pack-bans small { font-size: 11.5px; }
-  .pack-notes { padding: var(--s5) var(--s4) 0; }
-  .pack-src { margin: var(--s5) var(--s4) 0; }
+@container packing (max-width: 900px) {
+  .pack-main { grid-template-columns: minmax(0, 1fr); }
+  .pack-notes { grid-template-columns: 2fr 1fr; padding: 0 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .pack-stamp { transition: none; } }
+@container packing (max-width: 560px) {
+  .packing h3, .pack-top h3 { font-size: 18px; }
+  .pack-straps { height: 60px; }
+  .pack-straps::before, .pack-straps::after { height: 80px; border-width: 10px; border-bottom: 0; }
+  .pack-body { padding: 30px 18px 18px; border-radius: 14px 14px 32px 32px; }
+  .pack-in { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
+  .pack-slot .pack-art { width: 76px; height: 76px; }
+  .pack-notes { grid-template-columns: minmax(0, 1fr); gap: var(--s5); padding: 0 4px; }
+  .pack-gate { margin-top: var(--s6); }
+  .pack-tray { margin: 0 6px; padding: 22px 10px 24px; border-width: 7px; border-radius: 0 0 26px 26px; }
+  .pack-out { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 8px; }
+  .pack-out .pack-art { width: 60px; height: 60px; }
+  .pack-out .pack-name { font-size: 12.5px; }
+  .pack-out small { font-size: 11.5px; }
+  .pack-src { margin: var(--s4) 6px 0; }
+}
+.show-panel.pack-panel { width: 392px; }
+@media (max-width: 960px) { .show-panel.pack-panel { width: auto; max-height: 78%; } }
+@media (prefers-reduced-motion: reduce) { .pack-slot .pack-art, .pack-ready { transition: none; } }
 
 /* The nearest toilet (access.js wayToToilet): its block in the Directions panel, its tag in 3D. */
 .acc-wc .cmp-tag b { font-size: 11px; letter-spacing: 0.02em; }

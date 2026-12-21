@@ -132,7 +132,7 @@ const KIND_LABEL = Object.fromEntries(KINDS.map(([k, label]) => [k, label]));
 
 // On a computer a panel opens under its button in the bar at the top (css/styles.css): its left
 // edge under the button's, or its right edge when it would run off the screen.
-const DROPS = [['#t-access', '#access'], ['#set-btn', '#set-panel'], ['#show-btn', '#show-panel'], ['#eye-btn', '#eye-panel']];
+const DROPS = [['#t-access', '#access'], ['#set-btn', '#set-panel'], ['#show-btn', '#show-panel'], ['#eye-btn', '#eye-panel'], ['#pack-btn', '#pack-panel']];
 export function placeDrops() {
   const stage = $('#stage');
   if (!stage) return;
