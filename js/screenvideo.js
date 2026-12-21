@@ -27,7 +27,8 @@ export class ScreenVideo {
 
   // Called with each frame's time (ms) and the time it aimed for; times the view without the
   // video first, so the video is judged against this device's own pace.
-  tick(ms, moving) {
+  // `pace`: the time a frame aims for; only frames of one pace are compared.
+  tick(ms, moving, pace = 1000 / 60) {
     if (this.off) return;
     if (this.fade != null && this.fade < 1) {
       this.fade = Math.min(1, this.fade + ms / 600);
@@ -35,15 +36,17 @@ export class ScreenVideo {
     }
     if (moving || this.settled) return;
     const s = this.stats;
+    if (s.pace !== pace) { s.pace = pace; s.n = s.sum = 0; }
+    if (this.asked && s.basePace !== pace) return;
     if (++s.n <= WARM) return;
     s.sum += Math.min(ms, 100);
     if (s.n < WARM + COUNT) return;
     const avg = s.sum / COUNT;
     s.n = s.sum = 0;
-    if (!this.asked) { s.base = avg; this.asked = true; this._fetch(); }
+    if (!this.asked) { s.base = avg; s.basePace = pace; this.asked = true; this._fetch(); }
     else if (this.fade === 1) {
       this.settled = true;
-      if (avg > 24 && avg > s.base * 1.2) { tooSlow = true; this.stop(); }
+      if (avg > pace * 1.45 && avg > s.base * 1.2) { tooSlow = true; this.stop(); }
     }
   }
 

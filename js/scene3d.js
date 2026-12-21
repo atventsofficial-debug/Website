@@ -48,7 +48,7 @@ const treadBox = () => {
 // From a seat, people further out than about DOT_PX_SEAT pixels tall are dots: 16, not 10, so a
 // GBK seat on a phone draws about 2.6 million triangles a frame, not 3.9 million.
 const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 16;
-const SHARP = [1.6, 2];   // see _sharpen
+const SHARP = [1.6, 2], REST_FPS = 30;   // see _sharpen
 const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5, BACKDROP_CALM = 900;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
@@ -491,6 +491,9 @@ export class SeatScene {
   // The light mode starts at a modest resolution and takes more only while this device keeps its
   // pace: SHARP steps up to the screen's own density (2 at most), one at a time, back down one as
   // soon as frames get slower. What each view (from above, from a seat) can take is remembered.
+  // The view from above, drawing every seat, is the dearest: where it cannot take the full
+  // density at full pace it takes it whenever the camera rests, at REST_FPS, and gives it back
+  // the moment the camera moves (_rests).
   // True once settled, so a video on the screens is timed on its own (screenvideo.js).
   _sharpen(ms, gap) {
     if (!this.lite || this.level !== 0 || !this.interactive) return true;
@@ -499,6 +502,18 @@ export class SeatScene {
     if (this.anim || this.backdrop || this._liteRatio != null || this.pendingRatio) { this._sharpRun = null; return false; }
     const views = this._sharpViews ||= {};
     const v = views[this.mode] ||= { r: base, cap: top, done: false };
+    if (this.resting) {
+      v.rest ??= top;
+      if (Math.abs(this.wantRatio - v.rest) > 0.01) { this._setRatio(v.rest); this._sharpRun = null; }
+      const run = this._sharpRun ||= { n: 0, sum: 0 };
+      if (++run.n <= 5) return true;
+      run.sum += Math.min(ms, 200);
+      if (run.n < 50) return true;
+      // Under about 20 frames a second even at rest: less, down to what it moves with.
+      if (run.sum / 45 > 50) v.rest = Math.max(v.r, v.rest - 0.4);
+      this._sharpRun = null;
+      return true;
+    }
     if (Math.abs(this.wantRatio - v.r) > 0.01) { this._setRatio(v.r); this._sharpRun = null; }
     const run = this._sharpRun ||= { n: 0, sum: 0 };
     if (++run.n <= 15) return v.done;
@@ -509,8 +524,8 @@ export class SeatScene {
     this._sharpRun = null;
     const steps = SHARP.filter(x => x > base && x < top).concat(top);
     // The first step is worth a few frames a second (it needs about 46, and is kept above 41);
-    // the steps past it only come free.
-    const first = steps[0];
+    // the steps past it only come free, and from above, where a resting camera gets it all, so does the first.
+    const first = this.mode === 'overview' ? 0 : steps[0];
     if (slow > (v.r === first ? 1.45 : v.done ? 1.35 : 1.2) && v.r > base) {
       v.r = [base, ...steps].filter(x => x < v.r).pop();
       v.cap = v.r;
@@ -520,6 +535,16 @@ export class SeatScene {
       if (next && slow <= (next === first ? 1.3 : 1.12)) v.r = next; else v.done = true;
     }
     return v.done;
+  }
+
+  // From above, once this device's moving pace is known and is short of full sharpness: true
+  // while the camera has been still for a moment.
+  _rests(now) {
+    const v = this._sharpViews?.[this.mode], c = this.camera, last = this._restAt ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), t: now };
+    if (last.p.distanceToSquared(c.position) > 0.04 || Math.abs(last.q.dot(c.quaternion)) < 1 - 2e-7 || this.anim) {
+      last.p.copy(c.position); last.q.copy(c.quaternion); last.t = now;
+    }
+    return this.mode === 'overview' && !!v?.done && v.r < Math.min(window.devicePixelRatio || 1, 2) - 0.01 && !this.backdrop && now - last.t > 260;
   }
 
   _watchPerf(dt, gap) {
@@ -1884,10 +1909,13 @@ export class SeatScene {
     // Skip display refreshes beyond the frame-rate cap (120 Hz screens, the 30 fps hero).
     let gap = this.frameGap;
     if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
+    const resting = this._rests(now);
+    if (resting !== !!this.resting) { this.resting = resting; this._sharpRun = null; }
+    if (resting) gap = Math.max(gap, 1000 / REST_FPS);
     if (now - this.lastFrame < gap - 4) return;
     this.screenVideo?.run(!this.backdrop);
     const settled = this._sharpen(now - this.lastFrame, gap);
-    this.screenVideo?.tick(now - this.lastFrame, !!this.anim || !!this.backdrop || !settled);
+    this.screenVideo?.tick(now - this.lastFrame, !!this.anim || !!this.backdrop || !settled, gap);
     // Behind the popup, once the camera has come to rest, the blurred venue stops drawing
     // altogether: the last frame stays on screen, and the phone's main thread and graphics are
     // left to the form. Drawing on (even at BACKDROP_FPS) under a full-screen blur kept a phone
