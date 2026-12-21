@@ -399,6 +399,13 @@ export const BTS_STAGE = {
   arm: { tip: [41.6, 28.8], w: 4.4 },
   // Towers holding the roof, clear of the arms: two on each side of the square body.
   posts: [[13.2, 3.6], [13.2, -3.6], [-13.2, 3.6], [-13.2, -3.6], [3.6, 13.2], [-3.6, 13.2], [3.6, -13.2], [-3.6, -13.2]],
+  // The floor takes up the Korean flag, as the tour's does: a taegeuk on the lift, a trigram on
+  // each runway. Its strips light in Atvents' coral.
+  flag: true, led: '#ff5a24',
+  // The screens round the roof, judged from photos of the Goyang and London shows: `h` high with
+  // their middle at `y`; the flat middle ones `z` and `x` out from the centre, `halfZ`/`halfX`
+  // to each side; the corners `out` metres along the arms.
+  screens: { out: 30, z: 14.2, x: 19, halfZ: 8, halfX: 6, h: 8.6, y: 21.2 },
   foh: [[0, -51], [0, 51]],
   production: [[-73, 0], [73, 0]],
   // The rest of the field sells nothing: the lanes the floor walks in by, from a gate in each

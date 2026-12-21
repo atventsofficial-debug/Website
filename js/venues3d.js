@@ -3239,35 +3239,179 @@ function pavilion(ctx, S, R, ROOF) {
 // eight truss towers round the main stage holding a square roof of truss, moving heads and
 // line arrays hung from it, the screen cube in the middle, and delay towers in the field.
 // Returns the cube, which turns slowly.
+// Merged LED fascia: a dark wall of LED tiles with ribbons of light flowing along it.
+function ribbonMaterial(colors) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uLevel: { value: 1 }, uA: { value: new THREE.Color(colors[0]) }, uB: { value: new THREE.Color(colors[1]) }, uC: { value: new THREE.Color(colors[2]) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    // vUv.x runs in metres along the wall, vUv.y from its foot (0) to its top (1).
+    fragmentShader: `varying vec2 vUv; uniform float uTime, uLevel; uniform vec3 uA, uB, uC;
+      float band(float y, float at, float w){ return smoothstep(w, 0.0, abs(y - at)); }
+      void main(){
+        float x = vUv.x, y = vUv.y, t = uTime * 0.6;
+        vec3 col = vec3(0.012, 0.012, 0.018);
+        col += uA * band(y, 0.38 + 0.22 * sin(x * 0.42 - t) + 0.08 * sin(x * 1.1 + t * 0.7), 0.20);
+        col += uB * band(y, 0.55 + 0.24 * sin(x * 0.31 + t * 0.8 + 1.7), 0.11) * 0.9;
+        col += uC * band(y, 0.62 + 0.20 * sin(x * 0.55 - t * 1.2 + 3.1), 0.06);
+        col += uC * smoothstep(0.93, 0.97, y);
+        vec2 seam = abs(fract(vec2(x, y * 1.4)) - 0.5);
+        col *= 1.0 - 0.35 * smoothstep(0.47, 0.5, max(seam.x, seam.y));
+        gl_FragColor = vec4(col * uLevel, 1.0);
+      }`,
+    side: THREE.DoubleSide, toneMapped: false,
+  });
+}
+
+// A row of stage flames, all in one draw: crossed cards that leap for a second and a half
+// every twelve, and only on the night (`uLevel` follows the mood).
+function stageFlames(ctx, spots, y, height = 5) {
+  const card = new THREE.PlaneGeometry(1.5, height).translate(0, height / 2, 0);
+  const geo = mergeGeometries([card, card.clone().rotateY(Math.PI / 2)]);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uLevel: { value: 0 } },
+    vertexShader: `varying vec2 vUv; varying float vSeed;
+      void main(){ vUv = uv; vSeed = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vUv; varying float vSeed; uniform float uTime, uLevel;
+      void main(){
+        float t = mod(uTime, 12.0), burst = smoothstep(8.0, 8.25, t) * smoothstep(9.6, 9.1, t) * uLevel;
+        if (burst < 0.01) discard;
+        float y = vUv.y / burst;
+        float sway = 0.10 * sin(y * 7.0 - uTime * 11.0 + vSeed) + 0.05 * sin(y * 15.0 - uTime * 17.0 + vSeed * 2.0);
+        float w = 0.24 * sqrt(clamp(y * 5.0, 0.0, 1.0)) * (1.0 - y);
+        float a = smoothstep(w, w * 0.25, abs(vUv.x - 0.5 + sway * y)) * smoothstep(1.0, 0.6, y);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.86, 0.5), vec3(1.0, 0.28, 0.04), clamp(y * 1.3, 0.0, 1.0)), a);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+  });
+  ctx.mood(mat.uniforms.uLevel, 'value', 0, 1);
+  const im = new THREE.InstancedMesh(geo, mat, spots.length);
+  spots.forEach(([x, z], i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z)));
+  ctx.scene.add(im);
+  ctx.onTick(t => { mat.uniforms.uTime.value = t; });
+}
+
+// The big screens over a 360 stage, after the tour's own rig as photographed in Goyang and
+// London (2026): on each side a flat panel in the middle and two that swing out to the corner,
+// so from above the outline sweeps to four points like the eaves of a Korean roof. A gantry
+// holds each corner, its legs in the gap between the runway and its barrier, so no chair moves.
+// The sizes are judged from the photos (S.screens).
+function stageScreens(ctx, S, { screen, steel, led, roof }) {
+  const { scene } = ctx, { out, z: cz, x: cx, halfZ, halfX, h, y } = S.screens;
+  const L = Math.hypot(...S.arm.tip), ux = S.arm.tip[0] / L, uz = S.arm.tip[1] / L;
+  const corner = [ux * out, uz * out];
+  // Every panel as its two ends seen from outside, left to right: wide ones for the long
+  // sides (z), narrower for the short ones (x).
+  const wide = [], tall = [];
+  for (const s of [1, -1]) {
+    const P = (x, z) => [x * s, z * s];
+    wide.push([P(-corner[0], corner[1]), P(-halfZ, cz)], [P(-halfZ, cz), P(halfZ, cz)], [P(halfZ, cz), P(corner[0], corner[1])]);
+    tall.push([P(corner[0], corner[1]), P(cx, halfX)], [P(cx, halfX), P(cx, -halfX)], [P(cx, -halfX), P(corner[0], -corner[1])]);
+  }
+  const backs = [], strips = [], trusses = [], lamps = [];
+  const place = (g, a, b, y0, off = 0) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], w = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx);
+    // Out of the panel, to the viewer's side.
+    const nx = -dz / w, nz = dx / w;
+    return g.rotateY(ry).translate((a[0] + b[0]) / 2 + nx * off, y0, (a[1] + b[1]) / 2 + nz * off);
+  };
+  for (const [panels, pixel] of [[wide, 90], [tall, 70]]) {
+    const faces = [];
+    panels.forEach(([a, b]) => {
+      const w = Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.15;
+      faces.push(place(new THREE.PlaneGeometry(w, h), a, b, y, 0.05));
+      // They show on their inner side as well, for the rows close to the stage.
+      faces.push(place(new THREE.PlaneGeometry(w, h), b, a, y, 0.75));
+      backs.push(place(new THREE.BoxGeometry(w, h + 0.3, 0.6), a, b, y, -0.32));
+      strips.push(place(new THREE.BoxGeometry(w, 0.12, 0.12), a, b, y - h / 2 - 0.25, 0.05));
+      trusses.push(place(trussGeometry(w, 0.7), a, b, y + h / 2 + 0.55, -0.35));
+      const n = Math.round(w / 2.4);
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.5) / n;
+        lamps.push([a[0] + (b[0] - a[0]) * f, y + h / 2 + 1.15, a[1] + (b[1] - a[1]) * f]);
+      }
+    });
+    const [a, b] = panels[1];
+    const m = screen(Math.hypot(b[0] - a[0], b[1] - a[1]), h, pixel);
+    // Brighter than a hall's screen: these are what the far stands watch.
+    ctx.mood(m.material.uniforms.uLevel, 'value', 0.9, 2.0);
+    m.geometry.dispose();
+    m.geometry = mergeGeometries(faces);
+    scene.add(m);
+  }
+  // Corner gantries with their pixel strips, and arms of truss from the roof to the screens.
+  const tubes = [], legs = [];
+  for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+    const cxx = corner[0] * sx, czz = corner[1] * sz, px = uz * sz, pz = -ux * sx, off = S.arm.w / 2 + 0.52;
+    for (const side of [-1, 1]) {
+      const x = cxx + px * side * off + ux * sx * 0.7, z = czz + pz * side * off + uz * sz * 0.7;
+      legs.push(trussGeometry(roof, 0.55).rotateZ(Math.PI / 2).rotateY(Math.atan2(ux * sx, uz * sz)).translate(x, roof / 2, z));
+      for (const k of [-1, 1]) tubes.push(box(0.09, h + 2, 0.09, x + ux * sx * 0.36 + px * k * 0.3, y, z + uz * sz * 0.36 + pz * k * 0.3));
+    }
+    const span = trussGeometry(off * 2 + 1, 0.55).rotateY(Math.atan2(-pz, px));
+    legs.push(span.translate(cxx + ux * sx * 0.7, roof, czz + uz * sz * 0.7));
+    const fx = (S.half + 1) * sx, fz = (S.half + 1) * sz;
+    const len = Math.hypot(cxx - fx, czz - fz);
+    legs.push(trussGeometry(len, 0.6).rotateY(Math.atan2(-(czz - fz), cxx - fx)).translate((cxx + fx) / 2, roof, (czz + fz) / 2));
+  }
+  for (const s of [-1, 1]) for (const z of [-halfX, halfX]) legs.push(trussGeometry(cx - S.half - 1, 0.6).translate(s * (cx + S.half + 1) / 2, roof, z));
+  const rig = new THREE.Mesh(merge([...legs, ...trusses]), steel);
+  rig.castShadow = true;
+  scene.add(rig, new THREE.Mesh(merge(backs), mats.matteBlack()), new THREE.Mesh(merge(strips), led.white), new THREE.Mesh(merge(tubes), led.tint));
+  // A row of lamps along the top of the screens, white and the show's colour in turn.
+  const bulb = new THREE.SphereGeometry(0.2, 8, 6);
+  for (const [k, mat] of [[0, led.white], [1, led.tint]]) {
+    const at = lamps.filter((_, i) => i % 2 === k), im = new THREE.InstancedMesh(bulb, mat, at.length);
+    at.forEach((p, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...p)));
+    scene.add(im);
+  }
+  return corner;
+}
+
 function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   const { scene } = ctx, S = venue.stage, H = S.half, A = S.arm, TOP = 1.9;
   const deckMat = new THREE.MeshStandardMaterial({ color: '#111116', roughness: 0.35, metalness: 0.2 });
   const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
-  const tint = new THREE.MeshBasicMaterial({ color: theme.glow || '#9d7bff', toneMapped: false });
+  // The stage's own light strips: the plan's colour (S.led), else the show's glow.
+  const lit = S.led || theme.glow || '#9d7bff';
+  const tint = new THREE.MeshBasicMaterial({ color: lit, toneMapped: false });
   const add = (m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
   const edge = (len, x, z, ry, y = TOP + 0.02) => { const e = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.08), glowMat); e.position.set(x, y, z); e.rotation.y = ry; scene.add(e); };
 
   // Main stage, its lit edge and the floor's markings: two rings round the lift and spokes.
   add(new THREE.Mesh(box(H * 2, TOP, H * 2, 0, TOP / 2, 0), deckMat));
   for (const [x, z, ry] of [[0, H, 0], [0, -H, 0], [H, 0, Math.PI / 2], [-H, 0, Math.PI / 2]]) edge(H * 2, x, z, ry);
-  const marks = canvasTex(1024, 1024, (g, w, h) => {
+  const marks = canvasTex(2048, 2048, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     const c = w / 2, k = w / (H * 2);
-    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6;
-    for (const r of [S.lift + 0.4, S.lift + 2.6]) { g.beginPath(); g.arc(c, c, r * k, 0, Math.PI * 2); g.stroke(); }
-    g.lineWidth = 3; g.strokeStyle = 'rgba(200,185,255,0.8)';
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.moveTo(c + Math.cos(a) * (S.lift + 0.4) * k, c + Math.sin(a) * (S.lift + 0.4) * k); g.lineTo(c + Math.cos(a) * (S.lift + 2.6) * k, c + Math.sin(a) * (S.lift + 2.6) * k); g.stroke(); }
-    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2;
+    // The deck's LED tiles, a metre each.
+    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2;
+    for (let i = 1; i < H * 2; i++) { g.beginPath(); g.moveTo(i * k, 0); g.lineTo(i * k, h); g.moveTo(0, i * k); g.lineTo(w, i * k); g.stroke(); }
+    const arc = (r, a0, a1, width, style) => { g.strokeStyle = style; g.lineWidth = width * k; g.beginPath(); g.arc(c, c, r * k, a0, a1); g.stroke(); };
+    // Rings out from the lift: a white one, a broken band in the show's colour, a dial of
+    // short strokes and a thin outer ring.
+    arc(S.lift + 0.45, 0, Math.PI * 2, 0.14, 'rgba(255,255,255,0.95)');
+    for (let i = 0; i < 24; i++) arc(S.lift + 1.5, (i + 0.12) / 24 * Math.PI * 2, (i + 0.88) / 24 * Math.PI * 2, 0.7, i % 2 ? 'rgba(255,255,255,0.32)' : lit);
+    for (let i = 0; i < 72; i++) arc(S.lift + 2.7, (i / 72) * Math.PI * 2, (i / 72 + 0.004) * Math.PI * 2, i % 6 ? 0.5 : 1.0, 'rgba(255,255,255,0.85)');
+    arc(S.lift + 3.6, 0, Math.PI * 2, 0.07, 'rgba(255,255,255,0.8)');
+    // Rays from the rings out to the runways, along each arm's line.
+    const aa = Math.atan2(A.tip[1], A.tip[0]);
+    for (const a of [aa, Math.PI - aa, Math.PI + aa, -aa]) for (const d of [-0.14, -0.07, 0, 0.07, 0.14]) {
+      const r0 = S.lift + 4.1, r1 = r0 + 3.4 - Math.abs(d) * 9;
+      g.strokeStyle = d ? 'rgba(255,255,255,0.55)' : lit; g.lineWidth = 0.18 * k;
+      g.beginPath(); g.moveTo(c + Math.cos(a + d) * r0 * k, c + Math.sin(a + d) * r0 * k); g.lineTo(c + Math.cos(a + d) * r1 * k, c + Math.sin(a + d) * r1 * k); g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 0.08 * k;
     g.strokeRect(0.6 * k, 0.6 * k, w - 1.2 * k, h - 1.2 * k);
   });
   const deckTop = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), new THREE.MeshBasicMaterial({ map: marks, transparent: true, depthWrite: false, toneMapped: false }));
   deckTop.rotation.x = -Math.PI / 2;
   deckTop.position.y = TOP + 0.015;
   scene.add(deckTop);
-  // The lift, painted with a taegeuk where the show's design has one (S.korean): the red and
+  // The lift, painted with a taegeuk where the show's design has one (S.flag): the red and
   // blue swirl of the Korean flag, which the ARIRANG stage floor takes up.
   const liftSide = new THREE.MeshStandardMaterial({ color: '#1b1a24', roughness: 0.25, metalness: 0.3 });
-  const liftTop = S.korean ? new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, map: canvasTex(1024, 1024, (g, w) => {
+  const liftTop = S.flag ? new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(1024, 1024, (g, w) => {
     const c = w / 2, r = w / 2 - 4;
     g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, w);
     g.fillStyle = '#c60c30'; g.beginPath(); g.arc(c, c, r, Math.PI, 0); g.fill();
@@ -3277,7 +3421,10 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
     g.strokeStyle = '#f4f1ea'; g.lineWidth = 10; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
   }) }) : liftSide;
   const lift = add(new THREE.Mesh(new THREE.CylinderGeometry(S.lift, S.lift, 0.3, 64), [liftSide, liftTop, liftSide]));
-  if (S.korean) lift.rotation.y = -Math.PI / 4;
+  if (S.flag) {
+    lift.rotation.y = -Math.PI / 4;
+    for (const c of 'rgb') ctx.mood(liftTop.color, c, 0.45, 0.8);
+  }
   lift.position.y = TOP + 0.05;
   const liftRim = new THREE.Mesh(new THREE.TorusGeometry(S.lift, 0.06, 6, 96), tint);
   liftRim.rotation.x = Math.PI / 2;
@@ -3286,6 +3433,13 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
 
   // The X's four arms, from the middle of the body out to their tips, with steps down at each
   // tip, lit edges, light strips along their sides and barriers along both sides.
+  const strips = [], studs = [], walls = [], runway = [];
+  // A stretch of LED fascia, its texture running in metres along it.
+  const wall = (len, h, x, y, z, ry) => {
+    const g = new THREE.PlaneGeometry(len, h), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len);
+    walls.push(g.rotateY(ry).translate(x, y, z));
+  };
   const rail = (len, x, z, ry) => { const b = new THREE.Mesh(crowdBarrier(len), steel); b.position.set(x, 0, z); b.rotation.y = ry; scene.add(b); };
   for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const tx = A.tip[0] * sx, tz = A.tip[1] * sz, L = Math.hypot(tx, tz);
@@ -3293,40 +3447,28 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
     const arm = add(new THREE.Mesh(new THREE.BoxGeometry(A.w, TOP, L), deckMat));
     arm.position.set(tx / 2, TOP / 2, tz / 2);
     arm.rotation.y = ry;
-    // LED panels down the arm: chevrons pointing out to the tip, lit on the night.
-    const chev = canvasTex(256, 512, (g, w, h) => {
-      g.fillStyle = '#0d0d12'; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#ffffff'; g.lineWidth = 18; g.lineJoin = 'miter';
-      for (let k = 0; k < 4; k++) { const y = h * (0.2 + k * 0.2); g.beginPath(); g.moveTo(w * 0.12, y + h * 0.08); g.lineTo(w / 2, y - h * 0.04); g.lineTo(w * 0.88, y + h * 0.08); g.stroke(); }
-    }, { repeat: [1, Math.round(L / 5)] });
-    const ledMat = new THREE.MeshBasicMaterial({ map: chev, color: theme.glow || '#9d7bff', toneMapped: false });
-    ctx.mood(ledMat.color, 'r', ledMat.color.r * 0.35, ledMat.color.r);
-    ctx.mood(ledMat.color, 'g', ledMat.color.g * 0.35, ledMat.color.g);
-    ctx.mood(ledMat.color, 'b', ledMat.color.b * 0.35, ledMat.color.b);
-    const led = new THREE.Mesh(new THREE.PlaneGeometry(A.w * 0.42, L * 0.5), ledMat);
-    led.rotation.order = 'YXZ';
-    led.rotation.set(-Math.PI / 2, ry + Math.PI, 0);
-    led.position.set(tx * 0.66, TOP + 0.012, tz * 0.66);
-    scene.add(led);
+    // LED panels down the arm: chevrons running out to the tip, lit on the night.
+    const led = new THREE.PlaneGeometry(A.w * 0.62, L * 0.5);
+    led.rotateX(-Math.PI / 2).rotateY(ry + Math.PI).translate(tx * 0.62, TOP + 0.012, tz * 0.62);
+    runway.push(led);
     // Where the arm leaves the square body: its edges and barriers start there.
     const t0 = (H + 0.3) / Math.max(Math.abs(ux), Math.abs(uz)) / L, len = L * (1 - t0), mid = (t0 + 1) / 2;
     for (const side of [-1, 1]) {
       const ox = px * side * A.w / 2, oz = pz * side * A.w / 2;
-      const e = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, len), glowMat);
-      e.position.set(tx * mid + ox, TOP + 0.02, tz * mid + oz);
-      e.rotation.y = ry;
-      scene.add(e);
-      const lights = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, len), tint);
-      lights.position.set(tx * mid + ox * 1.003, TOP - 0.3, tz * mid + oz * 1.003);
-      lights.rotation.y = ry;
-      scene.add(lights);
+      // A bright strip along the edge, tread lights inside it, and the LED wall below.
+      strips.push(new THREE.BoxGeometry(0.16, 0.06, len).rotateY(ry).translate(tx * mid + ox * 0.97, TOP + 0.02, tz * mid + oz * 0.97));
+      wall(len, 1.5, tx * mid + ox * 1.01, TOP - 0.85, tz * mid + oz * 1.01, ry + Math.PI / 2);
+      for (let d = 1.5; d < len - 1; d += 3) {
+        const f = t0 + d / L;
+        studs.push(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 8).translate(tx * f + ox * 0.8, TOP + 0.02, tz * f + oz * 0.8));
+      }
       const off = A.w / 2 + 1.0;
       rail(len - 1.5, tx * mid + px * side * off, tz * mid + pz * side * off, ry + Math.PI / 2);
     }
     edge(A.w, tx, tz, ry + Math.PI / 2);
     // On the arm's last stretch: the flag's trigram for this corner, or a lit ring.
     const at = 0.86, mx = tx * at, mz = tz * at, size = A.w * 0.8;
-    if (S.korean) {
+    if (S.flag) {
       // geon (three whole bars), gon (three broken), gam (broken, whole, broken), ri (whole,
       // broken, whole), each on the corner where the flag carries it.
       const tri = { '-1,-1': [1, 1, 1], '1,1': [0, 0, 0], '1,-1': [0, 1, 0], '-1,1': [1, 0, 1] }[`${sx},${sz}`];
@@ -3363,6 +3505,38 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
       step.rotation.y = ry;
     }
   }
+  // The body's own four LED walls, and everything lit so far in one draw a material.
+  for (const [x, z, ry] of [[0, H + 0.03, 0], [0, -H - 0.03, Math.PI], [H + 0.03, 0, Math.PI / 2], [-H - 0.03, 0, -Math.PI / 2]]) wall(H * 2, 1.75, x, TOP - 0.92, z, ry);
+  const ribbons = ribbonMaterial([lit, '#ffb84a', '#ffffff']);
+  ctx.mood(ribbons.uniforms.uLevel, 'value', 0.45, 1.05);
+  const chev = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#0b0b0f'; g.fillRect(0, 0, w, h);
+    g.lineJoin = 'miter';
+    for (const [y, width, style] of [[0.62, 30, '#ffffff'], [0.86, 12, lit]]) {
+      g.strokeStyle = style; g.lineWidth = width;
+      g.beginPath(); g.moveTo(w * 0.06, h * y); g.lineTo(w / 2, h * (y - 0.3)); g.lineTo(w * 0.94, h * y); g.stroke();
+    }
+  }, { repeat: [1, Math.round(Math.hypot(...A.tip) / 5)] });
+  const chevMat = new THREE.MeshBasicMaterial({ map: chev, toneMapped: false });
+  for (const c of 'rgb') ctx.mood(chevMat.color, c, 0.35, 0.8);
+  scene.add(new THREE.Mesh(mergeGeometries(walls), ribbons), new THREE.Mesh(mergeGeometries(runway), chevMat), new THREE.Mesh(merge(strips), glowMat), new THREE.Mesh(merge(studs), tint));
+  ctx.onTick(t => { ribbons.uniforms.uTime.value = t; chev.offset.y = -(t * 0.35) % 1; });
+  // On the ground between the body and its barrier, a row of subs a side; on the deck's edge
+  // the monitor wedges and, between them, the flame units.
+  const subs = [], wedges = [], jets = [];
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, on = i % 2 ? [-3.6, 0, 3.6] : [-9, -3, 3, 9];
+    const at = (u, d, y) => new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * d + Math.cos(a) * u, y, Math.cos(a) * d - Math.sin(a) * u);
+    for (let k = -2; k <= 2; k++) subs.push(at(k * 1.35, H + 0.45, 0.3));
+    for (const u of i % 2 ? [-1.8, 1.8] : [-6, 0, 6]) wedges.push(at(u, H - 0.45, TOP + 0.02));
+    for (const u of on) jets.push(at(u, H - 0.3, TOP));
+  }
+  const kit = (geo, list) => { const m = new THREE.InstancedMesh(geo, mats.matteBlack(), list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); scene.add(m); };
+  kit(new THREE.BoxGeometry(1.25, 0.6, 0.7), subs);
+  const wedge = new THREE.CylinderGeometry(0.34, 0.34, 0.75, 3).rotateZ(Math.PI / 2);
+  kit(wedge.translate(0, 0.17, 0), wedges);
+  kit(box(0.34, 0.24, 0.34, 0, 0.12, 0), jets);
+  stageFlames(ctx, jets.map(m => [m.elements[12], m.elements[14]]), TOP + 0.24);
   // Barriers along the body's four sides, between the arms.
   const sideLen = 2 * (H - A.w / 2 - 1.2);
   for (const [x, z, ry] of [[0, H + 1.0, 0], [0, -H - 1.0, 0], [H + 1.0, 0, Math.PI / 2], [-H - 1.0, 0, Math.PI / 2]]) rail(sideLen, x, z, ry);
@@ -3403,18 +3577,21 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   const im = new THREE.InstancedMesh(head, mats.matteBlack(), heads.length);
   heads.forEach((mtx, i) => im.setMatrixAt(i, mtx));
   scene.add(im);
-  // Line arrays: one in the middle of each side, one off each corner over the runway.
+  // The big screens round the roof, and line arrays: a pair hung outside each corner gantry.
+  const corner = stageScreens(ctx, S, { screen, steel, led: { white: glowMat, tint }, roof: ROOF });
   const cab = new THREE.BoxGeometry(1.4, 0.48, 1.0);
   const hang = [];
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2, r = i % 2 ? R * Math.SQRT2 - 1.5 : R + 0.9;
-    for (let k = 0; k < 12; k++) {
-      const out = Math.pow(k / 11, 2) * 0.7;
-      const m = new THREE.Matrix4().compose(
-        new THREE.Vector3(Math.sin(a) * (r + out), ROOF - 2 - k * 0.5, Math.cos(a) * (r + out)),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.pow(k / 11, 2) * 0.5, a, 0, 'YXZ')),
-        new THREE.Vector3(1, 1, 1));
-      hang.push(m);
+  for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+    const mid = Math.atan2(corner[0] * sx, corner[1] * sz);
+    for (const turn of [-1, 1]) {
+      const a = mid + turn * 0.5, x0 = corner[0] * sx + Math.sin(mid) * 1.9 + Math.cos(mid) * turn * 1.2, z0 = corner[1] * sz + Math.cos(mid) * 1.9 - Math.sin(mid) * turn * 1.2;
+      for (let k = 0; k < 14; k++) {
+        const out = Math.pow(k / 13, 2) * 0.7;
+        hang.push(new THREE.Matrix4().compose(
+          new THREE.Vector3(x0 + Math.sin(a) * out, ROOF - 1 - k * 0.5, z0 + Math.cos(a) * out),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.pow(k / 13, 2) * 0.5, a, 0, 'YXZ')),
+          new THREE.Vector3(1, 1, 1)));
+      }
     }
   }
   const arrays = new THREE.InstancedMesh(cab, mats.matteBlack(), hang.length);
@@ -3424,18 +3601,18 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
 
   if (S.korean) pavilion(ctx, S, R, ROOF);
 
-  // The screen cube under the roof.
-  const cube = new THREE.Group();
-  for (let i = 0; i < 4; i++) {
-    const sc = screen(12, 6.8, 80);
-    const a = (i / 4) * Math.PI * 2;
-    sc.position.set(Math.sin(a) * 6.05, 0, Math.cos(a) * 6.05);
-    sc.rotation.y = a;
-    cube.add(sc);
+  // Under the roof a round truss over the lift, lit on both edges, with lamps looking in.
+  const halo = new THREE.Group(), HR = S.lift + 0.8;
+  for (const [r, y, mat, w] of [[HR, 0, steel, 0.16], [HR + 0.55, 0, steel, 0.1], [HR + 0.28, -0.2, glowMat, 0.09], [HR - 0.3, 0.2, tint, 0.07]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, w, 6, 72).rotateX(Math.PI / 2), mat);
+    ring.position.y = y;
+    halo.add(ring);
   }
-  cube.add(new THREE.Mesh(new THREE.BoxGeometry(12, 7.2, 12), mats.matteBlack()));
-  cube.position.y = ROOF - 7;
-  scene.add(cube);
+  const eyes = new THREE.InstancedMesh(head, mats.matteBlack(), 16);
+  for (let i = 0; i < 16; i++) eyes.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.sin(i / 8 * Math.PI) * HR, -0.2, Math.cos(i / 8 * Math.PI) * HR));
+  halo.add(eyes);
+  halo.position.y = ROOF - 4;
+  scene.add(halo);
 
   // FOH desks on the field, as on the plan: a covered riser with the consoles under it.
   for (const [fx, fz] of S.foh || []) {
@@ -3478,7 +3655,7 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   glow.position.set(0, 14, 0);
   ctx.mood(glow, 'intensity', 0, 420);
   scene.add(glow);
-  return cube;
+  return halo;
 }
 
 const planFont = (px, wt = 800) => `${wt} ${px}px "Inter", "Helvetica Neue", Arial, sans-serif`;
