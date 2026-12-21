@@ -3762,6 +3762,7 @@ function floorDressing(ctx, venue, { stage, foh, steel, gates = 2, lane = 3 }) {
   ctx.mood(mat, 'opacity', 1, 0);
   ctx.mood(mat, 'emissiveIntensity', 0.55, 0);
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(PU1 - PU0, PV1 - PV0), mat);
+  ctx.onTick(() => { plan.visible = mat.opacity > 0.01; });
   plan.rotation.order = 'YXZ';
   // Local x is u; the canvas's top (local +y before the turn) is towards the stage.
   plan.rotation.set(-Math.PI / 2, Math.atan2(fx, fz), 0);
@@ -3850,6 +3851,7 @@ function fieldPlan(ctx, S, steel) {
   ctx.mood(mat, 'opacity', 1, 0);
   ctx.mood(mat, 'emissiveIntensity', 0.55, 0);
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(DX * 2, DZ * 2), mat);
+  ctx.onTick(() => { plan.visible = mat.opacity > 0.01; });
   plan.rotation.x = -Math.PI / 2;
   plan.position.y = 0.05;
   plan.receiveShadow = true;
