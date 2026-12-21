@@ -68,7 +68,7 @@ const HITS = {
   'evt-gnr-jakarta': ['Welcome to the Jungle', "Sweet Child o' Mine", 'November Rain', 'Paradise City', "Knockin' on Heaven's Door", 'Patience', "Don't Cry", 'Live and Let Die', 'Civil War'],
   'evt-5sos-jakarta': ['She Looks So Perfect', 'Youngblood', 'Amnesia', "Don't Stop", 'Teeth', 'Easier', 'Jet Black Heart', 'Ghost of You', 'Good Girls'],
   'evt-nflying-jakarta': ['Rooftop', 'Blue Moon', 'Moonshot', 'Songbird', 'Oh really.', 'GOOD BAM', 'Up All Night'],
-  bigbang: ['Fantastic Baby', 'Haru Haru', 'BANG BANG BANG', 'Bang Bang Bang', 'Lies', 'Loser', 'Bae Bae', 'Blue', 'Tonight', 'Sober', 'We Like 2 Party', 'LAST FAREWELL', 'Sunset Glow'],
+  bigbang: ['Fantastic Baby', 'Haru Haru', 'Bang Bang Bang', 'Lies', 'Loser', 'Bae Bae', 'Blue', 'Tonight', 'Sober', 'We Like 2 Party', 'LAST FAREWELL', 'Sunset Glow'],
   'evt-enhypen-jakarta': ['Drunk-Dazed', 'Bite Me', 'Fate', 'Given-Taken', 'Polaroid Love', 'Bills', 'Criminal Love', 'Blockbuster', 'No Doubt', 'XO (Only If You Say Yes)'],
   'evt-maroon5-jakarta': ['This Love', 'She Will Be Loved', 'Moves Like Jagger', 'Payphone', 'Sugar', 'Girls Like You', 'Memories', 'Animals', 'One More Night', 'Maps'],
   'evt-thescript-jakarta': ['The Man Who Can\'t Be Moved', 'Hall of Fame', 'Breakeven', 'Superheroes', 'For the First Time', 'Nothing'],
