@@ -528,13 +528,14 @@ export function crowdMaterial(share = null, { dot = false, spot = false } = {}) 
           float side = clamp(dot(normal, uRimDir) * 0.9 + 0.25, 0.0, 1.0);
           totalEmissiveRadiance += uRimCol * fr * side * uLive * vRimK * vAO * 0.9;
           #ifdef BAND_SPOT
-          totalEmissiveRadiance += diffuseColor.rgb * uLive * (0.45 + 0.75 * face) + vec3(1.0, 0.95, 0.9) * fr * uLive * 0.35;
+          // Black stage clothes still catch the light: a floor under the darkest colours, and a bright edge.
+          totalEmissiveRadiance += (diffuseColor.rgb * 1.3 + vec3(0.03, 0.028, 0.032)) * uLive * (0.5 + 1.1 * face) + vec3(1.0, 0.95, 0.9) * fr * uLive * 0.6;
           #endif
           totalEmissiveRadiance *= 1.0 - 0.85 * uPickOn * (1.0 - vPicked);
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-11-dot' : spot ? 'atv-crowd-11-spot' : 'atv-crowd-11');
+  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-12-dot' : spot ? 'atv-crowd-12-spot' : 'atv-crowd-12');
   return mat;
 }
 
@@ -1119,6 +1120,39 @@ export function walkAt(R, t) {
   return { d: lap + L + S[0], step: 0, stopped: true };
 }
 
+// Follow spots on the acts of a 360 stage: a soft beam from the rig and the pool it leaves on the
+// deck round each one, so they are found from the furthest seat. One draw for all of them.
+const FOLLOW_H = 18;
+function followSpots(n, uLive, drop) {
+  const cone = new THREE.CylinderGeometry(0.35, 1.7, FOLLOW_H, 20, 1, true).translate(0, FOLLOW_H / 2 - drop, 0).toNonIndexed();
+  const pool = new THREE.CircleGeometry(2.3, 28).rotateX(-Math.PI / 2).translate(0, 0.02 - drop, 0).toNonIndexed();
+  const geo = new THREE.BufferGeometry(), nc = cone.attributes.position.count, np = pool.attributes.position.count;
+  for (const [k, size] of [['position', 3], ['normal', 3]]) {
+    const a = new Float32Array((nc + np) * size);
+    a.set(cone.attributes[k].array); a.set(pool.attributes[k].array, nc * size);
+    geo.setAttribute(k, new THREE.BufferAttribute(a, size));
+  }
+  geo.setAttribute('aPool', new THREE.BufferAttribute(new Float32Array(nc + np).fill(1, nc), 1));
+  cone.dispose(); pool.dispose();
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uLive }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `attribute float aPool; varying float vPool, vEdge, vY, vR;
+      void main(){ vPool = aPool; vY = clamp(position.y, 0.0, 99.0) / ${FOLLOW_H.toFixed(1)}; vR = length(position.xz) / 2.3;
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vEdge = abs(dot(normalize(normalMatrix * normal), normalize(mv.xyz)));
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uLive; varying float vPool, vEdge, vY, vR;
+      void main(){ float beam = vEdge * vEdge * (0.07 + 0.16 * vY);
+        float pool = pow(1.0 - clamp(vR, 0.0, 1.0), 1.3) * 0.6;
+        gl_FragColor = vec4(vec3(1.0, 0.95, 0.86) * mix(beam, pool, vPool) * smoothstep(0.3, 1.0, uLive), 1.0); }`,
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, n);
+  mesh.frustumCulled = false;
+  mesh.userData.noShadow = true;
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
 export class Band {
   constructor(scene, material, lineup, { y = 1.8, front = -34, riserY = 2.4, riserZ = -44, risers = false, spread = 1, deckHalf = null, deckDepth = null, runway = null, runwayDy = 0, round = null, rnd = Math.random } = {}) {
     this.scene = scene;
@@ -1178,6 +1212,7 @@ export class Band {
       mesh.instanceMatrix.needsUpdate = true;
       this.mesh = mesh;
       this.group.add(mesh);
+      if (this.round) { this.follow = followSpots(n, material.userData.crowd.uLive, spots[0].y - y); this.group.add(this.follow); this._follow(); }
     });
   }
 
@@ -1258,11 +1293,23 @@ export class Band {
     });
     mesh.instanceMatrix.needsUpdate = true;
     look.needsUpdate = true;
+    this._follow();
   }
 
   // Everyone back on their own spot, standing still.
   // Off the front edge of an end stage, out on its runway: that deck's height.
   _runwayY(z) { return this.runwayDy && z > (this.front ?? 0) + 0.05 ? this.runwayDy : 0; }
+
+  // The follow spots on where everyone stands now.
+  _follow() {
+    if (!this.follow) return;
+    const from = this.mesh.instanceMatrix.array, to = this.follow.instanceMatrix.array;
+    for (let i = 0; i < from.length; i += 16) {
+      to[i] = to[i + 5] = to[i + 10] = to[i + 15] = 1;
+      for (let k = 12; k < 15; k++) to[i + k] = from[i + k];
+    }
+    this.follow.instanceMatrix.needsUpdate = true;
+  }
 
   _home() {
     const mesh = this.mesh;
@@ -1277,6 +1324,7 @@ export class Band {
     }
     mesh.instanceMatrix.needsUpdate = true;
     look.needsUpdate = true;
+    this._follow();
   }
 
   // A 360 stage (BTS): the line-up in a ring round the lift, facing out.
@@ -1378,6 +1426,8 @@ export class Band {
   dispose() {
     this.disposed = true;
     this.mesh?.geometry.dispose();
+    this.follow?.geometry.dispose();
+    this.follow?.material.dispose();
     this.scene.remove(this.group);
   }
 }

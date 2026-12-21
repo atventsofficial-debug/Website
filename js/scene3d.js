@@ -537,6 +537,21 @@ export class SeatScene {
     return v.done;
   }
 
+  // A phone or laptop saving its battery refreshes the page 30 times a second whatever is drawn.
+  // An even 30 is taken as that limit (ms per refresh, else 0), not as a slow device, so the
+  // picture stays sharp. One that really is slow turns uneven or slower with the next step up,
+  // and goes back down as before.
+  _heldPace(now) {
+    const h = this._held ||= { t: now, gaps: [], pace: 0, seen: false };
+    h.gaps.push(now - h.t); h.t = now;
+    if (h.gaps.length < 40) return h.pace;
+    const g = h.gaps.sort((a, b) => a - b);
+    h.pace = g[4] >= 30 && g[35] <= 37 ? 1000 / 30 : 0;
+    h.gaps = [];
+    if (h.pace && !h.seen) { h.seen = true; this._sharpViews = null; this._sharpRun = null; }
+    return h.pace;
+  }
+
   // From above, once this device's moving pace is known and is short of full sharpness: true
   // while the camera has been still for a moment.
   _rests(now) {
@@ -1908,12 +1923,14 @@ export class SeatScene {
     this._backdrop(document.documentElement.classList.contains('has-buy'));
     // Skip display refreshes beyond the frame-rate cap (120 Hz screens, the 30 fps hero).
     let gap = this.frameGap;
+    const held = this._heldPace(now);
     if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
     const resting = this._rests(now);
     if (resting !== !!this.resting) { this.resting = resting; this._sharpRun = null; }
     if (resting) gap = Math.max(gap, 1000 / REST_FPS);
     if (now - this.lastFrame < gap - 4) return;
     this.screenVideo?.run(!this.backdrop);
+    gap = Math.max(gap, held);
     const settled = this._sharpen(now - this.lastFrame, gap);
     this.screenVideo?.tick(now - this.lastFrame, !!this.anim || !!this.backdrop || !settled, gap);
     // Behind the popup, once the camera has come to rest, the blurred venue stops drawing
