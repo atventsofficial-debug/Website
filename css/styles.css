@@ -4022,3 +4022,27 @@ html.has-buy { overflow: hidden; }
 .free-list svg { flex: none; width: 16px; height: 16px; color: var(--coral); }
 .unlock-form.is-free :is(#uf-to-head, #uf-sso, #uf-or, #uf-who, #uf-details) { display: none !important; }
 .buy-modal.is-free .buy-steps li:nth-child(2) { display: none; }
+
+/* What to bring (js/packing.js): the promoter's rules as a checklist on the event page. */
+.pack { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); }
+.pack-col { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s6); border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
+.pack-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pack-col li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; color: rgba(244, 240, 238, 0.86); }
+.pack-count { color: var(--muted); font-size: 13px; }
+.pack-count b { color: var(--text); }
+.pack-item { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; width: 100%; }
+.pack-item input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pack-item i { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; border: 1.5px solid var(--line-2, rgba(255,255,255,.2)); transition: background .15s, border-color .15s; position: relative; }
+.pack-item input:checked + i { background: var(--coral); border-color: var(--coral); }
+.pack-item input:checked + i::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pack-item input:focus-visible + i { outline: 2px solid var(--coral); outline-offset: 2px; }
+.pack-item input:checked ~ span { color: var(--muted); text-decoration: line-through; }
+.pack-item span { display: flex; flex-direction: column; gap: 2px; }
+.pack-item small { color: var(--muted); font-size: 13px; text-decoration: none; }
+.pack-banned li > i { flex: none; width: 14px; height: 2px; margin-top: 10px; background: var(--coral); border-radius: 2px; }
+.pack-inside li::before, .pack-tips li::before { content: ""; flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: var(--muted); }
+.pack-tips-h { margin-top: var(--s2); }
+.pack-reset { align-self: flex-start; margin-top: auto; }
+.pack-src { margin-top: var(--s4); color: var(--muted); font-size: 12.5px; }
+.pack-src a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 980px) { .pack { grid-template-columns: minmax(0, 1fr); } .pack-col { padding: var(--s5); } }
