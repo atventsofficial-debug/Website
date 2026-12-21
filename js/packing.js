@@ -57,11 +57,54 @@ const BTS_IME = {
   tips: ['Come early', 'Eat at the F&B area before the show', 'Go to the toilet before it starts', 'Drink plenty of water'],
 };
 
-// Which concert has which rules.
+// Every other event, until its promoter posts its own rules: what Jakarta venues and promoters
+// commonly ask, with no promoter named. A K-pop night adds the light stick.
+const GENERAL = {
+  general: true,
+  bring: [
+    ['ticket', 'Ticket or wristband', 'Shown at the gate before you go in'],
+    ['id', 'ID card', 'Name to match the ticket'],
+    ['wallet', 'Wallet'],
+    ['phone', 'Phone'],
+    ['power', 'Power bank'],
+    ['mask', 'Mask'],
+    ['wipes', 'Wet wipes and hand sanitizer'],
+    ['deo', 'Deodorant'],
+  ],
+  banned: [
+    ['food', 'Food and drink from outside'],
+    ['bag', 'Large bags and suitcases'],
+    ['umbrella', 'Umbrellas and long objects'],
+    ['camera', 'Professional cameras'],
+    ['selfie', 'Selfie sticks and tripods'],
+    ['drone', 'Drones'],
+    ['torch', 'Laser pointers'],
+    ['knife', 'Weapons and sharp objects'],
+    ['alcohol', 'Drugs and alcohol'],
+    ['smoke', 'Cigarettes and vapes'],
+    ['pet', 'Pets'],
+  ],
+  inside: [
+    'Keep your ticket or wristband on you until you leave.',
+    'Do not throw anything at the stage.',
+    'Do not stand on the seats.',
+    'Follow the crew and security at the gates and in the stands.',
+  ],
+  tips: ['Come early', 'Go to the toilet before it starts', 'Drink plenty of water'],
+};
+const STICK = ['stick', 'Official light stick and spare batteries'];
+const lists = new Map();
+
+// Which event has which rules: the promoter's own where we have them, else the general list.
 export function packFor(e) {
-  if (!e) return null;
+  if (!e?.id) return null;
   if (/^evt-bts-arirang-/.test(e.id)) return BTS_IME;
-  return e.packing || null;
+  if (e.packing) return e.packing;
+  if (lists.has(e.id)) return lists.get(e.id);
+  if (!e.title) return null;
+  const p = e.style === 'kpop' ? { ...GENERAL, bring: [...GENERAL.bring.slice(0, 4), STICK, ...GENERAL.bring.slice(4)] } : GENERAL;
+  lists.set(e.id, p);
+  return p;
 }
 
 function ticks(id) {
@@ -104,7 +147,9 @@ export function packHtml(e, { rules = true } = {}) {
     <ul class="pack-out">${p.banned.map(([k, t]) => `<li><span class="pack-art">${packPic(k)}<i aria-hidden="true"></i></span>${words(t)}</li>`).join('')}</ul>
     ${rules ? `<details class="pack-notes"><summary><span>Inside the venue</span><b>${p.inside.length}</b></summary><ul>${p.inside.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       ${p.tips?.length ? `<p class="pack-tips-h">Good to know</p><ul>${p.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>` : ''}
-    <p class="pack-src"><span>Based on the rules ${esc(p.promoter)} published, checked ${esc(p.checked)}. The promoter's own posts have the last word.</span> <span>Sources:</span> ${p.sources.map(([n2, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n2)}</a>`).join(', ')}</p>
+    <p class="pack-src">${p.general
+      ? `<span>A general list from the rules Jakarta venues and promoters usually set. The promoter has not posted its own yet; when it does, this list follows it.</span>`
+      : `<span>Based on the rules ${esc(p.promoter)} published, checked ${esc(p.checked)}. The promoter's own posts have the last word.</span> <span>Sources:</span> ${p.sources.map(([n2, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n2)}</a>`).join(', ')}`}</p>
   </div>`;
 }
 
