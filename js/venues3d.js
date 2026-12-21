@@ -2520,7 +2520,7 @@ function gbkStadium(ctx, venue, brand, show) {
   const lines = [];
   for (let k = 0; k <= 8; k++) { const r = track.r0 + k * (track.r1 - track.r0) / 8; lines.push(trackRing(track.half, r - 0.03, r + 0.03, 32)); }
   add(mergeGeometries(lines), below(new THREE.MeshStandardMaterial({ color: '#f1efe9', roughness: 0.9 }), 2)).position.y = 0.02;
-  add(trackDisc(track.half, track.r0), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 4)).position.y = 0.006;
+  add(trackDisc(track.half, track.r0), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 3)).position.y = 0.006;
 
   // The lower tier: the wall at its front with an LED band, and the raker its treads stand on.
   openBand(lf - 0.06, 0, lower.baseY + 0.7, white, gh);
@@ -2540,6 +2540,22 @@ function gbkStadium(ctx, venue, brand, show) {
     a.forEach(([f0, t0], n) => rake.push(slopeStrip(ring(o0), rakeAt(o0), f0, t0, ring(o1), rakeAt(o1), ...b[n])));
   }
   add(mergeGeometries(rake), concrete);
+  // Stands nobody sells (behind an end stage, straight opposite it): black covers over the rows,
+  // the gates in them left open.
+  if (venue.closed) {
+    const cover = new THREE.MeshStandardMaterial({ color: '#121315', roughness: 0.92, side: THREE.DoubleSide });
+    const [low, high] = venue.closed, sheets = [], at = off => rakeAt(off) + 0.95, TAU = Math.PI * 2;
+    const both = ([a0, a1], c0, c1) => [-TAU, 0, TAU].map(d => [Math.max(a0, c0 + d), Math.min(a1, c1 + d)]).filter(([a, b]) => b - a > 0.004);
+    for (const [c0, c1] of low) {
+      sheets.push(slopeStrip(ring(gd), at(gd), c0, c1, ring(lb), at(lb), c0, c1));
+      for (let k = 0; k < STRIPS; k++) {
+        const o0 = lf + (gd - lf) * k / STRIPS, o1 = lf + (gd - lf) * (k + 1) / STRIPS, a = between(o0, gh), b = between(o1, gh);
+        a.forEach((r, n) => { const f = both(r, c0, c1), g = both(b[n], c0, c1); f.forEach((q, i) => g[i] && sheets.push(slopeStrip(ring(o0), at(o0), ...q, ring(o1), at(o1), ...g[i]))); });
+      }
+    }
+    for (const [c0, c1] of high) sheets.push(slopeStrip(ring(uf), upper.baseY + 0.05, c0, c1, ring(ub), ut + 0.05, c0, c1));
+    add(mergeGeometries(sheets), cover);
+  }
   gbkGates(ctx, gates, { gh, gd, way, clear, out: wall, top: off => rakeAt(off) + 0.95, concrete, shade, white });
   // Behind its last row, the wall up to the upper tier's underside, where the concourse is.
   band(lb + 0.05, lt - 0.9, underAt(lb) + 0.05, shade);
@@ -3053,6 +3069,7 @@ function stadiumShow(ctx, venue, brand) {
   if (floor?.length) {
     cx0 = Math.min(...floor.map(s => s.x)) - 2; cx1 = Math.max(...floor.map(s => s.x)) + 2;
     cz = Math.max(...floor.map(s => Math.abs(s.z))) + 2;
+    if (venue.gbk && venue.show === 'end') cx0 = stageX - 18;   // under the stage too: GBK's field is grass
   }
   const cover = new THREE.Mesh(new THREE.PlaneGeometry(cx1 - cx0, cz * 2), deckMat);
   cover.rotation.x = -Math.PI / 2;

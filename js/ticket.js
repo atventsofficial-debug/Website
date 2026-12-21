@@ -139,7 +139,7 @@ function matchNum(row, typed, chair) {
 }
 
 // The model seat nearest the ticket, in its category: `venue` has `seats` (layouts.js) and
-// maybe `ticket`, how the venue's tickets read (row ranges, a chair's width). A
+// maybe `ticket`, how the venue's tickets read (row ranges, a chair's width, or one per category). A
 // standing area puts the fan in its middle. Null only when the category has no seats.
 export function matchSeat(venue, cat, t) {
   const inCat = (venue?.seats || []).filter(s => s.cat === cat);
@@ -161,5 +161,6 @@ export function matchSeat(venue, cat, t) {
   const rows = [...new Set(pool.map(s => s.row))].sort((a, b) => rowIndex(a) - rowIndex(b) || natural(a, b));
   const range = spec?.rows?.[sec.sec] || spec?.rows?.[cat] || null;
   const row = matchRow(rows, c.row, range);
-  return matchNum(pool.filter(s => s.row === row), c.num, spec?.seatWidth || 0);
+  const chair = spec?.seatWidth;
+  return matchNum(pool.filter(s => s.row === row), c.num, (typeof chair === 'object' ? chair?.[cat] : chair) || 0);
 }
