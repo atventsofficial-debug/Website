@@ -17,7 +17,7 @@
 // would lose the title. A file that replaces another takes a new name, so a browser that has
 // the old one cached fetches it.
 export const IMAGES = {
-  'bts-arirang': { src: 'assets/events/bts-arirang-official.webp', alt: 'BTS World Tour ARIRANG poster', credit: 'Poster · BIGHIT MUSIC, via indonesia.travel', pos: '42% 40%', screen: '50% 75%', video: 'assets/events/bts-stage-loop-1.mp4' },
+  'bts-arirang': { src: 'assets/events/bts-arirang-official.webp', alt: 'BTS World Tour ARIRANG poster', credit: 'Poster · BIGHIT MUSIC, via indonesia.travel', pos: '42% 40%', screen: '50% 75%', video: 'assets/events/bts-stage-loop-2.mp4' },
   'bocelli-romanza': { w: 480, src: 'assets/events/bocelli-romanza.webp', alt: 'Andrea Bocelli Romanza 30th anniversary poster', credit: 'Poster · Shoemaker Live, via tiket.com', pos: '30% 50%', screen: '50% 55%' },
   'mcr-jakarta': { w: 480, src: 'assets/events/mcr-jakarta.webp', alt: 'My Chemical Romance Live in Jakarta poster', credit: 'Poster · Ravel Entertainment, via tiket.com', pos: '50% 30%', screen: '50% 0%' },
   'gnr-jakarta': { src: 'assets/events/gnr-jakarta-official.webp', alt: "Guns N' Roses Jakarta 2026 poster", credit: 'Poster · via indonesia.travel', pos: '30% 50%' },

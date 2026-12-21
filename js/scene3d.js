@@ -48,6 +48,7 @@ const treadBox = () => {
 // From a seat, people further out than about DOT_PX_SEAT pixels tall are dots: 16, not 10, so a
 // GBK seat on a phone draws about 2.6 million triangles a frame, not 3.9 million.
 const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 16;
+const SHARP = [1.6, 2];   // see _sharpen
 const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5, BACKDROP_CALM = 900;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
@@ -133,14 +134,14 @@ export class SeatScene {
     this.ready = false;
     this.running = false;
 
-    // Phones and tablets (also below): they draw through the lens and bloom passes from
-    // the first frame, which do not use the canvas's own antialiasing, so it would only cost
-    // graphics memory there.
+    // Phones and tablets (also below). Drawn through the lens and bloom passes (?quality=) they
+    // do not use the canvas's own antialiasing, so it would only cost graphics memory there; the
+    // light mode draws straight to the canvas and needs it for smooth edges.
     this.small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
     // The light mode (level 0 and the lighter geometry below): every device by default,
     // laptops and desktops too, so the 3D stays smooth. ?quality=medium or high asks for more.
     this.lite = quality === 'auto' || quality === 'low';
-    this.renderer = new THREE.WebGLRenderer({ antialias: !this.small, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.small || this.lite, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -487,6 +488,40 @@ export class SeatScene {
 
   // `gap`: the interval this frame aimed for (frame), so the slower pace of a still or
   // blurred scene is never taken for a slow device.
+  // The light mode starts at a modest resolution and takes more only while this device keeps its
+  // pace: SHARP steps up to the screen's own density (2 at most), one at a time, back down one as
+  // soon as frames get slower. What each view (from above, from a seat) can take is remembered.
+  // True once settled, so a video on the screens is timed on its own (screenvideo.js).
+  _sharpen(ms, gap) {
+    if (!this.lite || this.level !== 0 || !this.interactive) return true;
+    const base = Math.min(window.devicePixelRatio || 1, 1.25), top = Math.min(window.devicePixelRatio || 1, 2);
+    if (top <= base) return true;
+    if (this.anim || this.backdrop || this._liteRatio != null || this.pendingRatio) { this._sharpRun = null; return false; }
+    const views = this._sharpViews ||= {};
+    const v = views[this.mode] ||= { r: base, cap: top, done: false };
+    if (Math.abs(this.wantRatio - v.r) > 0.01) { this._setRatio(v.r); this._sharpRun = null; }
+    const run = this._sharpRun ||= { n: 0, sum: 0 };
+    if (++run.n <= 15) return v.done;
+    run.sum += Math.min(ms, 100);
+    const count = v.done ? 150 : 45;
+    if (run.n < 15 + count) return v.done;
+    const slow = run.sum / count / gap;
+    this._sharpRun = null;
+    const steps = SHARP.filter(x => x > base && x < top).concat(top);
+    // The first step is worth a few frames a second (it needs about 46, and is kept above 41);
+    // the steps past it only come free.
+    const first = steps[0];
+    if (slow > (v.r === first ? 1.45 : v.done ? 1.35 : 1.2) && v.r > base) {
+      v.r = [base, ...steps].filter(x => x < v.r).pop();
+      v.cap = v.r;
+      v.done = true;
+    } else if (!v.done) {
+      const next = steps.find(x => x > v.r && x <= v.cap);
+      if (next && slow <= (next === first ? 1.3 : 1.12)) v.r = next; else v.done = true;
+    }
+    return v.done;
+  }
+
   _watchPerf(dt, gap) {
     if (this.qualityMode !== 'auto' || this.level === 0 || this.anim || this.backdrop) return;
     const p = this.perf;
@@ -1851,7 +1886,8 @@ export class SeatScene {
     if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
     if (now - this.lastFrame < gap - 4) return;
     this.screenVideo?.run(!this.backdrop);
-    this.screenVideo?.tick(now - this.lastFrame, !!this.anim || !!this.backdrop);
+    const settled = this._sharpen(now - this.lastFrame, gap);
+    this.screenVideo?.tick(now - this.lastFrame, !!this.anim || !!this.backdrop || !settled);
     // Behind the popup, once the camera has come to rest, the blurred venue stops drawing
     // altogether: the last frame stays on screen, and the phone's main thread and graphics are
     // left to the form. Drawing on (even at BACKDROP_FPS) under a full-screen blur kept a phone

@@ -229,6 +229,8 @@ function screenMaterial({ a = '#1b1f2e', b = '#c9a27a', c = '#f2efe9', tex = nul
         }
         vec2 cell = fract(p * vec2(uPix * 1.8, uPix));
         float led = smoothstep(0.0, 0.18, cell.x) * smoothstep(1.0, 0.82, cell.x) * smoothstep(0.0, 0.18, cell.y) * smoothstep(1.0, 0.82, cell.y);
+        // Cells finer than a few pixels would break up into a moire: they melt into their average.
+        led = mix(0.72, led, smoothstep(0.45, 0.15, fwidth(p.y * uPix)));
         col *= 0.75 + 0.25 * led;
         col *= 0.96 + 0.04 * hash(floor(p * uPix) + floor(uTime * 8.0));
         gl_FragColor = vec4(col * uLevel, 1.0);

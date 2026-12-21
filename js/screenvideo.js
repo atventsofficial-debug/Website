@@ -13,7 +13,7 @@ const calm = () => {
   const c = navigator.connection;
   return tooSlow || !!c?.saveData || /2g|3g/.test(c?.effectiveType || '') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 };
-const WARM = 90, COUNT = 120;   // frames let go, then frames timed
+const WARM = 40, COUNT = 90;   // frames let go, then frames timed
 
 export class ScreenVideo {
   constructor(src, materials, level) {
@@ -77,6 +77,7 @@ export class ScreenVideo {
     // Smaller copies for the far seats and the view from above, or the picture shimmers there.
     t.generateMipmaps = true;
     t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.anisotropy = 4;
     this._set('uVid', t);
     // Without the final colour pass (level 0) the shader's own output goes straight to the screen.
     this._set('uVidG', this.level() ? 2.2 : 1.25);
