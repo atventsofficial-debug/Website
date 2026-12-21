@@ -208,9 +208,11 @@ function screenMaterial({ a = '#1b1f2e', b = '#c9a27a', c = '#f2efe9', tex = nul
       uTime: { value: 0 }, uLevel: { value: 1 },
       uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uC: { value: new THREE.Color(c) },
       uTex: { value: tex }, uHasTex: { value: tex ? 1 : 0 }, uPix: { value: pixel },
+      // Which part of uTex fills the screen (scale xy, offset zw): a video is cropped to cover.
+      uCrop: { value: new THREE.Vector4(1, 1, 0, 0) },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec2 vUv; uniform float uTime, uLevel, uHasTex, uPix; uniform vec3 uA, uB, uC; uniform sampler2D uTex;
+    fragmentShader: `varying vec2 vUv; uniform float uTime, uLevel, uHasTex, uPix; uniform vec3 uA, uB, uC; uniform sampler2D uTex; uniform vec4 uCrop;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       void main(){
         vec2 p = vUv;
@@ -218,7 +220,7 @@ function screenMaterial({ a = '#1b1f2e', b = '#c9a27a', c = '#f2efe9', tex = nul
         vec3 col = mix(uA, uB, g * 0.85);
         float streak = smoothstep(0.02, 0.0, abs(fract(p.y * 3.0 - uTime * 0.08) - 0.5) - 0.46);
         col += uC * streak * 0.25;
-        if (uHasTex > 0.5) { vec4 t = texture2D(uTex, p); col = mix(col, t.rgb, t.a); }
+        if (uHasTex > 0.5) { vec4 t = texture2D(uTex, p * uCrop.xy + uCrop.zw); col = mix(col, t.rgb, t.a); }
         vec2 cell = fract(p * vec2(uPix * 1.8, uPix));
         float led = smoothstep(0.0, 0.18, cell.x) * smoothstep(1.0, 0.82, cell.x) * smoothstep(0.0, 0.18, cell.y) * smoothstep(1.0, 0.82, cell.y);
         col *= 0.75 + 0.25 * led;

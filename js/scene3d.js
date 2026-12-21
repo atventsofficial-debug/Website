@@ -46,6 +46,12 @@ const treadBox = () => {
 // From a seat, people further out than about DOT_PX_SEAT pixels tall are dots: 16, not 10, so a
 // GBK seat on a phone draws about 2.6 million triangles a frame, not 3.9 million.
 const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 16;
+// A short muted loop from the show on the stage screens, where a concert has one. It loads
+// only after the venue is up and the page is idle, never on Save-Data or reduced motion, and
+// pauses whenever the page is hidden; until it plays the screens keep the poster.
+const SCREEN_VIDEO = id => (/^evt-bts-/.test(id || '') ? 'assets/video/bts-stage.mp4' : '');
+const VIDEO_ASPECT = 2;
+
 const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5, BACKDROP_CALM = 900;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
@@ -311,6 +317,7 @@ export class SeatScene {
     await this._compile();
     if (this.disposed || this.loadToken !== token) return false;
     this.cb.onMode?.('overview');
+    this._screenVideo(venue.meta?.id, token);
     return true;
   }
 
@@ -330,8 +337,63 @@ export class SeatScene {
     this.ready = true;
   }
 
+  _screenVideo(id, token) {
+    const src = SCREEN_VIDEO(id);
+    if (!src || !this.interactive) return;
+    if (navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const start = () => {
+      if (this.disposed || this.loadToken !== token || !this.scene) return;
+      const v = document.createElement('video');
+      Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' });
+      v.setAttribute('playsinline', '');
+      v.setAttribute('muted', '');
+      v.src = src;
+      const tex = new THREE.VideoTexture(v);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const vis = () => { if (document.hidden) v.pause(); else v.play().catch(() => {}); };
+      const swap = () => {
+        v.removeEventListener('playing', swap);
+        if (this.disposed || this.loadToken !== token || !this.scene) return;
+        const old = new Set();
+        this.scene.traverse(o => {
+          const u = o.material?.uniforms;
+          const aspect = u?.uTex?.value?.userData?.screen;
+          if (!aspect) return;
+          old.add(u.uTex.value);
+          u.uTex.value = tex;
+          u.uHasTex.value = 1;
+          // Cover the screen with the middle of the picture.
+          const k = aspect / VIDEO_ASPECT;
+          if (k > 1) u.uCrop.value.set(1, 1 / k, 0, (1 - 1 / k) / 2);
+          else u.uCrop.value.set(k, 1, (1 - k) / 2, 0);
+        });
+        old.forEach(t => t.dispose());
+      };
+      v.addEventListener('playing', swap);
+      document.addEventListener('visibilitychange', vis);
+      this._video = { v, tex, off: () => document.removeEventListener('visibilitychange', vis) };
+      vis();
+    };
+    const idle = window.requestIdleCallback || (f => setTimeout(f, 1));
+    setTimeout(() => idle(start, { timeout: 3000 }), 1500);
+  }
+
+  _stopVideo() {
+    if (!this._video) return;
+    const { v, tex, off } = this._video;
+    off();
+    v.pause();
+    v.removeAttribute('src');
+    v.load();
+    tex.dispose();
+    this._video = null;
+  }
+
   disposeScene() {
     if (!this.scene) return;
+    this._stopVideo();
     this.setRoute(null);
     this.scene.traverse(o => {
       if (o.isCSS2DObject) o.element.remove();
