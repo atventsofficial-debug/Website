@@ -1,5 +1,5 @@
-// What to bring (and leave at home): the promoter's own rules for a concert, as a checklist on
-// its event page. A fan ticks what is packed; the ticks stay in this browser (localStorage), one
+// What to bring (and leave at home): the promoter's own rules for a concert, as a checklist in
+// the 3D view, with a pass (packpanel.js). A fan ticks what is packed; the ticks stay in this browser (localStorage), one
 // list per concert. Each list names who set the rules and where they were read, so a fan can
 // check the source. Rules change: `checked` is the day they were last read.
 // What to bring is drawn first, one tag an item, what is not allowed below it, and the source in
@@ -77,7 +77,7 @@ const packPic = k => `<img src="assets/packing/${k}.webp" width="240" height="24
 // How each thing sits in the bag or the tray: a tilt of its own, so they look put down by hand.
 const TILT = [-7, 5, -4, 8, -9, 6, -5, 9, -8, 4, 7, -6, 5, -9, 6];
 
-// The list itself, used on the event page and in the 3D view (packpanel.js): the fan's bag, seen
+// The list itself, shown in the 3D view (packpanel.js): the fan's bag, seen
 // through, with every thing to bring in it (ticked, it gets a check and settles at its own tilt); the gate's barrier under it; and the tray at the bag check with what gets
 // taken off you there. Whose rules they are stands at the foot, in small print.
 export function packHtml(e, { rules = true } = {}) {
@@ -143,19 +143,4 @@ export function bindPacking(box) {
     saveTicks(id, new Set());
     paintTicks(id);
   });
-}
-
-// The section on the event page (#ev-pack). Hidden for a concert with no rules.
-export function renderPacking(box, e) {
-  if (!box) return;
-  const p = packFor(e);
-  box.hidden = !p;
-  if (!p) { box.innerHTML = ''; return; }
-  box.innerHTML = `
-    <header class="sec-head">
-      <h2 class="big big-sm"><span class="fade">What to</span> <span class="ol">bring</span></h2>
-      <div class="sec-side"><p>Tap each thing once it is in your bag. The list stays on this device.</p></div>
-    </header>
-    ${packHtml(e)}`;
-  bindPacking(box);
 }

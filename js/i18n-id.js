@@ -350,6 +350,7 @@ export const EXACT = {
 "No dated events on sale right now.": "Belum ada event yang dijual saat ini.",
 "Every event by date. Pick a month; each day shows what is on.": "Semua event berdasarkan tanggal. Pilih bulan, lalu klik tanggal untuk lihat acaranya.",
 "Unlock 3D ·": "Buka 3D ·",
+"The checklist of what to bring and what is not allowed comes with a 3D pass.": "Checklist barang yang perlu dan nggak boleh dibawa tersedia dengan pass 3D.",
 "Ask us": "Tanya kami",
 "ticketing · venues · promoters · travel": "tiket · venue · promotor · travel",
 "Row": "Baris",

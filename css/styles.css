@@ -4028,7 +4028,7 @@ html.has-buy { overflow: hidden; }
 .unlock-form.is-free :is(#uf-to-head, #uf-sso, #uf-or, #uf-who, #uf-details) { display: none !important; }
 .buy-modal.is-free .buy-steps li:nth-child(2) { display: none; }
 
-/* What to bring (js/packing.js): the promoter's rules as a checklist on the event page. */
+/* What to bring (js/packing.js): the promoter's rules as a checklist in the 3D view. */
 /* The list sizes itself by the room it is given (the event page or the narrow 3D panel). */
 .packing { container: packing / inline-size; }
 .packing h3 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }

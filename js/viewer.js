@@ -115,6 +115,7 @@ function blockPins(p) {
 }
 function paintMates() {
   syncChat();
+  syncPack();
   const p = matesPass();
   if (p) {
     loadMates(p, paintViewer);
