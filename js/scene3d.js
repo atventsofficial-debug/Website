@@ -43,7 +43,9 @@ const treadBox = () => {
 };
 // A scene blurred behind the buy popup draws at BACKDROP_FPS and BACKDROP_RATIO (frame).
 // Elsewhere it keeps its full pace: a capped 30 fps read as stutter on phones.
-const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 10;
+// From a seat, people further out than about DOT_PX_SEAT pixels tall are dots: 16, not 10, so a
+// GBK seat on a phone draws about 2.6 million triangles a frame, not 3.9 million.
+const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 16;
 const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5, BACKDROP_CALM = 900;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
@@ -670,7 +672,7 @@ export class SeatScene {
     this.crowdReach = spots.reduce((m, s) => Math.max(m, Math.hypot(s.x, s.z)), 0);
     this.people.uniforms.uRimCol.value.set(airOf(venue).rim);
     // From a seat on a phone, the light figures stop at the nearest 2,500 people.
-    if (this.lite) this.people.midMax = 2500;
+    if (this.lite) this.people.midMax = 1600;
     this.people.ready.then(() => this._warmCrowd());
     this.people.setVisible(this.showCrowd);
     // The bodies arrive from their file after the scene is built, so their material joins the
@@ -1231,7 +1233,7 @@ export class SeatScene {
     // of view outward, the far stands are dots (_crowdDots).
     const h = this.container.clientHeight || 1;
     const dotR = this.lite ? 1.7 * h / (2 * Math.tan(THREE.MathUtils.degToRad(SEAT_FOV) / 2) * DOT_PX_SEAT) : 0;
-    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : this.lite ? 10 : 14, this.level === 2 ? 900 : this.lite ? 160 : 320, false, dotR);
+    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : this.lite ? 10 : 14, this.level === 2 ? 900 : this.lite ? 120 : 320, false, dotR);
 
     const start = this.camera.position.clone();
     const startAng = this._currentAngles();
