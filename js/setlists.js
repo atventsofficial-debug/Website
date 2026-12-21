@@ -47,6 +47,16 @@ const LISTS = {
     "World of Our Own|Uptown Girl|Bop Bop Baby|What About Now|When You're Looking Like That|What Makes a Man|I Have a Dream|I Lay My Love on You|Starlight|Queen of My Heart|Chariot|Fool Again|If I Let You Go|My Love|Unbreakable|Mandy|Flying Without Wings|Hello My Love|You Raise Me Up|Swear It Again"),
 };
 
+// The songs fans will least want to miss, where we name them: the best-known singles of the
+// act (chart hits), used only to suggest a quieter moment for a break (seatplus.js).
+const HITS = {
+  bts: ['Dynamite', 'Butter', 'IDOL', 'MIC Drop', 'FAKE LOVE (remix)', 'Fire', 'Run BTS (remix)', 'Not Today (remix)', 'Airplane pt.2', 'Permission to Dance', 'Spring Day', 'Black Swan', 'ON', 'DNA', 'Boy With Luv', 'Life Goes On', 'SWIM'],
+};
+export function hitsFor(id) {
+  if (id?.startsWith('evt-bts-arirang')) return new Set(HITS.bts);
+  return new Set();
+}
+
 // The list for an event, or null when no recent set from its tour has been posted yet.
 export function setlistFor(id) {
   if (!id) return null;
