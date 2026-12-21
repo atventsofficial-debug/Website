@@ -133,6 +133,12 @@ test('on an end stage a group goes out to both wings in pairs and comes to the f
   }
 });
 
+// The smart toilet break counts songs, so it needs the whole set of every concert.
+test('every concert has a full setlist', () => {
+  const missing = EVENTS.filter(e => e.style && !e.demo).filter(e => { const l = setlistFor(e.id); return !l || l.partial; }).map(e => e.id);
+  assert.deepEqual(missing, []);
+});
+
 test('every setlist names its source and has songs', () => {
   const ids = EVENTS.filter(e => !e.demo).map(e => e.id);
   const lists = ids.map(setlistFor).filter(Boolean);
