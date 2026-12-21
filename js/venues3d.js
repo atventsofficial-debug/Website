@@ -2580,6 +2580,58 @@ function gbkStadium(ctx, venue, brand, show) {
   const endScreens = add(mergeGeometries(faces), endMat), endHulls = add(mergeGeometries(hulls), mats.blackMetal());
   [endScreens, endHulls].forEach(m => ctx.cutaway(m));
 
+  // With the house lights out the stadium is not black: the stage, the screens and the light
+  // sticks wash the roof and the concrete, the aisle steps keep their lights and every way out
+  // its green sign.
+  const wash = new THREE.Color('#33384f');
+  for (const [m, k] of [[roofMat, 0.22], [concrete, 0.16], [shade, 0.14], [white, 0.18]]) {
+    m.emissive = wash.clone();
+    m.emissiveIntensity = 0;
+    ctx.mood(m, 'emissiveIntensity', 0, k);
+  }
+  // Step lights: a small warm light where each row meets an aisle, every other row.
+  const steps = [];
+  const rows = new Map();
+  for (const s of venue.seats || []) {
+    if (!s.tier) continue;
+    const key = `${s.tier}:${Math.round(s.y * 10)}`;
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key).push(s);
+  }
+  for (const [key, row] of rows) {
+    if (Math.round(row[0].y * 10) % 2) continue;
+    row.sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
+    for (let k = 0; k < row.length; k++) {
+      const a = row[k], b = row[(k + 1) % row.length], gap = Math.hypot(b.x - a.x, b.z - a.z);
+      if (gap > 1.0 && gap < 4) steps.push([(a.x + b.x) / 2, a.y - 0.42, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z)]);
+    }
+  }
+  if (steps.length) {
+    const stepMat = new THREE.MeshBasicMaterial({ color: '#ffb35c', toneMapped: false });
+    ctx.mood(stepMat.color, 'r', 0.35, 1);
+    ctx.mood(stepMat.color, 'g', 0.25, 0.7);
+    ctx.mood(stepMat.color, 'b', 0.12, 0.36);
+    scene.add(instanceAlong(new THREE.BoxGeometry(0.06, 0.07, 0.34), stepMat, steps));
+  }
+  // EXIT signs round the back of each tier, clear of the boxes in the main stand.
+  const exitTex = textTexture(256, 96, (g, w, h) => {
+    g.fillStyle = '#0a7a3a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#eafff2'; g.font = '800 54px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('EXIT', w / 2, h / 2 + 3);
+  });
+  const exitMat = new THREE.MeshBasicMaterial({ map: exitTex, toneMapped: false, side: THREE.DoubleSide });
+  const signs = [];
+  for (const [off, y] of [[lb - 0.4, lt + 0.9], [ub - 0.4, ut + 1.4]]) {
+    const { rx, rz } = ring(off);
+    for (let i = 0; i < 32; i++) {
+      const t = (i + 0.5) / 32 * Math.PI * 2;
+      if (off < ub - 1 && Math.abs(Math.atan2(Math.sin(t - W), Math.cos(t - W))) < 0.34) continue;
+      const [x, z] = superPoint(t, rx, rz, p);
+      signs.push(new THREE.PlaneGeometry(1.1, 0.42).lookAt(new THREE.Vector3(-x, 0, -z)).translate(x, y, z));
+    }
+  }
+  add(mergeGeometries(signs), exitMat);
+
   ctx.onTick((t, dt) => {
     tex.offset.x = (tex.offset.x + dt * 0.02) % 1;
     tex2.offset.x = (tex2.offset.x - dt * 0.01) % 1;

@@ -24,7 +24,7 @@
 import * as THREE from 'three';
 
 // Materials, as tagged on the vertices.
-const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6, plastic: 7, sleeve: 8, eye: 9, brow: 10, wood: 11, chrome: 12, globe: 13, grip: 14, collar: 15 };
+const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6, plastic: 7, sleeve: 8, eye: 9, brow: 10, wood: 11, chrome: 12, globe: 13, grip: 14, collar: 15, bead: 16 };
 // What a person does once the show is on (the house lights keep everyone at rest).
 export const ACT = { watch: 0, clap: 1, stick: 2, phone: 3, handsUp: 4, dance: 5,
   // On stage: singing into a handheld microphone, playing guitar or bass, drums (seated), keys,
@@ -143,9 +143,13 @@ function props(detail, band = false, stick = null, mid = false) {
     if (stick === 'bomb') {
       // A clear globe with a light inside (the shader's vGlobe), a silver collar under it, and a
       // black grip. Far away only the globe, with as many triangles as the plain stick's head (8).
-      const ball = detail ? new THREE.SphereGeometry(0.064, 16, 9) : mid ? new THREE.IcosahedronGeometry(0.066, 0) : new THREE.SphereGeometry(0.062, 4, 2);
-      if (mid) ball.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from(ball.attributes.position.array, v => v / 0.066), 3));
-      add(at(ball, 0.24), MAT.globe, 2, POSE_STICK);
+      // A little way off the globe is only a few pixels: there it is drawn a size up and in its
+      // plain colour (as a plain stick's head), as the glass's white-hot middle would turn the
+      // whole dot white.
+      const R = mid ? 0.1 : 0.066;
+      const ball = detail ? new THREE.SphereGeometry(0.064, 16, 9) : mid ? new THREE.IcosahedronGeometry(R, 0) : new THREE.SphereGeometry(0.062, 4, 2);
+      if (mid) ball.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from(ball.attributes.position.array, v => v / R), 3));
+      add(at(ball, mid ? 0.26 : 0.24), detail ? MAT.globe : MAT.bead, 2, POSE_STICK);
       if (detail) {
         add(at(new THREE.CylinderGeometry(0.021, 0.026, 0.18, 10, 1, true), 0.075), MAT.grip, 2, POSE_STICK);
         add(at(new THREE.CylinderGeometry(0.043, 0.03, 0.03, 16, 1, true), 0.178), MAT.collar, 2, POSE_STICK);
@@ -420,14 +424,16 @@ else if (mat == 12.) vCrowdCol = vec3(0.3);
 else if (mat == 5.) { vCrowdCol = vec3(0.02); vRimK = 0.; vAO = 1.;
   float flick = 0.75 + 0.25 * sin(uTime * 2.3 + ph * 11.) * sin(uTime * 0.7 + ph * 5.);
   vGlowCol = vec3(0.72, 0.8, 1.0) * 1.25 * flick * on; }
-else if (mat == 6. || mat == 13. || mat == 15.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
+else if (mat == 6. || mat == 13. || mat == 15. || mat == 16.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
   float pulse = 1.5 + 0.7 * max(0., sin(beat * 2. * pi));
   #ifdef USE_INSTANCING
   if (uStickFx > 1.5) { vec3 wp = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
     pulse = 0.35 + 2.1 * pow(0.5 + 0.5 * sin(atan(wp.z - uStage.y, wp.x - uStage.x) * 2. - uTime * 2.4), 3.); }
   #endif
   if (uStickFx > 0.5 && uStickFx < 1.5) pulse = 1.85;
-  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), 0.7), uStickCol * 1.15, uStickMix) * pulse * on;
+  // A globe a little way off is a few pixels: its colour full and not so bright that it burns white.
+  float bead = mat == 16. ? 1. : 0.;
+  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), mix(0.7, 0.95, bead)), uStickCol * 1.15, uStickMix) * pulse * on * mix(1., 0.7, bead);
   if (mat == 13.) vGlobe = 1.;
   // The collar is silver, lit by the globe over it.
   if (mat == 15.) { vCrowdCol = vec3(0.35); vRimK = 1.; vGlowCol = mix(vGlowCol, vec3(0.8), 0.5) * 0.16; } }
@@ -528,7 +534,7 @@ export function crowdMaterial(share = null, { dot = false, spot = false } = {}) 
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-10-dot' : spot ? 'atv-crowd-10-spot' : 'atv-crowd-10');
+  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-11-dot' : spot ? 'atv-crowd-11-spot' : 'atv-crowd-11');
   return mat;
 }
 
