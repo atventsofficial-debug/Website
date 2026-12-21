@@ -3,9 +3,8 @@
 // list per concert. Each list names who set the rules and where they were read, so a fan can
 // check the source. Rules change: `checked` is the day they were last read.
 // What to bring is drawn first, one tag an item, what is not allowed below it, and the source in
-// small print at the foot. The drawings are ours (packicons.js).
+// small print at the foot. The photos are ours (assets/packing).
 import { esc, icon } from './ui.js';
-import { packIcon } from './packicons.js';
 
 const KEY = id => `atv-pack-${id}`;
 
@@ -72,12 +71,14 @@ function saveTicks(id, set) {
   try { localStorage.setItem(KEY(id), JSON.stringify([...set])); } catch {}
 }
 
+// One small photo an item (assets/packing/<item>.webp, 240 px, cut out), loaded only near the screen.
+const packPic = k => `<img src="assets/packing/${k}.webp" width="240" height="240" alt="" loading="lazy" decoding="async">`;
+
 // How each thing sits in the bag or the tray: a tilt of its own, so they look put down by hand.
 const TILT = [-7, 5, -4, 8, -9, 6, -5, 9, -8, 4, 7, -6, 5, -9, 6];
 
 // The list itself, used on the event page and in the 3D view (packpanel.js): the fan's bag, seen
-// through, with a place for every thing to bring (a dashed outline until it is ticked, then the
-// thing itself); the gate's barrier under it; and the tray at the bag check with what gets
+// through, with every thing to bring in it (ticked, it gets a check and settles at its own tilt); the gate's barrier under it; and the tray at the bag check with what gets
 // taken off you there. Whose rules they are stands at the foot, in small print.
 export function packHtml(e, { rules = true } = {}) {
   const p = packFor(e);
@@ -93,7 +94,7 @@ export function packHtml(e, { rules = true } = {}) {
             <h3>Bring these</h3>
             <p class="pack-count" aria-live="polite"><b>${n}</b> of ${p.bring.length} packed</p>
           </div>
-          <ul class="pack-in">${p.bring.map(([k, t, s], i) => `<li><label class="pack-slot" style="--tilt:${TILT[i % TILT.length]}deg"><input type="checkbox" data-pack="${esc(k)}"${done.has(k) ? ' checked' : ''}><span class="pack-art">${packIcon(k)}</span>${words(t, s)}</label></li>`).join('')}</ul>
+          <ul class="pack-in">${p.bring.map(([k, t, s], i) => `<li><label class="pack-slot" style="--tilt:${TILT[i % TILT.length]}deg"><input type="checkbox" data-pack="${esc(k)}"${done.has(k) ? ' checked' : ''}><span class="pack-art">${packPic(k)}<b aria-hidden="true">${icon('i-check')}</b></span>${words(t, s)}</label></li>`).join('')}</ul>
           <div class="pack-foot"><p class="pack-ready">Ready to go</p><button class="pack-reset" type="button">Clear ticks</button></div>
         </div>
       </div>
@@ -105,7 +106,7 @@ export function packHtml(e, { rules = true } = {}) {
     <div class="pack-gate" aria-hidden="true"></div>
     <div class="pack-tray">
       <div class="pack-top"><h3>Not allowed in</h3><p>These get stopped at the bag check.</p></div>
-      <ul class="pack-out">${p.banned.map(([k, t, s], i) => `<li style="--tilt:${TILT[(i + 3) % TILT.length]}deg"><span class="pack-art">${packIcon(k)}<b aria-hidden="true">${icon('i-x')}</b></span>${words(t, s)}</li>`).join('')}</ul>
+      <ul class="pack-out">${p.banned.map(([k, t, s], i) => `<li style="--tilt:${TILT[(i + 3) % TILT.length]}deg"><span class="pack-art">${packPic(k)}<b aria-hidden="true">${icon('i-x')}</b></span>${words(t, s)}</li>`).join('')}</ul>
     </div>
     <p class="pack-src"><span>Based on the rules ${esc(p.promoter)} published, checked ${esc(p.checked)}. The promoter's own posts have the last word.</span> <span>Sources:</span> ${p.sources.map(([n2, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n2)}</a>`).join(', ')}</p>
   </div>`;

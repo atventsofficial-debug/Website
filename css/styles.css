@@ -4036,12 +4036,10 @@ html.has-buy { overflow: hidden; }
 .pack-main { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: var(--s6) var(--s7); align-items: end; }
 .pack-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
 .pack-top p { margin: 0; font-size: 13.5px; }
-/* The drawings (packicons.js): ink outline, two flat fills. */
-.pk { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.pk .f { fill: var(--pk-fill); }
-.pk .h { fill: var(--pk-hot); }
 .pack-art { position: relative; display: block; }
-.pack-art svg.pk { display: block; width: 100%; height: 100%; }
+.pack-art img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 5px 6px rgba(20, 18, 18, .22)); }
+.pack-art b { position: absolute; right: -8px; top: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--coral-3); color: #fff; }
+.pack-art b svg { width: 14px; height: 14px; }
 .pack-name { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
 .pack-name small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; line-height: 1.3; }
 /* The bag: two straps, then a cream body, wider at the foot, stitched along the top. */
@@ -4054,18 +4052,17 @@ html.has-buy { overflow: hidden; }
 .pack-count { color: var(--ink-muted); }
 .pack-count b { color: var(--ink); }
 .pack-in { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 12px; padding-top: 24px !important; }
-.pack-slot { --pk-fill: none; --pk-hot: none; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; border-radius: 12px; text-align: center; cursor: pointer; }
+.pack-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; border-radius: 12px; text-align: center; cursor: pointer; }
 .pack-slot input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.pack-slot .pack-art { width: 84px; height: 84px; transition: transform .28s cubic-bezier(.3, 1.5, .5, 1); }
-.pack-slot .pk { opacity: .5; stroke-dasharray: 3 3.4; }
-.pack-slot .pk * { stroke-dasharray: inherit; }
+.pack-slot .pack-art { width: 100px; height: 100px; }
+.pack-slot .pack-art img { transition: transform .28s cubic-bezier(.3, 1.5, .5, 1); }
+.pack-slot .pack-art b { opacity: 0; transform: scale(.4); transition: opacity .12s, transform .25s cubic-bezier(.3, 1.5, .5, 1); }
 .pack-slot .pack-name { color: #4d4643; }
 .pack-slot small { color: var(--ink-muted); }
-.pack-slot:hover .pk { opacity: .85; }
+.pack-slot:hover .pack-art img { transform: translateY(-3px); }
 .pack-slot:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 4px; }
-.pack-slot:has(input:checked) { --pk-fill: #fff; --pk-hot: var(--coral); }
-.pack-slot input:checked ~ .pack-art { transform: rotate(var(--tilt)) scale(1.1); }
-.pack-slot input:checked ~ .pack-art .pk { opacity: 1; stroke-dasharray: none; }
+.pack-slot input:checked ~ .pack-art img { transform: rotate(var(--tilt)); }
+.pack-slot input:checked ~ .pack-art b { opacity: 1; transform: none; }
 .pack-slot input:checked ~ .pack-name { color: var(--ink); }
 .pack-foot { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin-top: 18px; }
 .pack-ready { margin: 0; padding: 6px 14px; border-radius: 8px; background: var(--coral-3); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transform: rotate(-3deg) scale(.8); transition: opacity .15s, transform .25s cubic-bezier(.3, 1.5, .5, 1); }
@@ -4080,15 +4077,13 @@ html.has-buy { overflow: hidden; }
 /* The gate: a striped barrier between what goes in and what stays out. */
 .pack-gate { height: 16px; margin: var(--s7) 0 0; border-radius: 4px; background: repeating-linear-gradient(-45deg, var(--coral) 0 18px, #f1ebe4 18px 36px); }
 /* The tray at the bag check: a raised rim, and the things lying in it. */
-.pack-tray { margin: 0 14px; padding: 28px 32px 34px; background: #24201f; border: 10px solid #37302e; border-top: 0; border-radius: 0 0 34px 34px; box-shadow: inset 0 18px 30px -18px rgba(0, 0, 0, .7); }
-.pack-tray .pack-top p { color: #b5aba7; }
-.pack-out { --pk-fill: #4a4240; --pk-hot: #7a6e6a; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 14px; padding-top: 26px !important; }
-.pack-out li { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #f4f0ee; }
-.pack-out .pack-art { width: 78px; height: 78px; }
-.pack-out .pk { transform: rotate(var(--tilt)); }
-.pack-out .pack-art b { position: absolute; right: -8px; top: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--coral-3); color: #fff; box-shadow: 0 0 0 3px #24201f; }
-.pack-out .pack-art b svg { width: 13px; height: 13px; }
-.pack-out small { color: #b5aba7; }
+.pack-tray { margin: 0 14px; padding: 28px 32px 34px; background: #d3cec9; color: var(--ink); border: 10px solid #a8a19c; border-top: 0; border-radius: 0 0 34px 34px; box-shadow: inset 0 18px 24px -18px rgba(0, 0, 0, .45); }
+.pack-tray .pack-top p { color: #57504d; }
+.pack-out { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 14px; padding-top: 26px !important; }
+.pack-out li { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.pack-out .pack-art { width: 100px; height: 100px; }
+.pack-out .pack-art img { transform: rotate(var(--tilt)); }
+.pack-out small { color: #57504d; }
 .pack-src { margin: var(--s5) 14px 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
 .pack-src a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 @container packing (max-width: 900px) {
@@ -4101,19 +4096,19 @@ html.has-buy { overflow: hidden; }
   .pack-straps::before, .pack-straps::after { height: 80px; border-width: 10px; border-bottom: 0; }
   .pack-body { padding: 30px 18px 18px; border-radius: 14px 14px 32px 32px; }
   .pack-in { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
-  .pack-slot .pack-art { width: 76px; height: 76px; }
+  .pack-slot .pack-art { width: 104px; height: 104px; }
   .pack-notes { grid-template-columns: minmax(0, 1fr); gap: var(--s5); padding: 0 4px; }
   .pack-gate { margin-top: var(--s6); }
   .pack-tray { margin: 0 6px; padding: 22px 10px 24px; border-width: 7px; border-radius: 0 0 26px 26px; }
   .pack-out { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 8px; }
-  .pack-out .pack-art { width: 60px; height: 60px; }
+  .pack-out .pack-art { width: 76px; height: 76px; }
   .pack-out .pack-name { font-size: 12.5px; }
   .pack-out small { font-size: 11.5px; }
   .pack-src { margin: var(--s4) 6px 0; }
 }
 .show-panel.pack-panel { width: 392px; }
 @media (max-width: 960px) { .show-panel.pack-panel { width: auto; max-height: 78%; } }
-@media (prefers-reduced-motion: reduce) { .pack-slot .pack-art, .pack-ready { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pack-slot .pack-art img, .pack-slot .pack-art b, .pack-ready { transition: none; } }
 
 /* The nearest toilet (access.js wayToToilet): its block in the Directions panel, its tag in 3D. */
 .acc-wc .cmp-tag b { font-size: 11px; letter-spacing: 0.02em; }
