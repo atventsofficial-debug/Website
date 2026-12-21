@@ -24,7 +24,7 @@
 import * as THREE from 'three';
 
 // Materials, as tagged on the vertices.
-const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6, plastic: 7, sleeve: 8, eye: 9, brow: 10, wood: 11, chrome: 12 };
+const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6, plastic: 7, sleeve: 8, eye: 9, brow: 10, wood: 11, chrome: 12, globe: 13, grip: 14, collar: 15 };
 // What a person does once the show is on (the house lights keep everyone at rest).
 export const ACT = { watch: 0, clap: 1, stick: 2, phone: 3, handsUp: 4, dance: 5,
   // On stage: singing into a handheld microphone, playing guitar or bass, drums (seated), keys,
@@ -112,7 +112,8 @@ const wristL = () => v3([-J.M.wristR[0], J.M.wristR[1], J.M.wristR[2]]);
 // Props as plain triangles (positions, normals), each tagged with a material and a prop id.
 // `side` is the hand that holds it ('R' or 'L'), or 'torso' for a prop strapped to the body.
 // `stick`: 'bomb' for a show whose fans carry a round-headed light stick on a black handle (BTS).
-function props(detail, band = false, stick = null) {
+// `mid`: the plain level drawn for people a little way off, whose globe should still read as round.
+function props(detail, band = false, stick = null, mid = false) {
   const out = [];
   const add = (geo, mat, prop, pose, side = 'R') => {
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -140,14 +141,14 @@ function props(detail, band = false, stick = null) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     const at = (g, d) => g.applyQuaternion(q).translate(W.x + dir.x * d, W.y + dir.y * d, W.z + dir.z * d);
     if (stick === 'bomb') {
-      // A clear globe lit from inside, on a thick black grip with a collar under the globe and
-      // a little cap on top.
-      // Far away only the globe, with as many triangles as the plain stick's head (8).
-      add(at(new THREE.SphereGeometry(0.062, detail ? 10 : 4, detail ? 6 : 2), 0.225), MAT.glow, 2, POSE_STICK);
+      // A clear globe with a light inside (the shader's vGlobe), a silver collar under it, and a
+      // black grip. Far away only the globe, with as many triangles as the plain stick's head (8).
+      const ball = detail ? new THREE.SphereGeometry(0.064, 16, 9) : mid ? new THREE.IcosahedronGeometry(0.066, 0) : new THREE.SphereGeometry(0.062, 4, 2);
+      if (mid) ball.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from(ball.attributes.position.array, v => v / 0.066), 3));
+      add(at(ball, 0.24), MAT.globe, 2, POSE_STICK);
       if (detail) {
-        add(at(new THREE.CylinderGeometry(0.019, 0.024, 0.17, 8, 1, true), 0.075), MAT.plastic, 2, POSE_STICK);
-        add(at(new THREE.CylinderGeometry(0.034, 0.028, 0.026, 10, 1, true), 0.165), MAT.plastic, 2, POSE_STICK);
-        add(at(new THREE.CylinderGeometry(0.016, 0.02, 0.022, 6), 0.293), MAT.plastic, 2, POSE_STICK);
+        add(at(new THREE.CylinderGeometry(0.021, 0.026, 0.18, 10, 1, true), 0.075), MAT.grip, 2, POSE_STICK);
+        add(at(new THREE.CylinderGeometry(0.043, 0.03, 0.03, 16, 1, true), 0.178), MAT.collar, 2, POSE_STICK);
       }
     } else {
       add(at(new THREE.CylinderGeometry(0.022, 0.026, 0.14, detail ? 8 : 4, 1, !detail), 0.2), MAT.glow, 2, POSE_STICK);
@@ -196,8 +197,8 @@ function props(detail, band = false, stick = null) {
 }
 
 // A three.js geometry for one level of detail: the body plus the props.
-function bodyGeometry(lod, detail, band = false, stick = null) {
-  const extra = props(detail, band, stick);
+function bodyGeometry(lod, detail, band = false, stick = null, mid = false) {
+  const extra = props(detail, band, stick, mid);
   const nb = lod.P.length / 3, ne = extra.reduce((s, p) => s + p.P.length, 0), n = nb + ne;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), rig = new Float32Array(n * 4), tag = new Float32Array(n * 2), fem = new Float32Array(n * 3), fat = new Float32Array(n * 3);
   P.set(lod.P); N.set(lod.N); rig.set(lod.rig); tag.set(lod.tag); fem.set(lod.fem); fat.set(lod.fat);
@@ -250,7 +251,7 @@ uniform float uTime; uniform float uLive; uniform float uBpm;
 // beat, 1 steady, 2 a wave round the stage), the share of the crowd holding one up, the stage.
 uniform vec3 uStickCol; uniform float uStickMix; uniform float uStickFx; uniform float uStickAll; uniform vec2 uStage; uniform float uCheer;
 uniform vec3 uPick; uniform float uPickOn; varying float vPicked;
-varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec;
+varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
 mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
 mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
@@ -405,7 +406,7 @@ vec3 nrm = mix(boneTurn(aRig.x, objectNormal), boneTurn(aRig.y, objectNormal), a
 // A few vertices of the coarse body have no normal of their own.
 objectNormal = dot(nrm, nrm) > 1e-8 ? normalize(nrm) : vec3(0., 1., 0.);
 // Colour by material.
-vGlowCol = vec3(0.); vRimK = 1.; vAO = aRig.w; vSpec = 1.;
+vGlowCol = vec3(0.); vRimK = 1.; vAO = aRig.w; vSpec = 1.; vGlobe = 0.;
 if (mat == 0.) vCrowdCol = rgb(aCol.x);
 else if (mat == 1.) vCrowdCol = rgb(aCol.y);
 else if (mat == 2.) vCrowdCol = rgb(aCol.z);
@@ -419,14 +420,18 @@ else if (mat == 12.) vCrowdCol = vec3(0.3);
 else if (mat == 5.) { vCrowdCol = vec3(0.02); vRimK = 0.; vAO = 1.;
   float flick = 0.75 + 0.25 * sin(uTime * 2.3 + ph * 11.) * sin(uTime * 0.7 + ph * 5.);
   vGlowCol = vec3(0.72, 0.8, 1.0) * 1.25 * flick * on; }
-else if (mat == 6.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
+else if (mat == 6. || mat == 13. || mat == 15.) { vCrowdCol = vec3(0.1); vRimK = 0.; vAO = 1.;
   float pulse = 1.5 + 0.7 * max(0., sin(beat * 2. * pi));
   #ifdef USE_INSTANCING
   if (uStickFx > 1.5) { vec3 wp = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
     pulse = 0.35 + 2.1 * pow(0.5 + 0.5 * sin(atan(wp.z - uStage.y, wp.x - uStage.x) * 2. - uTime * 2.4), 3.); }
   #endif
   if (uStickFx > 0.5 && uStickFx < 1.5) pulse = 1.85;
-  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), 0.7), uStickCol * 1.15, uStickMix) * pulse * on; }
+  vGlowCol = mix(mix(vec3(1.), hue(aLook.y), 0.7), uStickCol * 1.15, uStickMix) * pulse * on;
+  if (mat == 13.) vGlobe = 1.;
+  // The collar is silver, lit by the globe over it.
+  if (mat == 15.) { vCrowdCol = vec3(0.35); vRimK = 1.; vGlowCol = mix(vGlowCol, vec3(0.8), 0.5) * 0.16; } }
+else if (mat == 14.) { vCrowdCol = vec3(0.02); vRimK = 1.6; vAO = 1.; vGlowCol = vec3(0.012); }
 else vCrowdCol = vec3(0.035);
 // Performers are lit by the stage's own lights: no stand-in rim light from the stage, and
 // colours scaled for the wash, which on the deck is many times what reaches the floor.
@@ -496,7 +501,7 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
         .replace('#include <normal_vertex>', 'transformedNormal = vec3(0., 0., 1.);\n#include <normal_vertex>')
         .replace('#include <project_vertex>', DOT_PROJECT);
     }
-    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;\n' + sh.fragmentShader
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         { float dimK = uPickOn * (1.0 - vPicked);
           vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
@@ -504,9 +509,12 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vSpec;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vGlowCol;
         {
           vec3 V = normalize(vViewPosition);
+          // A clear globe: white-hot in the middle, its colour round that, a thin bright edge of glass.
+          float face = clamp(dot(normal, V), 0.0, 1.0);
+          vec3 globe = vGlowCol * (0.16 + 0.62 * face * face) + mix(vGlowCol, vec3(dot(vGlowCol, vec3(0.34))), 0.65) * (smoothstep(0.72, 0.98, face) * 0.75 + pow(1.0 - face, 3.0) * 0.4);
+          totalEmissiveRadiance += mix(vGlowCol, globe, vGlobe);
           float fr = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.4);
           float side = clamp(dot(normal, uRimDir) * 0.9 + 0.25, 0.0, 1.0);
           totalEmissiveRadiance += uRimCol * fr * side * uLive * vRimK * vAO * 0.9;
@@ -514,7 +522,7 @@ export function crowdMaterial(share = null, { dot = false } = {}) {
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-9-dot' : 'atv-crowd-9');
+  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-10-dot' : 'atv-crowd-10');
   return mat;
 }
 
@@ -620,7 +628,7 @@ export class Crowd {
     this.ready = loadBody().then(lods => {
       if (this.disposed) return;
       this.lods = lods;
-      this.far = this._mesh(bodyGeometry(lods[1], false, false, this.stick), n);
+      this.far = this._mesh(bodyGeometry(lods[1], false, false, this.stick, true), n);
       this.tiny = lods[2] ? this._mesh(bodyGeometry(lods[2], false, false, this.stick), n) : null;
       if (dots && n > Crowd.BIG) {
         this.dotMat = crowdMaterial(this.material, { dot: true });
