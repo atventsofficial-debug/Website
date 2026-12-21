@@ -728,7 +728,7 @@ export class SeatScene {
     });
     let seed2 = 5;
     this.people = new Crowd(this.scene, spots, () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647),
-      { mood, dots: this.lite, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || (venue.day ? ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2'] : ['#0e7a3f', '#0e7a3f', '#0b5e31', '#f4f4f2', '#f4f4f2'])) : null });
+      { mood, dots: this.lite, stick: /^evt-bts-/.test(venue.meta?.id || '') ? 'bomb' : null, shirts: venue.kind === 'stadium' && !venue.show ? (venue.crowd || (venue.day ? ['#c8102e', '#c8102e', '#b10e28', '#f4f4f2'] : ['#0e7a3f', '#0e7a3f', '#0b5e31', '#f4f4f2', '#f4f4f2'])) : null });
     // How far the crowd reaches from the middle of the bowl: the nearest people to an overview
     // camera are about this much closer than its target (_crowdDots).
     this.crowdReach = spots.reduce((m, s) => Math.max(m, Math.hypot(s.x, s.z)), 0);

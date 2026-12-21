@@ -111,7 +111,8 @@ const wristL = () => v3([-J.M.wristR[0], J.M.wristR[1], J.M.wristR[2]]);
 
 // Props as plain triangles (positions, normals), each tagged with a material and a prop id.
 // `side` is the hand that holds it ('R' or 'L'), or 'torso' for a prop strapped to the body.
-function props(detail, band = false) {
+// `stick`: 'bomb' for a show whose fans carry a round-headed light stick on a black handle (BTS).
+function props(detail, band = false, stick = null) {
   const out = [];
   const add = (geo, mat, prop, pose, side = 'R') => {
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -138,8 +139,20 @@ function props(detail, band = false) {
     const dir = W.clone().sub(E).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     const at = (g, d) => g.applyQuaternion(q).translate(W.x + dir.x * d, W.y + dir.y * d, W.z + dir.z * d);
-    add(at(new THREE.CylinderGeometry(0.022, 0.026, 0.14, detail ? 8 : 4, 1, !detail), 0.2), MAT.glow, 2, POSE_STICK);
-    if (detail) add(at(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 6, 1, true), 0.07), MAT.plastic, 2, POSE_STICK);
+    if (stick === 'bomb') {
+      // A clear globe lit from inside, on a thick black grip with a collar under the globe and
+      // a little cap on top.
+      // Far away only the globe, with as many triangles as the plain stick's head (8).
+      add(at(new THREE.SphereGeometry(0.062, detail ? 10 : 4, detail ? 6 : 2), 0.225), MAT.glow, 2, POSE_STICK);
+      if (detail) {
+        add(at(new THREE.CylinderGeometry(0.019, 0.024, 0.17, 8, 1, true), 0.075), MAT.plastic, 2, POSE_STICK);
+        add(at(new THREE.CylinderGeometry(0.034, 0.028, 0.026, 10, 1, true), 0.165), MAT.plastic, 2, POSE_STICK);
+        add(at(new THREE.CylinderGeometry(0.016, 0.02, 0.022, 6), 0.293), MAT.plastic, 2, POSE_STICK);
+      }
+    } else {
+      add(at(new THREE.CylinderGeometry(0.022, 0.026, 0.14, detail ? 8 : 4, 1, !detail), 0.2), MAT.glow, 2, POSE_STICK);
+      if (detail) add(at(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 6, 1, true), 0.07), MAT.plastic, 2, POSE_STICK);
+    }
   }
   if (!band) return out;
   {
@@ -183,8 +196,8 @@ function props(detail, band = false) {
 }
 
 // A three.js geometry for one level of detail: the body plus the props.
-function bodyGeometry(lod, detail, band = false) {
-  const extra = props(detail, band);
+function bodyGeometry(lod, detail, band = false, stick = null) {
+  const extra = props(detail, band, stick);
   const nb = lod.P.length / 3, ne = extra.reduce((s, p) => s + p.P.length, 0), n = nb + ne;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), rig = new Float32Array(n * 4), tag = new Float32Array(n * 2), fem = new Float32Array(n * 3), fat = new Float32Array(n * 3);
   P.set(lod.P); N.set(lod.N); rig.set(lod.rig); tag.set(lod.tag); fem.set(lod.fem); fat.set(lod.fat);
@@ -552,7 +565,8 @@ export class Crowd {
   // or 'cinema' (everyone still, watching the screen). `shirts`: the crowd's own colours,
   // as a home end in the club's shirt.
   // `dots`: the light mode, whose far views may draw the people as dots (setDots).
-  constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false } = {}) {
+  constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false, stick = null } = {}) {
+    this.stick = stick;
     this.scene = scene;
     this.n = spots.length;
     this.material = crowdMaterial();
@@ -606,8 +620,8 @@ export class Crowd {
     this.ready = loadBody().then(lods => {
       if (this.disposed) return;
       this.lods = lods;
-      this.far = this._mesh(bodyGeometry(lods[1], false), n);
-      this.tiny = lods[2] ? this._mesh(bodyGeometry(lods[2], false), n) : null;
+      this.far = this._mesh(bodyGeometry(lods[1], false, false, this.stick), n);
+      this.tiny = lods[2] ? this._mesh(bodyGeometry(lods[2], false, false, this.stick), n) : null;
       if (dots && n > Crowd.BIG) {
         this.dotMat = crowdMaterial(this.material, { dot: true });
         this.dot = this._mesh(dotGeometry(), n);
@@ -748,7 +762,7 @@ export class Crowd {
       return (h < 0.85 && dy < -0.9) || (!around && h < 1.8 && ahead < 0.55);
     }).map(c => c[1]));
     if (!this.near) {
-      this.near = this._mesh(bodyGeometry(this.lods[0], true), 900);
+      this.near = this._mesh(bodyGeometry(this.lods[0], true, false, this.stick), 900);
       this.scene.add(this.near);
       this.meshes.push(this.near);
     }
@@ -831,7 +845,7 @@ export class Crowd {
   // slot `k`, or (nobody drawn there) someone like slot 0 put in `place` (x, y, z, yaw).
   soloMesh(k, place) {
     if (!this.lods) return null;
-    this._soloGeo ||= bodyGeometry(this.lods[0], true);
+    this._soloGeo ||= bodyGeometry(this.lods[0], true, false, this.stick);
     this._soloMat ||= crowdMaterial(this.material);
     const geo = this._soloGeo, src = k >= 0 && k < this.n ? k : 0, d = this.data;
     const mesh = new THREE.InstancedMesh(geo, this._soloMat, 1);
