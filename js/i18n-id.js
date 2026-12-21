@@ -49,7 +49,7 @@ export const EXACT = {
 "Do not throw anything at the stage.": "Jangan melempar apa pun ke panggung.",
 "Do not stand on the seats.": "Jangan berdiri di atas kursi.",
 "Follow the crew and security at the gates and in the stands.": "Ikuti arahan kru dan petugas keamanan di pintu masuk dan di tribun.",
-"A general list from the rules Jakarta venues and promoters usually set. The promoter has not posted its own yet; when it does, this list follows it.": "Daftar umum dari aturan yang biasa dipakai venue dan promotor di Jakarta. Promotor belum mengumumkan aturannya sendiri; begitu diumumkan, daftar ini kami sesuaikan.",
+"A general list from the rules Jakarta venues and promoters usually set. We do not have this promoter's own rules yet; once we do, this list follows them.": "Daftar umum dari aturan yang biasa dipakai venue dan promotor di Jakarta. Kami belum punya aturan resmi dari promotor acara ini; begitu ada, daftar ini kami sesuaikan.",
 "Ticket or booking code": "Tiket atau kode booking",
 "In the m.tix app or on paper": "Di aplikasi m.tix atau tercetak",
 "For films rated 17+ or 21+": "Untuk film dengan rating 17+ atau 21+",

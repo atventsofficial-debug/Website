@@ -172,7 +172,7 @@ export function packHtml(e, { rules = true } = {}) {
     ${rules ? `<details class="pack-notes"><summary><span>Inside the venue</span><b>${p.inside.length}</b></summary><ul>${p.inside.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       ${p.tips?.length ? `<p class="pack-tips-h">Good to know</p><ul>${p.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>` : ''}
     <p class="pack-src">${p.general
-      ? `<span>A general list from the rules Jakarta venues and promoters usually set. The promoter has not posted its own yet; when it does, this list follows it.</span>`
+      ? `<span>A general list from the rules Jakarta venues and promoters usually set. We do not have this promoter's own rules yet; once we do, this list follows them.</span>`
       : `<span>Based on the rules ${esc(p.promoter)} published, checked ${esc(p.checked)}. The promoter's own posts have the last word.</span> <span>Sources:</span> ${p.sources.map(([n2, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n2)}</a>`).join(', ')}`}</p>
   </div>`;
 }
