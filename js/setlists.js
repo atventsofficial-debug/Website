@@ -61,12 +61,30 @@ const LISTS = {
 
 // The songs fans will least want to miss, where we name them: the best-known singles of the
 // act (chart hits), used only to suggest a quieter moment for a break (seatplus.js).
+// For the rest, each act's best-known singles among the songs of its list (titles as there).
 const HITS = {
+  'evt-bocelli-jakarta': ['Con te partirò', 'Vivo per lei', 'Caruso', 'Nessun dorma', 'Time to Say Goodbye', 'Because We Believe', 'Canto della terra'],
+  'evt-mcr-jakarta': ['Welcome to the Black Parade', 'Helena', "I'm Not Okay (I Promise)", 'Teenagers', 'Famous Last Words', 'Na Na Na', 'The Ghost of You', 'Cancer'],
+  'evt-gnr-jakarta': ['Welcome to the Jungle', "Sweet Child o' Mine", 'November Rain', 'Paradise City', "Knockin' on Heaven's Door", 'Patience', "Don't Cry", 'Live and Let Die', 'Civil War'],
+  'evt-5sos-jakarta': ['She Looks So Perfect', 'Youngblood', 'Amnesia', "Don't Stop", 'Teeth', 'Easier', 'Jet Black Heart', 'Ghost of You', 'Good Girls'],
+  'evt-nflying-jakarta': ['Rooftop', 'Blue Moon', 'Moonshot', 'Songbird', 'Oh really.', 'GOOD BAM', 'Up All Night'],
+  bigbang: ['Fantastic Baby', 'Haru Haru', 'BANG BANG BANG', 'Bang Bang Bang', 'Lies', 'Loser', 'Bae Bae', 'Blue', 'Tonight', 'Sober', 'We Like 2 Party', 'LAST FAREWELL', 'Sunset Glow'],
+  'evt-enhypen-jakarta': ['Drunk-Dazed', 'Bite Me', 'Fate', 'Given-Taken', 'Polaroid Love', 'Bills', 'Criminal Love', 'Blockbuster', 'No Doubt', 'XO (Only If You Say Yes)'],
+  'evt-maroon5-jakarta': ['This Love', 'She Will Be Loved', 'Moves Like Jagger', 'Payphone', 'Sugar', 'Girls Like You', 'Memories', 'Animals', 'One More Night', 'Maps'],
+  'evt-thescript-jakarta': ['The Man Who Can\'t Be Moved', 'Hall of Fame', 'Breakeven', 'Superheroes', 'For the First Time', 'Nothing'],
+  'evt-m2m-jakarta': ['The Day You Went Away', 'Pretty Boy', "Don't Say You Love Me", 'Everything You Do', 'Mirror Mirror', 'Everything'],
+  'evt-boynextdoor-jakarta': ['Earth, Wind & Fire', 'But Sometimes', 'Nice Guy', 'IF I SAY, I LOVE YOU', '123-78', 'One and Only', 'Dangerous'],
+  'evt-boyz2men-dewa19': ['End of the Road', "I'll Make Love to You", 'On Bended Knee', 'One Sweet Day', 'Motownphilly', "It's So Hard to Say Goodbye to Yesterday", 'Kangen', 'Separuh Nafas', 'Pangeran Cinta', 'Arjuna', 'Kamulah Satu-satunya', 'Cukup Siti Nurbaya', 'Aku Milikmu', 'Dewi'],
+  'evt-nancy-ajram': ['Ah W Noss', 'Ya Tabtab', 'Sah Sah', 'Ehsas Jdeed', 'Fi Hagat', 'Ya Albo', 'Lawn Oyounak', 'Meen Dah Elly Nseik'],
+  'evt-simpleplan-jakarta': ["I'm Just a Kid", 'Welcome to My Life', 'Perfect', 'Shut Up!', 'Untitled (How Could This Happen to Me?)', 'Summer Paradise', "I'd Do Anything", 'Addicted', 'Crazy / Perfect World / Save You / This Song Saved My Life'],
+  'evt-jkt48-15th': ['Heavy Rotation', 'Flying Get', 'River', 'Fortune Cookie Yang Mencinta', 'Kirari Hirari Mau Sakura', 'Aitakatta', 'Ingin Bertemu', 'Ayo Senyumlah', 'Bunga Matahari'],
+  'evt-westlife-jakarta': ['My Love', 'Flying Without Wings', 'Swear It Again', 'You Raise Me Up', 'Uptown Girl', 'I Lay My Love on You', 'If I Let You Go', 'World of Our Own', 'Queen of My Heart', 'Unbreakable', 'Fool Again', 'I Have a Dream'],
   bts: ['Dynamite', 'Butter', 'IDOL', 'MIC Drop', 'FAKE LOVE (remix)', 'Fire', 'Run BTS (remix)', 'Not Today (remix)', 'Airplane pt.2', 'Permission to Dance', 'Spring Day', 'Black Swan', 'ON', 'DNA', 'Boy With Luv', 'Life Goes On', 'SWIM'],
 };
 export function hitsFor(id) {
   if (id?.startsWith('evt-bts-arirang')) return new Set(HITS.bts);
-  return new Set();
+  if (id?.startsWith('evt-bigbang-')) return new Set(HITS.bigbang);
+  return new Set(HITS[id] || []);
 }
 
 // The list for an event, or null when no recent set from its tour has been posted yet.
