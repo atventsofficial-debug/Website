@@ -5,6 +5,9 @@
 // The posters are the promoters' own, from the event listings on indonesia.travel and
 // tiket.com. They belong to the promoters: before launch, use the files from their media
 // kits, with permission.
+// `video`: a short silent loop for the big screens over a 360 stage in the 3D view (screenvideo.js).
+// The BTS one is cut from a fan's recording of the Busan concert (15 Oct 2022), without permission
+// yet: get it, or change the file, before it goes live.
 // To add one: put a 3:2 file in assets/events/ (1200 px wide, with a -640 copy, or one 480 px
 // file marked `w: 480`; either way with a 360 px -360 copy for the phone lists), a 5:7 one in assets/events/card/ (800 px wide, with a -480 copy, named
 // after the key), add a line here, then `image: '<key>'` on the event, and run
@@ -14,7 +17,7 @@
 // would lose the title. A file that replaces another takes a new name, so a browser that has
 // the old one cached fetches it.
 export const IMAGES = {
-  'bts-arirang': { src: 'assets/events/bts-arirang-official.webp', alt: 'BTS World Tour ARIRANG poster', credit: 'Poster · BIGHIT MUSIC, via indonesia.travel', pos: '42% 40%', screen: '50% 75%' },
+  'bts-arirang': { src: 'assets/events/bts-arirang-official.webp', alt: 'BTS World Tour ARIRANG poster', credit: 'Poster · BIGHIT MUSIC, via indonesia.travel', pos: '42% 40%', screen: '50% 75%', video: 'assets/events/bts-stage-loop-1.mp4' },
   'bocelli-romanza': { w: 480, src: 'assets/events/bocelli-romanza.webp', alt: 'Andrea Bocelli Romanza 30th anniversary poster', credit: 'Poster · Shoemaker Live, via tiket.com', pos: '30% 50%', screen: '50% 55%' },
   'mcr-jakarta': { w: 480, src: 'assets/events/mcr-jakarta.webp', alt: 'My Chemical Romance Live in Jakarta poster', credit: 'Poster · Ravel Entertainment, via tiket.com', pos: '50% 30%', screen: '50% 0%' },
   'gnr-jakarta': { src: 'assets/events/gnr-jakarta-official.webp', alt: "Guns N' Roses Jakarta 2026 poster", credit: 'Poster · via indonesia.travel', pos: '30% 50%' },

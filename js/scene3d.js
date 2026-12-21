@@ -9,6 +9,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Crowd, Band, Cast, crowdMaterial } from './crowd3d.js';
+import { IMAGES } from './media.js';
+import { ScreenVideo } from './screenvideo.js';
 import { LensPass, GradePass, depthTarget } from './post.js';
 import { treadShading, concreteNormalMap } from './arena-detail.js';
 import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
@@ -46,12 +48,6 @@ const treadBox = () => {
 // From a seat, people further out than about DOT_PX_SEAT pixels tall are dots: 16, not 10, so a
 // GBK seat on a phone draws about 2.6 million triangles a frame, not 3.9 million.
 const DOT_PX_ON = 6, DOT_PX_OFF = 7.5, DOT_PX_SEAT = 16;
-// A short muted loop from the show on the stage screens, where a concert has one. It loads
-// only after the venue is up and the page is idle, never on Save-Data or reduced motion, and
-// pauses whenever the page is hidden; until it plays the screens keep the poster.
-const SCREEN_VIDEO = id => (/^evt-bts-/.test(id || '') ? 'assets/video/bts-stage.mp4' : '');
-const VIDEO_ASPECT = 2;
-
 const BACKDROP_FPS = 30, BACKDROP_RATIO = 0.5, BACKDROP_CALM = 900;
 
 // Seat-map palette: neutral seats, one accent for the visitor's own seat.
@@ -207,6 +203,7 @@ export class SeatScene {
     const run = this.onScreen && !this.disposed && !this.paused;
     if (run === this.running) return;
     this.running = run;
+    this.screenVideo?.run(run && !this.backdrop);
     if (run) this.clock.getDelta();   // a pause is not elapsed animation time
     this.renderer.setAnimationLoop(run ? now => this.frame(now) : null);
   }
@@ -272,6 +269,7 @@ export class SeatScene {
     this.rig = [];
     this.cutaways = [];
     this.details = [];
+    this.videoScreens = [];   // the screens a show's video plays on (stageScreens)
     this.moodValue = 0;
     this.moodTarget = 0;
     this.realColors = false;
@@ -316,8 +314,9 @@ export class SeatScene {
     this.perf = { frames: 0, time: 0, checks: 0 };
     await this._compile();
     if (this.disposed || this.loadToken !== token) return false;
+    // Only in the 3D view itself: the home hero and the story clips keep the poster.
+    if (this.interactive) this.screenVideo = new ScreenVideo(IMAGES[venue.meta?.image]?.video, this.videoScreens, () => (this.composer ? this.level : 0));
     this.cb.onMode?.('overview');
-    this._screenVideo(venue.meta?.id, token);
     return true;
   }
 
@@ -337,63 +336,10 @@ export class SeatScene {
     this.ready = true;
   }
 
-  _screenVideo(id, token) {
-    const src = SCREEN_VIDEO(id);
-    if (!src || !this.interactive) return;
-    if (navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const start = () => {
-      if (this.disposed || this.loadToken !== token || !this.scene) return;
-      const v = document.createElement('video');
-      Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' });
-      v.setAttribute('playsinline', '');
-      v.setAttribute('muted', '');
-      v.src = src;
-      const tex = new THREE.VideoTexture(v);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.minFilter = tex.magFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
-      const vis = () => { if (document.hidden) v.pause(); else v.play().catch(() => {}); };
-      const swap = () => {
-        v.removeEventListener('playing', swap);
-        if (this.disposed || this.loadToken !== token || !this.scene) return;
-        const old = new Set();
-        this.scene.traverse(o => {
-          const u = o.material?.uniforms;
-          const aspect = u?.uTex?.value?.userData?.screen;
-          if (!aspect) return;
-          old.add(u.uTex.value);
-          u.uTex.value = tex;
-          u.uHasTex.value = 1;
-          // Cover the screen with the middle of the picture.
-          const k = aspect / VIDEO_ASPECT;
-          if (k > 1) u.uCrop.value.set(1, 1 / k, 0, (1 - 1 / k) / 2);
-          else u.uCrop.value.set(k, 1, (1 - k) / 2, 0);
-        });
-        old.forEach(t => t.dispose());
-      };
-      v.addEventListener('playing', swap);
-      document.addEventListener('visibilitychange', vis);
-      this._video = { v, tex, off: () => document.removeEventListener('visibilitychange', vis) };
-      vis();
-    };
-    const idle = window.requestIdleCallback || (f => setTimeout(f, 1));
-    setTimeout(() => idle(start, { timeout: 3000 }), 1500);
-  }
-
-  _stopVideo() {
-    if (!this._video) return;
-    const { v, tex, off } = this._video;
-    off();
-    v.pause();
-    v.removeAttribute('src');
-    v.load();
-    tex.dispose();
-    this._video = null;
-  }
-
   disposeScene() {
     if (!this.scene) return;
-    this._stopVideo();
+    this.screenVideo?.stop();
+    this.screenVideo = null;
     this.setRoute(null);
     this.scene.traverse(o => {
       if (o.isCSS2DObject) o.element.remove();
@@ -1904,6 +1850,8 @@ export class SeatScene {
     let gap = this.frameGap;
     if (this.backdrop) gap = Math.max(gap, 1000 / BACKDROP_FPS);
     if (now - this.lastFrame < gap - 4) return;
+    this.screenVideo?.run(!this.backdrop);
+    this.screenVideo?.tick(now - this.lastFrame, !!this.anim || !!this.backdrop);
     // Behind the popup, once the camera has come to rest, the blurred venue stops drawing
     // altogether: the last frame stays on screen, and the phone's main thread and graphics are
     // left to the form. Drawing on (even at BACKDROP_FPS) under a full-screen blur kept a phone

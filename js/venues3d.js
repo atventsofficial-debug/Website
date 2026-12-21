@@ -208,11 +208,12 @@ function screenMaterial({ a = '#1b1f2e', b = '#c9a27a', c = '#f2efe9', tex = nul
       uTime: { value: 0 }, uLevel: { value: 1 },
       uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uC: { value: new THREE.Color(c) },
       uTex: { value: tex }, uHasTex: { value: tex ? 1 : 0 }, uPix: { value: pixel },
-      // Which part of uTex fills the screen (scale xy, offset zw): a video is cropped to cover.
-      uCrop: { value: new THREE.Vector4(1, 1, 0, 0) },
+      // A video over it all (screenvideo.js): how far faded in, and its gamma.
+      uVid: { value: null }, uVidOn: { value: 0 }, uVidG: { value: 2.2 },
     },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec2 vUv; uniform float uTime, uLevel, uHasTex, uPix; uniform vec3 uA, uB, uC; uniform sampler2D uTex; uniform vec4 uCrop;
+    // aRatio: a panel's own shape, so a 16:9 video fills it unstretched.
+    vertexShader: 'attribute float aRatio; varying float vRatio; varying vec2 vUv; void main(){ vUv = uv; vRatio = aRatio; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec2 vUv; varying float vRatio; uniform sampler2D uVid; uniform float uVidOn, uVidG; uniform float uTime, uLevel, uHasTex, uPix; uniform vec3 uA, uB, uC; uniform sampler2D uTex;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       void main(){
         vec2 p = vUv;
@@ -220,7 +221,12 @@ function screenMaterial({ a = '#1b1f2e', b = '#c9a27a', c = '#f2efe9', tex = nul
         vec3 col = mix(uA, uB, g * 0.85);
         float streak = smoothstep(0.02, 0.0, abs(fract(p.y * 3.0 - uTime * 0.08) - 0.5) - 0.46);
         col += uC * streak * 0.25;
-        if (uHasTex > 0.5) { vec4 t = texture2D(uTex, p * uCrop.xy + uCrop.zw); col = mix(col, t.rgb, t.a); }
+        if (uHasTex > 0.5) { vec4 t = texture2D(uTex, p); col = mix(col, t.rgb, t.a); }
+        if (uVidOn > 0.0) {
+          float r = vRatio > 0.0 ? vRatio / 1.7778 : 1.0;
+          vec2 q = (p - 0.5) * vec2(min(r, 1.0), min(1.0 / r, 1.0)) + 0.5;
+          col = mix(col, pow(texture2D(uVid, q).rgb, vec3(uVidG)) * 0.62 * max(uLevel, 2.0) / uLevel, uVidOn);   // as bright with the house lights on
+        }
         vec2 cell = fract(p * vec2(uPix * 1.8, uPix));
         float led = smoothstep(0.0, 0.18, cell.x) * smoothstep(1.0, 0.82, cell.x) * smoothstep(0.0, 0.18, cell.y) * smoothstep(1.0, 0.82, cell.y);
         col *= 0.75 + 0.25 * led;
@@ -3317,13 +3323,17 @@ function stageScreens(ctx, S, { screen, steel, led, roof }) {
     const nx = -dz / w, nz = dx / w;
     return g.rotateY(ry).translate((a[0] + b[0]) / 2 + nx * off, y0, (a[1] + b[1]) / 2 + nz * off);
   };
+  const face = w => {
+    const g = new THREE.PlaneGeometry(w, h);
+    return g.setAttribute('aRatio', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(w / h), 1));
+  };
   for (const [panels, pixel] of [[wide, 90], [tall, 70]]) {
     const faces = [];
     panels.forEach(([a, b]) => {
       const w = Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.15;
-      faces.push(place(new THREE.PlaneGeometry(w, h), a, b, y, 0.05));
+      faces.push(place(face(w), a, b, y, 0.05));
       // They show on their inner side as well, for the rows close to the stage.
-      faces.push(place(new THREE.PlaneGeometry(w, h), b, a, y, 0.75));
+      faces.push(place(face(w), b, a, y, 0.75));
       backs.push(place(new THREE.BoxGeometry(w, h + 0.3, 0.6), a, b, y, -0.32));
       strips.push(place(new THREE.BoxGeometry(w, 0.12, 0.12), a, b, y - h / 2 - 0.25, 0.05));
       trusses.push(place(trussGeometry(w, 0.7), a, b, y + h / 2 + 0.55, -0.35));
@@ -3339,6 +3349,7 @@ function stageScreens(ctx, S, { screen, steel, led, roof }) {
     ctx.mood(m.material.uniforms.uLevel, 'value', 0.9, 2.0);
     m.geometry.dispose();
     m.geometry = mergeGeometries(faces);
+    ctx.videoScreens?.push(m.material);
     scene.add(m);
   }
   // Corner gantries with their pixel strips, and arms of truss from the roof to the screens.
