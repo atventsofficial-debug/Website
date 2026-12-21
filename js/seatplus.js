@@ -13,7 +13,7 @@
 import { formatFee, PLUS_FEE, UPGRADE_FEE } from './rules.js';
 import { activePass, canView, plusOpen, plusOnSale, upgradable } from './passes.js';
 import { compareSeats, pairText } from './compare.js';
-import { accessOf, wayIn } from './access.js';
+import { accessOf, wayIn, wayToToilet } from './access.js';
 import { $, esc, icon, state, share, toast, rowSeat } from './ui.js';
 import { setlistFor } from './setlists.js';
 import { isConcert } from './events.js';
@@ -123,7 +123,7 @@ export function bindCompare({ repaint, leave }) {
 
 // The seat the way in leads to: the one being looked at, the tour's, or the first compared.
 let routeSeat = null;
-const accessSeat = ({ tourSeat } = {}) => state.viewing || state.peek || tourSeat?.() || seatOf(compareIds()[0]) || null;
+const accessSeat = ({ tourSeat } = {}) => state.viewing || state.peek || tourSeat?.() || seatOf(compareIds()[0]) || (routeSeat ? seatOf(String(routeSeat).replace(/^wc:/, '')) : null) || null;
 
 // The map round the venue (citymap.js): opens with the panel where the venue has one.
 let city = null, mapView = false, mapReady = false, mapKind = null, mapStop = null, mapFailed = false;
@@ -275,6 +275,14 @@ export function paintAccess(opts = {}) {
       ${open ? `<button class="btn ${on && !mapView ? 'btn-line' : 'btn-coral'} btn-sm" type="button" data-acc="${on && !mapView ? 'hide' : 'route'}" data-seat="${esc(seat.id)}">${on && !mapView ? 'Hide the route' : `Show the way to the seat in 3D ${icon('i-arrow')}`}</button>`
         : `<div class="cmp-lock">${plusOffer('The route in 3D')}</div>`}</div>`;
   }
+  // The nearest toilet from the seat, in 3D, from the same panel.
+  if (seat && !mapView) {
+    const w = wayToToilet(v, seat), on = routeSeat === `wc:${seat.id}`;
+    way += `<div class="acc-way acc-wc"><p class="cmp-tag"><b>WC</b><span>Nearest toilet</span></p>
+      <p class="acc-walk"><b>${w.minutes}</b><span>min on foot<br>${w.metres} m from your seat</span></p>
+      <button class="btn ${on ? 'btn-line' : 'btn-coral'} btn-sm" type="button" data-acc="${on ? 'hide' : 'wc'}" data-seat="${esc(seat.id)}">${on ? 'Hide the route' : `Show the way to the toilet ${icon('i-arrow')}`}</button>
+      <p class="cmp-note mono">Toilet spots are approximate: the venue's signs on the day come first.</p></div>`;
+  }
   const hasMap = !!mapArea() && !mapFailed;
   const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Streets round it</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
   box.innerHTML = `${head}
@@ -308,6 +316,13 @@ export function bindAccess(opts = {}) {
     if (act === 'kind') { mapKind = b.dataset.kind; const first = city?.walks.find(w => w.kind === mapKind); if (first) { pickStop(first.id, opts); return; } }
     if (act === 'stop') { pickStop(+b.dataset.stop, opts); return; }
     if (act === 'hide') { routeSeat = null; state.scene?.setRoute(null); }
+    if (act === 'wc' && seat && plusOpen(state.venue)) {
+      routeSeat = `wc:${seat.id}`;
+      const pts = wayToToilet(state.venue, seat).points;
+      state.scene?.setRoute(pts, { end: true, label: 'WC' });
+      if (state.scene?.mode !== 'overview') state.scene?.backToOverview();
+      else state.scene?.frameRoute(pts);
+    }
     if (act === 'route' && seat && plusOpen(state.venue)) {
       closeMap();
       routeSeat = seat.id;

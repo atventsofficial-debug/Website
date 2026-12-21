@@ -2328,8 +2328,23 @@ function gbkStadium(ctx, venue, brand, show) {
   // Height of the upper tier's underside at a distance out.
   const underAt = off => upper.baseY - soffit + (off - uf) / (ub - uf) * (ut - upper.baseY);
 
+  // The corner gates (layouts.js GBK.gates): the arcs of a ring at `off` that run between
+  // them, leaving `metres` either side of each corner open.
+  const gates = G.gates;
+  const halfAt = (off, metres) => metres / (Math.hypot(lower.rx0 + off, lower.rz0 + off) / Math.SQRT2);
+  const between = (off, metres) => {
+    if (!gates) return [[0, Math.PI * 2]];
+    const h = halfAt(off, metres), g = gates.t;
+    return g.map((t, i) => [t + h, (i + 1 < g.length ? g[i + 1] : g[0] + Math.PI * 2) - h]);
+  };
+  const bandArcs = (off, y0, y1, mat, metres, uRepeat = 24) => between(off, metres).map(([from, to]) =>
+    add(ribbon({ ...ring(off), y0, y1, from, to, segs: 48, uRepeat: uRepeat * (to - from) / (Math.PI * 2) }), mat));
+  const slabArcs = (o0, y0, o1, y1, mat, metres) => between(o0, metres).map(([from, to]) =>
+    add(loft({ ...ring(o0), y: y0, from, to }, { ...ring(o1), y: y1 }, 48), mat));
+
   const concrete = new THREE.MeshStandardMaterial({ color: '#a9a8a3', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
   const shade = new THREE.MeshStandardMaterial({ color: '#6f706f', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
+  const dark = new THREE.MeshStandardMaterial({ color: '#16171a', roughness: 1, side: THREE.DoubleSide });
   const white = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
 
   // The field: the apron and the track, the infield grass (under the floor's deck).
@@ -2341,13 +2356,42 @@ function gbkStadium(ctx, venue, brand, show) {
   add(trackDisc(track.half, track.r0), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 4)).position.y = 0.006;
 
   // The lower tier: the wall at its front with an LED band, and the raker its treads stand on.
-  band(lf - 0.06, 0, lower.baseY + 0.7, white);
+  // The corner gates cut the front wall, its LED band and the first rows' raker; behind the
+  // cut the raker carries on over the tunnel, which runs on in under the stand to the outside.
+  const gm = gates?.half ?? 0;
+  bandArcs(lf - 0.06, 0, lower.baseY + 0.7, white, gm);
   const words = show ? brand.band : [groundName(venue), 'GELORA BUNG KARNO', 'JAKARTA'];
   const tex = bandTexture(words, { bg: theme.bandBg || '#0b0b0d', fg: '#ffffff', accent: theme.band });
   tex.repeat.set(14, 1);
   const led = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });   // facing the field
-  band(lf - 0.12, 0.35, 1.25, led, 1);
-  slab(lf, lower.baseY - 0.9, lb, lt - 0.9, concrete).castShadow = true;
+  if (gates) bandArcs(lf - 0.12, 0.35, 1.25, led, gm, 1).forEach(m => { m.material = led; });
+  else band(lf - 0.12, 0.35, 1.25, led, 1);
+  if (gates) {
+    const cut = (gates.rows - 0.5) * lower.gap, yCut = lower.baseY - 0.9 + (gates.rows - 0.5) * lower.rise;
+    slabArcs(lf, lower.baseY - 0.9, cut, yCut, concrete, gm).forEach(m => { m.castShadow = true; });
+    slab(cut, yCut, lb, lt - 0.9, concrete).castShadow = true;
+    // Each gate: the tunnel's dark back under the stand, its side walls and its floor running
+    // out to the outer wall, a lintel over the mouth, and GATE lettering above it.
+    const mouth = Math.min(yCut, 4.2);
+    for (const t of gates.t) {
+      const h0 = halfAt(lf, gm), h1 = halfAt(cut, gm);
+      add(ribbon({ ...ring(cut), y0: 0, y1: yCut, from: t - h1, to: t + h1, segs: 8, uRepeat: 1 }), dark);
+      for (const k of [-1, 1]) {
+        const g = new THREE.BufferGeometry();
+        const [ax, az] = superPoint(t + k * h0, lower.rx0 + lf, lower.rz0 + lf, p), [bx, bz] = superPoint(t + k * h1, lower.rx0 + cut, lower.rz0 + cut, p);
+        const yA = lower.baseY - 0.9;
+        g.setAttribute('position', new THREE.Float32BufferAttribute([ax, 0, az, bx, 0, bz, ax, yA, az, bx, yCut, bz], 3));
+        g.setIndex([0, 1, 2, 2, 1, 3]);
+        g.computeVertexNormals();
+        add(g, shade);
+      }
+      // The tunnel's road: dark asphalt from the track out to the outer wall.
+      add(loft({ ...ring(lf), y: 0.03, from: t - h0, to: t + h0 }, { ...ring(ub + 0.1), y: 0.03 }, 6), dark);
+      const sign = bandTexture(['GATE'], { bg: '#0b0b0d', fg: '#ffffff', accent: theme.band });
+      sign.repeat.set(1, 1);
+      add(ribbon({ ...ring(lf - 0.1), y0: mouth - 0.2, y1: mouth + 0.6, from: t - h0, to: t + h0, segs: 8, uRepeat: 1 }), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false }));
+    }
+  } else slab(lf, lower.baseY - 0.9, lb, lt - 0.9, concrete).castShadow = true;
   // Behind its last row, the wall up to the upper tier's underside, where the concourse is.
   band(lb + 0.05, lt - 0.9, underAt(lb) + 0.05, shade);
 
@@ -2360,8 +2404,16 @@ function gbkStadium(ctx, venue, brand, show) {
   band(uf - 0.22, upper.baseY - 1.9, upper.baseY - 0.95, new THREE.MeshBasicMaterial({ map: tex2, toneMapped: false }), 1);
   band(ub + 0.05, ut - 0.9, ut + 2.4, concrete);
   // The outer wall, under the upper tier from the ground: the stadium's skin.
-  const skin = band(ub + 0.1, 0, ut - soffit, new THREE.MeshStandardMaterial({ color: '#cfccc4', map: grime(), roughness: 0.9, side: THREE.DoubleSide }), 120);
-  skin.castShadow = true;
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#cfccc4', map: grime(), roughness: 0.9, side: THREE.DoubleSide });
+  if (gates) {
+    // Open at the four corners from the ground up to the gate's head, for the vehicles.
+    bandArcs(ub + 0.1, 0, ut - soffit, skinMat, gates.outer, 120).forEach(m => { m.castShadow = true; });
+    for (const t of gates.t) {
+      const h = halfAt(ub + 0.1, gates.outer);
+      add(ribbon({ ...ring(ub + 0.1), y0: gates.high, y1: ut - soffit, from: t - h, to: t + h, segs: 8, uRepeat: 4 }), skinMat);
+      add(ribbon({ ...ring(ub + 0.16), y0: gates.high - 0.8, y1: gates.high, from: t - h, to: t + h, segs: 8, uRepeat: 1 }), mats.blackMetal());
+    }
+  } else band(ub + 0.1, 0, ut - soffit, skinMat, 120).castShadow = true;
 
   // The ring roof, its ribs and its inner edge.
   const [irx, irz] = roof.inner, [orx, orz] = roof.outer;

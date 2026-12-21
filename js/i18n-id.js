@@ -1,6 +1,9 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+"Nearest toilet": "Toilet terdekat",
+"Show the way to the toilet": "Tunjukkan jalan ke toilet",
+"Toilet spots are approximate: the venue's signs on the day come first.": "Letak toilet masih perkiraan: ikuti papan petunjuk venue saat hari H.",
 "What to": "Yang perlu",
 "bring": "dibawa",
 "Bring": "Bawa",
@@ -1311,6 +1314,7 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^(\d+) m from your seat$/, "$1 m dari kursimu"],
   [/^of (\d+) packed$/, "dari $1 sudah dikemas"],
   [/^The rules (.+) set for this show\. Tick things off as you pack; the list stays on this device\.$/, "Aturan dari $1 untuk konser ini. Centang barang yang sudah kamu siapkan; daftarnya tersimpan di perangkat ini."],
   [/^Rules by (.+), checked (.+)\. The promoter's own posts have the last word\.$/, "Aturan dari $1, dicek $2. Yang berlaku tetap pengumuman resmi promotor."],

@@ -1664,10 +1664,12 @@ export class SeatScene {
 
   // The way in to a seat (access.js): a coral path from the outside of the venue to the seat,
   // with a light running along it. null takes it away.
-  setRoute(points) {
+  // `opts.end`: the ring marks the end of the way (a toilet) instead of its start (a gate);
+  // `opts.label`, a word over it.
+  setRoute(points, opts = {}) {
     if (this.route) {
       this.scene?.remove(this.route.group);
-      this.route.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      this.route.group.traverse(o => { if (o.isCSS2DObject) o.element.remove(); o.geometry?.dispose(); o.material?.dispose(); });
       this.ticks = this.ticks.filter(f => f !== this.route.tick);
       this.route = null;
     }
@@ -1678,12 +1680,50 @@ export class SeatScene {
     const spark = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
     const gate = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.4, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false }));
     gate.rotation.x = -Math.PI / 2;
-    gate.position.copy(curve.getPoint(0)).y += 0.1;
+    gate.position.copy(curve.getPoint(opts.end ? 1 : 0)).y += 0.1;
     for (const m of [line, spark, gate]) { m.renderOrder = 20; group.add(m); }
+    if (opts.label) {
+      const el = document.createElement('div');
+      el.className = 'route-tag';
+      el.textContent = opts.label;
+      const tag = new CSS2DObject(el);
+      tag.position.copy(gate.position).y += 4;
+      group.add(tag);
+    }
     this.scene.add(group);
     const tick = t => { spark.position.copy(curve.getPointAt((t * 0.18) % 1)); gate.scale.setScalar(1 + 0.25 * Math.sin(t * 4)); };
     this.onTick(tick);
     this.route = { group, tick };
+  }
+
+  // From above and a little outside, the whole of a route (setRoute) in the picture.
+  frameRoute(points, { dur = 1.6 } = {}) {
+    if (!this.scene || !points?.length || this.mode !== 'overview') return;
+    const c = new THREE.Vector3();
+    for (const p of points) c.add(new THREE.Vector3(...p));
+    c.divideScalar(points.length);
+    let spread = 0;
+    for (const [x, , z] of points) spread = Math.max(spread, Math.hypot(x - c.x, z - c.z));
+    const out = new THREE.Vector3(c.x - this.focus.x, 0, c.z - this.focus.z);
+    if (out.lengthSq() < 1) out.set(0, 0, 1);
+    out.normalize();
+    const aspect = this.camera.aspect || 1;
+    const dist = THREE.MathUtils.clamp(spread * (aspect < 1 ? 2.6 : 1.7) + 30, 45, 220);
+    const end = c.clone().addScaledVector(out, -dist * 0.35).add(new THREE.Vector3(0, dist * 0.95, 0));
+    const start = this.camera.position.clone(), t0 = this.controls.target.clone(), fov0 = this.camera.fov;
+    this.controls.enabled = false;
+    this.anim = {
+      t: 0, dur,
+      step: t => {
+        const k = ease(t / dur);
+        this.camera.position.lerpVectors(start, end, k);
+        this.controls.target.lerpVectors(t0, c, k);
+        this.camera.fov = fov0 + (MAP_FOV - fov0) * k;
+        this.camera.lookAt(this.controls.target);
+        this.camera.updateProjectionMatrix();
+      },
+      done: () => { this.controls.enabled = this.interactive; this.controls.update(); },
+    };
   }
 
   // ---------- show mode ----------

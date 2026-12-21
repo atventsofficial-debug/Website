@@ -332,7 +332,23 @@ export const GBK = {
   columns: [142, 116],
   track: { half: 42.2, r0: 36.5, r1: 46.26 },
   chair: 0.5, stand: 1.5, floor: 0.5,
+  // The four corner gates: at each corner of the field a tunnel for vehicles (stage trucks,
+  // ambulances) runs in under the lower tier from the outside, so its first `rows` rows are
+  // cut away over the mouth, `half` metres either side of the corner. `t` is the angle round
+  // the bowl of each corner; the outer wall opens there too, `outer` metres either side, up to
+  // `high` metres.
+  gates: { t: [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4], half: 7, rows: 14, outer: 8, high: 7 },
 };
+// How far (as an angle round the bowl) a point at `off` metres out from the lower front row is
+// from the nearest corner gate, and that gate's half width there as an angle.
+export function gbkGateAt(x, z, off = 0) {
+  const { lower, gates } = GBK, rx = lower.rx0 + off, rz = lower.rz0 + off;
+  const t = Math.atan2(z / rz, x / rx);
+  let best = Infinity;
+  for (const g of gates.t) best = Math.min(best, Math.abs(Math.atan2(Math.sin(t - g), Math.cos(t - g))));
+  const speed = Math.hypot(rx, rz) / Math.SQRT2;   // metres per radian round the ellipse at 45 degrees
+  return { d: best, half: gates.half / speed };
+}
 
 // BTS at Gelora Bung Karno, after iME Indonesia's seat map for the Jakarta shows and fans'
 // ticket census: an X-shaped stage in the middle of the field, its square body with a round
@@ -440,13 +456,25 @@ function gbkStands(seats) {
       name: h => ({ code: `Z${n}${h ? 'A' : 'B'}`, label: `Zone ${n}${h ? 'A' : 'B'}` }) });
   }
 }
+// The lower tier's first rows over the corner gates are not there: the tunnel's mouth is.
+function gbkGateCut(seats) {
+  const { lower, gates } = GBK;
+  return seats.filter(s => {
+    if (s.tier !== 1 || s.ri >= gates.rows) return true;
+    const { d, half } = gbkGateAt(s.x, s.z, s.ri * lower.gap);
+    return d > half + 0.01;
+  });
+}
 function gbkBts() {
-  const seats = [];
+  let seats = [];
   btsFloor(seats);
   gbkStands(seats);
+  seats = gbkGateCut(seats);
   return {
     key: 'gbk-bts',
     kind: 'stadium',
+    // The corner gates leave gaps in some rows' numbers (gbkGateCut).
+    seatGaps: true,
     show: 'round',
     arch: 'gbk',
     gbk: GBK,

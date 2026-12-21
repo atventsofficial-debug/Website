@@ -42,7 +42,10 @@ export function workerCatalog() {
     }
     for (const [sec, v] of Object.entries(secs)) {
       for (const [row, r] of Object.entries(v.rows)) {
-        if (r.n !== r.last - r.first + 1) throw new Error(`${e.id}: row ${sec} ${row} has gaps in its numbers`);
+        // A layout with seats cut away inside a row (GBK's corner gates, `seatGaps`) packs the
+        // row whole: the Worker then also takes the few numbers over the gap, which the page
+        // never sends (a typed ticket sits at the nearest seat in the model).
+        if (r.n !== r.last - r.first + 1 && !venue.seatGaps) throw new Error(`${e.id}: row ${sec} ${row} has gaps in its numbers`);
         v.rows[row] = r.name ? [r.cat, r.first, r.last, r.name] : [r.cat, r.first, r.last];
       }
     }

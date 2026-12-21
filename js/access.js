@@ -92,3 +92,57 @@ export function wayIn(venue, seat) {
   }
   return { points: pts, metres: Math.round(metres), minutes: Math.max(2, Math.round(metres / WALK) + 2) };
 }
+
+// The nearest toilet from a seat, and the way there. Where the toilets are is not in any
+// public plan we have, so they stand on the concourse behind each tier, evenly round the
+// venue (twelve round a stadium, six round a hall), between its blocks: an illustration,
+// labelled so on the page. The way goes up (or down) the seat's aisle to the back of its
+// block, round that tier's concourse to the nearest toilet, and in.
+const ellipses = new WeakMap();
+function extentOf(venue) {
+  if (ellipses.has(venue)) return ellipses.get(venue);
+  const { cx, cz } = shapeOf(venue);
+  let ex = 1, ez = 1;
+  for (const s of venue.seats) { ex = Math.max(ex, Math.abs(s.x - cx)); ez = Math.max(ez, Math.abs(s.z - cz)); }
+  const e = { cx, cz, ex, ez, n: venue.seats.length > 20000 ? 12 : 6 };
+  ellipses.set(venue, e);
+  return e;
+}
+
+export function wayToToilet(venue, seat) {
+  const { cx, cz, ex, ez, n } = extentOf(venue);
+  const floor = seat.standing || seat.y < 1.5;
+  let dx = seat.x - cx, dz = seat.z - cz;
+  if (Math.hypot(dx, dz) < 0.01) { dx = 0; dz = 1; }
+  // The back of the seat's block, out from the middle along the seat's own line.
+  const L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+  let back = L, top = seat.y;
+  if (!floor) for (const s of venue.seats) if (s.sec === seat.sec) { back = Math.max(back, (s.x - cx) * ux + (s.z - cz) * uz); top = Math.max(top, s.y); }
+  // The concourse: an ellipse the venue's shape, through a point just behind the block (for
+  // the floor, out past every seat at ground level).
+  const k = floor ? 1 + 8 / Math.min(ex, ez) : Math.hypot((ux * (back + 4)) / ex, (uz * (back + 4)) / ez);
+  const rx = ex * k, rz = ez * k, y = floor ? 0.3 : top + 1.2;
+  const on = t => [cx + rx * Math.cos(t), y, cz + rz * Math.sin(t)];
+  const t0 = Math.atan2(dz / rz, dx / rx);
+  // Toilets between the blocks: half a step off the venue's axes.
+  const step = (2 * Math.PI) / n;
+  let best = null;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) * step;
+    const d = Math.atan2(Math.sin(t - t0), Math.cos(t - t0));
+    if (!best || Math.abs(d) < Math.abs(best.d)) best = { t, d };
+  }
+  const eye = seat.y + 0.4;
+  const pts = [[seat.x, eye, seat.z]];
+  if (!floor) pts.push([cx + ux * (back + 1), top + 0.6, cz + uz * (back + 1)]);
+  const arcN = Math.max(2, Math.ceil(Math.abs(best.d) / 0.08));
+  for (let j = 0; j <= arcN; j++) pts.push(on(t0 + (best.d * j) / arcN));
+  const door = on(best.t), out = 1 + 5 / Math.min(rx, rz);
+  pts.push([cx + (door[0] - cx) * out, y, cz + (door[2] - cz) * out]);
+  let metres = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay, az] = pts[i - 1], [bx, by, bz] = pts[i];
+    metres += Math.hypot(bx - ax, bz - az) + Math.abs(by - ay) * CLIMB;
+  }
+  return { points: pts, metres: Math.round(metres), minutes: Math.max(1, Math.round(metres / WALK) + 1) };
+}
