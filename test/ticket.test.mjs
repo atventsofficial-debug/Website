@@ -146,9 +146,9 @@ test('floor chairs stand side by side, half a metre apart, and a ticket\'s seat 
   assert.equal(matchSeat(bts, 'plat', { sec: 'B', row: 'AG', num: '7' }).id, 'PB-AG7');
 });
 
-test('GBK has three gates, two north corners and the south middle: no seat in the way, and passes for seats there still open', () => {
+test('GBK has a vehicle gate in each corner: no seat in the way, and passes for seats there still open', () => {
   const taken = bts.seats.filter(s => s.tier === 1);
-  assert.deepEqual(GBK_GATES.map(g => [Math.sign(g.x), Math.sign(g.z)]), [[1, -1], [1, 1], [-1, 0]]);
+  assert.deepEqual(GBK_GATES.map(g => [Math.sign(g.x), Math.sign(g.z)]), [[1, -1], [1, 1], [-1, 1], [-1, -1]]);
   for (const g of GBK_GATES) {
     const at = s => { const dx = s.x - g.x, dz = s.z - g.z; return [dx * g.nx + dz * g.nz, Math.abs(dz * g.nx - dx * g.nz)]; };
     assert.equal(taken.filter(s => { const [out, u] = at(s); return out > -6 && out < GBK.gate.depth && u < GBK.gate.half; }).length, 0);
