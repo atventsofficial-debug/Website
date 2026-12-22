@@ -1339,6 +1339,14 @@ export const EXACT = {
 "Directions comes with 3D Pass Plus.": "Rute tersedia di 3D Pass Plus.",
 "Check your outfit": "Cek outfit-mu",
 "Show essentials": "Perintilan Nonton",
+"Atvents sells nothing itself. The buttons open the item on the shop through our affiliate link: you pay the shop’s own price, and Atvents may earn a small commission. Prices and stock are the shop’s.": "Atvents tidak menjual barang. Tombolnya membuka barang di toko lewat link afiliasi kami: kamu membayar harga toko itu sendiri, dan Atvents bisa mendapat komisi kecil. Harga dan stok mengikuti toko.",
+"Tick things off in your 3D Pass checklist": "Centang di checklist 3D Pass-mu",
+"Everything here is in your bag already.": "Semua barang di sini sudah ada di tasmu.",
+"See price on the shop": "Lihat harga di toko",
+"In your bag": "Sudah di tas",
+"Not in my bag yet": "Belum ada di tas",
+"Picked for a concert day in Jakarta: the battery for your e-ticket, the small things for hours in a stand, and the official merch. Each one opens straight on the shop.": "Dipilih untuk hari konser di Jakarta: baterai untuk e-tiket, barang kecil untuk berjam-jam di tribun, dan merch resmi. Tiap barang langsung terbuka di tokonya.",
+"Everything to bring, in one place": "Semua yang perlu dibawa, di satu tempat",
 "Get show-ready": "Siap Nonton",
 "What to get ready": "Yang perlu disiapkan",
 "Electronics": "Elektronik",
@@ -1427,6 +1435,7 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^Buy on (.+)$/, 'Beli di $1'],
   [/^(.+): find it on (.+)$/, '$1: cari di $2'],
   [/^(.+): packed$/, '$1: sudah di tas'],
   [/^([\d.,]+ k?m) from the stadium$/, '$1 dari stadion'],

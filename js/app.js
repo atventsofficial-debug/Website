@@ -21,7 +21,7 @@ import { $, $$, state, on, toast, tickCountdowns, captureCampaign, fitGiants, bi
 const SIDE = 'atvents:side';
 const HOME_ANCHORS = new Set(['how', 'tour', 'venues', 'news', 'news-form']);
 const PARTNER_ANCHORS = new Set(['partner-why', 'partner-uses', 'partner-how', 'partner-demo', 'partner-pricing', 'partner-faq-sec', 'partner-contact']);
-const PAGES = new Set(['concerts', 'unlock', 'tryon', 'footage', 'passes', 'partners', 'faq', 'contact', 'privacy', 'terms', 'disclosure', 'admin']);
+const PAGES = new Set(['concerts', 'unlock', 'tryon', 'gear', 'footage', 'passes', 'partners', 'faq', 'contact', 'privacy', 'terms', 'disclosure', 'admin']);
 // Links from the earlier site, which sold the tickets itself, land on their nearest page.
 const LEGACY = {
   about: 'home',   // the About page was taken down (Nov 2026); old links land on the home page
@@ -147,8 +147,7 @@ function parse(hash) {
   // #tryon-<style>: the outfit page on one kind of show (the concert pages link there).
   // #gear, #gear-<kind>: the shop for the other things to bring (js/gear.js), a page of its own
   // on the same runway. The old #tryon-<kind> addresses still land there.
-  if (h === 'gear') return { view: 'tryon', style: 'gadget', nav: 'gear' };
-  if (/^(gear|tryon)-(gadget|comfort|merch)$/.test(h)) return { view: 'tryon', style: h.split('-')[1], nav: 'gear' };
+  if (/^(gear|tryon)-(gadget|comfort|merch)$/.test(h)) return { view: 'gear', cat: h.split('-')[1] };
   if (/^tryon-[a-z]{2,12}$/.test(h)) return { view: 'tryon', style: h.slice(6) };
   // #unlock: the price list. #unlock-<id>: the price list for that concert (the concert page's
   // Unlock button). Choose on it: #unlock-seat / #unlock-plus, the concerts for that pass, or
@@ -255,6 +254,7 @@ async function route() {
     case 'seats': openViewer(r.id, { cat: r.cat, seat: r.seat, back: r.buy ? `#event-${r.id}` : state.page, tour: r.tour }); if (r.buy) { startBuy(r.id, { fromViewer: prev === 'seats', plan: buyPlan }); buyPlan = ''; } break;
     case 'unlock': if (r.paid) renderPaid(r.paid); else renderUnlock(r.id, { plan: r.plan || '', upgrade: r.upgrade || '', stage: r.stage || '' }); break;
     case 'tryon': import('./tryon.js').then(m => m.renderTryOn(r.style || '')).catch(() => toast('The outfit page did not load. Refresh the page.')); break;
+    case 'gear': import('./shop.js').then(m => m.renderShop(r.cat || '')).catch(() => toast('The page did not load. Refresh the page.')); break;
     case 'footage': renderFootage(); break;
     case 'passes': renderPasses({ check: true }); break;
     case 'partners': renderPartners(); break;
