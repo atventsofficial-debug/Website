@@ -1,6 +1,20 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+  "Transport": "Transportasi",
+  "Gates": "Pintu masuk",
+  "Booths & freebies": "Booth & freebies",
+  "Around the venue": "Sekitar venue",
+  "From above": "Dari atas",
+  "Street View": "Street View",
+  "Prayer room": "Musala",
+  "Drawing the area round the venue…": "Menggambar area sekitar venue…",
+  "Pick a place: its photo from above, how far it is, and the walk there lit up on the map.": "Pilih tempat: foto dari atas, seberapa jauh, dan rute jalan kaki yang menyala di peta.",
+  "Pick a place: its photo from above and how far it is.": "Pilih tempat: foto dari atas dan seberapa jauh.",
+  "Where it is goes up once the organisers or fan bases post it.": "Lokasinya muncul setelah promotor atau fanbase mengumumkannya.",
+  "The walk there, lit up on the map": "Rute jalan kaki ke sana, menyala di peta",
+  "The walks on the map and the way to your seat in 3D": "Rute jalan kaki di peta dan jalan ke kursimu dalam 3D",
+  "from the venue": "dari venue",
 "On the day": "Hari H",
 "Around the stadium": "Sekitar stadion",
 "Close the map": "Tutup peta",
@@ -1435,6 +1449,11 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^([\d.,]+ k?m) on foot$/, '$1 jalan kaki'],
+  [/^([\d.,]+ k?m) to the venue$/, '$1 ke venue'],
+  [/^([\d.,]+ k?m) from the venue$/, '$1 dari venue'],
+  [/^(\d+) min$/, '$1 mnt'],
+
   [/^([\d,]+RB) reviews$/, '$1 ulasan'],
   [/^Shopee price on (\d+) Dec (\d{4})$/, 'Harga Shopee per $1 Des $2'],
   [/^Buy on (.+)$/, 'Beli di $1'],
