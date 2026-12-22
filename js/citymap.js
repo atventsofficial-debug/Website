@@ -266,7 +266,7 @@ export class CityMap {
   // ---------- geometry
 
   _size() {
-    const r = this.el.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    const r = this.el.getBoundingClientRect(), dpr = Math.min(1.5, devicePixelRatio || 1);
     this.W = Math.max(1, r.width); this.H = Math.max(1, r.height); this.dpr = dpr;
     for (const c of [this.canvas, this.base]) { c.width = Math.round(this.W * dpr); c.height = Math.round(this.H * dpr); }
     this.canvas.style.width = `${this.W}px`; this.canvas.style.height = `${this.H}px`;
@@ -408,6 +408,9 @@ export class CityMap {
       this.dirty = true;
       if (u >= 1) this.anim = null;
     }
+    // Between moves only the glow and the spark change: 30 frames a second is plenty for them.
+    if (!this.dirty && now - (this._last || 0) < 32) { this.raf = requestAnimationFrame(this._frame); return; }
+    this._last = now;
     if (this.dirty) { this._drawBase(); this._pinsPlace(); this.dirty = false; }
     const c = this.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -498,7 +501,8 @@ export class CityMap {
     g.fillStyle = this.sat ? 'rgba(8, 6, 6, 0.52)' : 'rgba(6, 4, 4, 0.6)'; g.fillRect(0, 0, veil.width, veil.height);
     g.globalCompositeOperation = 'destination-out';
     g.setTransform(v.s * d, 0, 0, v.s * d, (this.W / 2 - v.x * v.s) * d, (this.H / 2 - v.y * v.s) * d);
-    g.filter = `blur(${Math.max(2, Math.round(26 * d))}px)`;
+    // Soft edge once the map settles; while it flies, a plain one (a blur every frame is costly).
+    g.filter = this.anim ? 'none' : `blur(${Math.max(2, Math.round(26 * d))}px)`;
     g.lineCap = 'round'; g.lineJoin = 'round';
     g.strokeStyle = '#000'; g.lineWidth = Math.max(90, 80 * px);
     g.stroke(this._routePath());
@@ -527,8 +531,11 @@ export class CityMap {
     const L = r.len;
     c.setLineDash([L * grow, L]);
     const [glow, core] = this.sat ? ['rgba(255, 128, 32, 0.95)', '#ffa24a'] : ['rgba(236, 84, 70, 0.9)', C.coral2];
-    c.save(); c.shadowColor = glow; c.shadowBlur = (this.sat ? 28 : 22) * this.dpr;
-    c.strokeStyle = this.sat ? 'rgba(255, 128, 32, 0.6)' : 'rgba(236, 84, 70, 0.55)'; c.lineWidth = (this.sat ? 13 : 11) * px; c.stroke(path); c.restore();
+    // The glow as wide, faint strokes instead of a canvas shadow, which is slow on long paths.
+    c.globalAlpha = 0.18; c.strokeStyle = glow; c.lineWidth = (this.sat ? 34 : 28) * px; c.stroke(path);
+    c.globalAlpha = 0.3; c.lineWidth = (this.sat ? 22 : 18) * px; c.stroke(path);
+    c.globalAlpha = 1;
+    c.strokeStyle = this.sat ? 'rgba(255, 128, 32, 0.6)' : 'rgba(236, 84, 70, 0.55)'; c.lineWidth = (this.sat ? 13 : 11) * px; c.stroke(path);
     c.strokeStyle = core; c.lineWidth = 4.5 * px; c.stroke(path);
     c.strokeStyle = 'rgba(255, 255, 255, 0.9)'; c.lineWidth = 1.4 * px; c.stroke(path);
     c.setLineDash([]);
@@ -536,8 +543,8 @@ export class CityMap {
     if (grow >= 1) {
       const t = ((now - r.t0 - 900) / 1000 / Math.max(2.4, Math.min(6, L / 140))) % 1;
       const at = this._along(t * L);
-      c.save(); c.shadowColor = '#fff'; c.shadowBlur = 16 * this.dpr;
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(at[0], at[1], 4.2 * px, 0, Math.PI * 2); c.fill(); c.restore();
+      c.fillStyle = 'rgba(255, 255, 255, 0.25)'; c.beginPath(); c.arc(at[0], at[1], 10 * px, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(at[0], at[1], 4.2 * px, 0, Math.PI * 2); c.fill();
     }
     // Out of the station by its nearest exit: a dotted line from the platform to it.
     if (Math.hypot(r.stop.x - r.pts[0][0], r.stop.y - r.pts[0][1]) > 8) {

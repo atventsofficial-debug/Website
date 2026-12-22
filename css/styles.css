@@ -3426,7 +3426,7 @@ html.lang-swap body { opacity: .35; }
 }
 
 /* ------------------------------------------------ getting there (3D Pass Plus) */
-.access { position: absolute; z-index: 6; right: max(16px, env(safe-area-inset-right, 0px)); top: 80px; width: 372px; max-height: calc(100% - 112px); display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.access { position: absolute; z-index: 6; right: max(16px, env(safe-area-inset-right, 0px)); top: 80px; width: 440px; max-height: calc(100% - 112px); display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .access::-webkit-scrollbar { display: none; }
 .access h2 { margin-top: 10px; font: 900 24px/0.95 var(--display); font-stretch: 118%; letter-spacing: -0.03em; text-transform: uppercase; }
 .stage.access-open .app-side, .stage.access-open .compare { opacity: 0; pointer-events: none; }

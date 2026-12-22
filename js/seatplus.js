@@ -178,6 +178,7 @@ async function openMap(opts) {
   if (!key) return;
   city ||= new CityMap($('#stage'), { mode: 'spots', onSpot: id => { placesPick(id, city, plusOpen(state.venue)); paintAccess(opts); } });
   mapView = true; mapReady = false;
+  state.scene?.setPaused(true); // the 3D is hidden under the map: let the map have the frame
   $('#stage')?.classList.add('map-open');
   paintAccess(opts);
   city.setInset(mapInset());
@@ -190,6 +191,7 @@ async function openMap(opts) {
     setTimeout(() => { if (mapView) placesShow(city, plusOpen(state.venue)); }, 1800);
   } catch {
     mapFailed = true; mapView = false;
+    state.scene?.setPaused(false);
     $('#stage')?.classList.remove('map-open');
   }
   paintAccess(opts);
@@ -198,6 +200,7 @@ async function openMap(opts) {
 function closeMap() {
   mapView = false; mapReady = false;
   city?.close();
+  state.scene?.setPaused(false);
   $('#stage')?.classList.remove('map-open');
 }
 
@@ -284,7 +287,7 @@ export function paintAccess(opts = {}) {
         : `<div class="cmp-lock">${plusOffer('The route in 3D')}</div>`}</div>`;
   }
   // The nearest toilet from the seat, in 3D, from the same panel.
-  if (seat && !mapView) {
+  if (seat) {
     const w = wayToToilet(v, seat), on = routeSeat === `wc:${seat.id}`;
     way += `<div class="acc-way acc-wc"><p class="cmp-tag"><b>WC</b><span>Nearest toilet</span></p>
       <p class="acc-walk"><b>${w.minutes}</b><span>min on foot<br>${w.metres} m from your seat</span></p>
@@ -293,9 +296,7 @@ export function paintAccess(opts = {}) {
       <p class="cmp-note mono">Toilet spots are approximate: the venue's signs on the day come first.</p></div>`;
   }
   const hasMap = !!mapArea() && !mapFailed;
-  const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Around the venue</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
   box.innerHTML = `${head}
-    ${tabs}
     ${mapView ? mapHtml(open) : ''}
     ${way}
     ${rows}
@@ -332,6 +333,7 @@ export function bindAccess(opts = {}) {
     if (act === 'view') { if (b.dataset.val === 'map') { if (!mapView) openMap(opts); } else { closeMap(); paintAccess(opts); } return; }
     if (act === 'hide') { routeSeat = null; state.scene?.setRoute(null); }
     if (act === 'wc' && seat && plusOpen(state.venue)) {
+      closeMap();
       routeSeat = `wc:${seat.id}`;
       const pts = wayToToilet(state.venue, seat).points;
       state.scene?.setRoute(pts, { end: true, label: 'WC' });
