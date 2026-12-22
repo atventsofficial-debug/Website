@@ -339,11 +339,12 @@ export const GBK = {
   gate: { half: 5.5, depth: 17.2, way: 4, clear: 4.8, dir: [41.6, 28.8] },
 };
 
-// The four vehicle gates, one in each corner (the owner's word: GBK has four), yellow in the
-// north-west, blue in the north-east, red in the two southern corners. The middle of each at the
-// lower tier's front row, on the way the floor's lanes run out (GBK.gate.dir), and the way out
-// through the stand, square to the rows, nudged along the row so it passes between two pairs of
-// the roof's columns.
+// The three gates, each with its colour: yellow in the north-west corner, blue in the north-east,
+// red in the middle of the south end (the stadium's access plan in the 2024 papal mass guidebook,
+// and the red gate's place in a photo of the bowl). The middle of each at the lower tier's front
+// row, and the way out through the stand, square to the rows. The corner ones stand on the way the
+// floor's lanes run out (GBK.gate.dir), nudged along the row so the way out passes between two
+// pairs of the roof's columns; `rib` is the pair left out where the south one passes.
 export const GBK_GATES = (() => {
   const { lower: { rx0, rz0 }, columns: [cx, cz], roof: { ribs }, gate: { dir: [dx, dz] } } = GBK;
   const at = t => {
@@ -365,8 +366,7 @@ export const GBK_GATES = (() => {
   return [
     { x: g.x, z: -g.z, nx: g.nx, nz: -g.nz, color: '#e0a800' },
     { x: g.x, z: g.z, nx: g.nx, nz: g.nz, color: '#1f5fb4' },
-    { x: -g.x, z: g.z, nx: -g.nx, nz: g.nz, color: '#b3202c' },
-    { x: -g.x, z: -g.z, nx: -g.nx, nz: -g.nz, color: '#b3202c' },
+    { x: -rx0, z: 0, nx: -1, nz: 0, color: '#b3202c', rib: ribs / 2 },
   ];
 })();
 // Whether a place in the lower tier is in one of the gates' cuts.
@@ -475,6 +475,17 @@ function btsFloor(seats) {
     }
   }
 }
+// Where the twelve zones end in the upper tier, from the middle of the west stand (-z) round by
+// the north end: out from each cut in the lower tier's front row, square to it.
+function gbkUpperCuts() {
+  const { p, lower, upper } = GBK, D = upper.rx0 - lower.rx0;
+  return evenCuts(lower.rx0, lower.rz0, p, deg(-90), deg(270), 12).map(t => {
+    const c = Math.cos(t), s = Math.sin(t), nx = c / lower.rx0, nz = s / lower.rz0, l = Math.hypot(nx, nz);
+    const x = lower.rx0 * c + D * nx / l, z = lower.rz0 * s + D * nz / l;
+    const raw = Math.atan2(z / upper.rz0, x / upper.rx0);
+    return t + Math.atan2(Math.sin(raw - t), Math.cos(raw - t));
+  });
+}
 // The stands: twelve zones of equal length round the lower tier's front row, zone 1 starting in
 // the middle of the west stand (-z) and counting on round to the south (zones 3 and 4 behind
 // the south end, 6 and 7 the east stand, 9 and 10 the north end), as GBK's own tickets have
@@ -488,14 +499,7 @@ function gbkStands(seats) {
   bowl(seats, { ...lower, p, from, to, sections: 12, even: true, aisle: 1.2, spacing: SP, tier: 1, reverse: true, rowName,
     catOf: (t, row) => (row < 26 ? 'plat' : 'cat1'),
     name: s => ({ code: `Z${12 - s}`, label: `Zone ${12 - s}` }) });
-  // The same zone ends in the upper tier: out from each cut in the lower front row, square to it.
-  const D = upper.rx0 - lower.rx0;
-  const cuts = evenCuts(lower.rx0, lower.rz0, p, from, to, 12).map(t => {
-    const c = Math.cos(t), s = Math.sin(t), nx = c / lower.rx0, nz = s / lower.rz0, l = Math.hypot(nx, nz);
-    const x = lower.rx0 * c + D * nx / l, z = lower.rz0 * s + D * nz / l;
-    const raw = Math.atan2(z / upper.rz0, x / upper.rx0);
-    return t + Math.atan2(Math.sin(raw - t), Math.cos(raw - t));
-  });
+  const cuts = gbkUpperCuts();
   for (let s = 0; s < 12; s++) {
     const n = 12 - s;
     bowl(seats, { ...upper, p, from: cuts[s], to: cuts[s + 1], sections: 2, even: true, aisle: 1.2, spacing: SP, tier: 2, reverse: true, rowName,
@@ -616,21 +620,86 @@ function stadiumTottenham() {
 // and B run along the sides; in the upper tier CAT 5 faces the stage and CAT 6 the sides. The
 // stand straight opposite the stage is restricted view and not sold; the stands behind the
 // stage are closed. A is the audience's left (+z).
+//
+// The field is where the first plan had it. The stands are GBK's own (GBK, as BTS has them): 24
+// half zones of equal length round each tier, `k` counting from the one straight opposite the
+// stage round by the left. Which of them each category takes, and which are closed, is judged
+// from the promoter's layout: a side category ends level with the front of the stage.
 const WESTLIFE_FOH = [4, 0];
-function gbkWestlife() {
+const WESTLIFE_LOWER = k => (k >= 1 && k <= 4 ? 3 : k >= 5 && k <= 7 ? 4 : null);
+const WESTLIFE_UPPER = k => (k >= 1 && k <= 3 ? 5 : k >= 4 && k <= 7 ? 6 : null);
+function westlifeStands(seats) {
+  const { p, lower, upper, stand } = GBK, from = deg(-90), to = deg(270);
+  const cuts1 = evenCuts(lower.rx0, lower.rz0, p, from, to, 24), zones = gbkUpperCuts(), closed = [[], []];
+  const common = { p, sections: 1, even: true, aisle: 1.2, spacing: stand, reverse: true, rowName: r => String(r + 1) };
+  for (let j = 0; j < 24; j++) {
+    // The half zones start in the west stand's middle (-z); the end opposite the stage (+x) is six on.
+    const k = (j + 18) % 24, side = k < 12 ? 'A' : 'B', n = k < 12 ? k : 23 - k;
+    const z = j >> 1, mid = evenCuts(upper.rx0, upper.rz0, p, zones[z], zones[z + 1], 2);
+    [[lower, 1, WESTLIFE_LOWER(n), cuts1[j], cuts1[j + 1]], [upper, 2, WESTLIFE_UPPER(n), mid[j % 2], mid[j % 2 + 1]]].forEach(([tier, no, cat, t0, t1]) => {
+      if (!cat) { closed[no - 1].push([t0, t1]); return; }
+      const first = [0, 0, 0, 1, 5, 1, 4][cat];
+      bowl(seats, { ...tier, ...common, from: t0, to: t1, tier: no,
+        name: () => ({ code: `${cat}${side}${n - first + 1}`, label: `CAT ${cat} ${side}, section ${n - first + 1}`, cat: `cat${cat}${side.toLowerCase()}` }) });
+    });
+  }
+  // Neighbours joined, for the covers over them (venues3d.js gbkStadium).
+  return closed.map(list => list.reduce((out, [a, b]) => {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last[1] - a) < 1e-6) last[1] = b; else out.push([a, b]);
+    return out;
+  }, []));
+}
+
+// The stands as the first plan drew them, a bowl two thirds of GBK's size. Passes bought then
+// hold these seats' ids (3A-1-A5, 6B-U2-C9), so each is taken to the seat in the stands now that
+// it stands for: the same category, as far back in it and as far along it.
+function westlifeFirstStands() {
   const seats = [];
   const half = t => (norm(t) < Math.PI ? 'A' : 'B');
   const lower = [null, 3, 3, 3, 4, 4, null, null, null, null, null, 4, 4, 3, 3, 3];
   bowl(seats, { cx: 0, cz: 0, p: 0.5, rx0: 61, rz0: 43, from: deg(-11.25), to: deg(348.75), sections: 16,
     aisle: 0.012, rows: 14, gap: 0.86, rise: 0.42, baseY: 1.1, spacing: 0.62, tier: 1, skip: [0, 6, 7, 8, 9, 10],
-    name: (s, mid) => ({ code: `${lower[s]}${half(mid)}-${s}`, label: `CAT ${lower[s]} ${half(mid)}, section ${s}`, cat: `cat${lower[s]}${half(mid).toLowerCase()}` }) });
-  const uppers = [[8, 62, 'A5', 2], [66, 122, 'A6', 3], [238, 294, 'B6', 3], [298, 352, 'B5', 2]];
-  for (const [from, to, tag, sections] of uppers) {
+    name: (s, mid) => ({ code: `${lower[s]}${half(mid)}-${s}`, label: '', cat: `cat${lower[s]}${half(mid).toLowerCase()}` }) });
+  for (const [from, to, tag, sections] of [[8, 62, 'A5', 2], [66, 122, 'A6', 3], [238, 294, 'B6', 3], [298, 352, 'B5', 2]]) {
     const side = tag[0], n = tag[1];
     bowl(seats, { cx: 0, cz: 0, p: 0.5, rx0: 76, rz0: 58, from: deg(from), to: deg(to), sections, aisle: 0.012, rows: 12, gap: 0.92,
       rise: 0.58, baseY: 9.6, spacing: 0.62, tier: 2,
-      name: s => ({ code: `${n}${side}-U${s + 1}`, label: `CAT ${n} ${side}, upper ${s + 1}`, cat: `cat${n}${side.toLowerCase()}` }) });
+      name: s => ({ code: `${n}${side}-U${s + 1}`, label: '', cat: `cat${n}${side.toLowerCase()}` }) });
   }
+  return seats;
+}
+// A category's rows, front to back, each from its end opposite the stage to its stage end.
+function rowsByCat(seats) {
+  const cats = new Map();
+  for (const s of seats) {
+    if (!s.tier) continue;
+    const rows = cats.get(s.cat) || cats.set(s.cat, []).get(s.cat);
+    (rows[s.ri] ||= []).push(s);
+  }
+  const along = s => Math.abs(Math.atan2(s.z, s.x));
+  for (const rows of cats.values()) rows.forEach(r => r.sort((a, b) => along(a) - along(b)));
+  return cats;
+}
+let westlifeOld = null, westlifeNow = null;
+function westlifeLegacy(id, venue) {
+  if (!/^(3|4)[AB]-\d{1,2}-[A-N]\d{1,3}$|^(5|6)[AB]-U[1-3]-[A-L]\d{1,3}$/.test(id)) return null;
+  if (!westlifeOld) {
+    westlifeOld = new Map();
+    for (const [cat, rows] of rowsByCat(westlifeFirstStands())) {
+      rows.forEach((row, i) => row.forEach((s, k) => westlifeOld.set(s.id, { cat, back: i / (rows.length - 1), along: k / (row.length - 1) })));
+    }
+  }
+  const old = westlifeOld.get(id);
+  if (!old) return null;
+  westlifeNow ||= rowsByCat(venue.seats);
+  const rows = westlifeNow.get(old.cat), row = rows[Math.round(old.back * (rows.length - 1))];
+  return row[Math.round(old.along * (row.length - 1))].id;
+}
+function gbkWestlife() {
+  const seats = [];
+  const closed = westlifeStands(seats);
+  const moved = cutGates(seats);
   // The field, facing the stage (-x): numbered chairs 0.56 m across, rows 0.95 m apart.
   const chairs = { sx: 0.56, sz: 0.95, dir: [-1, 0] };
   gridRows(seats, { ...chairs, sec: 'VIP', secName: 'VIP', cat: 'vip', x0: -36, z0: 0, rows: 31, cols: 31 });
@@ -659,13 +728,23 @@ function gbkWestlife() {
     key: 'gbk-westlife',
     kind: 'stadium',
     show: 'end',
+    arch: 'gbk',
+    gbk: GBK,
+    rowGaps: true,
+    // The stretches of each tier nobody sells, as angles round it: covered over.
+    closed,
+    // The delay towers, out from the stage's front edge.
+    towers: [[54, -15.6], [54, 15.6]],
+    // A model seat in the stands stands for three chairs, half a metre each.
+    ticket: { seatWidth: { cat3a: GBK.chair, cat3b: GBK.chair, cat4a: GBK.chair, cat4b: GBK.chair, cat5a: GBK.chair, cat5b: GBK.chair, cat6a: GBK.chair, cat6b: GBK.chair } },
+    // Seats on passes bought before the stands were GBK's, or that a gate takes out.
+    legacy: (id, venue) => moved.get(id) || westlifeLegacy(id, venue),
     zoneColors: true,
-    uppers: uppers.map(([f, t, tag, n]) => [f, t, tag[0] === 'A' ? 'Left' : 'Right', n]),
     foh: WESTLIFE_FOH,
     label: 'Gelora Bung Karno, Westlife',
     event: { title: 'Stadium concert', venue: 'Gelora Bung Karno Main Stadium' },
     focus: [-50, 6, 0],
-    overview: { pos: [70, 95, 105], target: [-8, 0, 0], min: 40, max: 230 },
+    overview: { pos: [95, 140, 160], target: [-8, 0, 4], min: 50, max: 380 },
     hero: { along: 42, look: [-50, 9, 0], fov: 54 },
     seatStyle: 'shell',
     seatColor: '#b8162b',

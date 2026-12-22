@@ -23,5 +23,5 @@ export const HERO_STILLS = {
   'evt-nflying-jakarta': '6d90fc02',
   'evt-simpleplan-jakarta': '241e3175',
   'evt-thescript-jakarta': 'd9218694',
-  'evt-westlife-jakarta': '1752019f',
+  'evt-westlife-jakarta': 'f68e56d9',
 };

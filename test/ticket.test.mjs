@@ -146,9 +146,9 @@ test('floor chairs stand side by side, half a metre apart, and a ticket\'s seat 
   assert.equal(matchSeat(bts, 'plat', { sec: 'B', row: 'AG', num: '7' }).id, 'PB-AG7');
 });
 
-test('GBK has a vehicle gate in each corner: no seat in the way, and passes for seats there still open', () => {
+test('GBK has three gates, two north corners and the south middle: no seat in the way, and passes for seats there still open', () => {
   const taken = bts.seats.filter(s => s.tier === 1);
-  assert.deepEqual(GBK_GATES.map(g => [Math.sign(g.x), Math.sign(g.z)]), [[1, -1], [1, 1], [-1, 1], [-1, -1]]);
+  assert.deepEqual(GBK_GATES.map(g => [Math.sign(g.x), Math.sign(g.z)]), [[1, -1], [1, 1], [-1, 0]]);
   for (const g of GBK_GATES) {
     const at = s => { const dx = s.x - g.x, dz = s.z - g.z; return [dx * g.nx + dz * g.nz, Math.abs(dz * g.nx - dx * g.nz)]; };
     assert.equal(taken.filter(s => { const [out, u] = at(s); return out > -6 && out < GBK.gate.depth && u < GBK.gate.half; }).length, 0);
@@ -169,4 +169,40 @@ test('GBK has a vehicle gate in each corner: no seat in the way, and passes for 
     }
   }
   assert.ok(moved > 400 && moved < 1200, String(moved));
+});
+
+test('Westlife stands on GBK’s own stands: sides, tiers and closed ends as the promoter’s layout has them', () => {
+  const v = getVenue('gbk-westlife');
+  for (const s of v.seats) {
+    if (!s.tier) { assert.ok(/^(vip|cat[12][ab])$/.test(s.cat), s.id); continue; }
+    assert.match(s.cat, s.tier === 1 ? /^cat[34][ab]$/ : /^cat[56][ab]$/, s.id);
+    assert.equal(s.cat.at(-1), s.z > 0 ? 'a' : 'b', `${s.id} is on the wrong side`);
+    assert.ok(s.x > -58, `${s.id} is behind the stage`);
+  }
+  const x = c => { const l = v.seats.filter(s => s.cat === c); return l.reduce((a, s) => a + s.x, 0) / l.length; };
+  assert.ok(x('cat3a') > x('cat4a') + 30 && x('cat5b') > x('cat6b') + 30);
+  // Both sides alike, and no seat in a gate.
+  for (const c of ['1', '2', '3', '4', '5', '6']) assert.equal(v.seats.filter(s => s.cat === `cat${c}a`).length, v.seats.filter(s => s.cat === `cat${c}b`).length, `CAT ${c}`);
+  for (const g of GBK_GATES) {
+    assert.ok(!v.seats.some(s => { const dx = s.x - g.x, dz = s.z - g.z, out = dx * g.nx + dz * g.nz; return s.tier === 1 && out > -6 && out < GBK.gate.depth && Math.abs(dz * g.nx - dx * g.nz) < GBK.gate.half; }));
+  }
+});
+
+test('a Westlife pass bought before its stands were GBK’s still opens in its own category', () => {
+  const v = getVenue('gbk-westlife'), seat = id => { const i = v.seatById.get(id); return i === undefined ? null : v.seats[i]; };
+  // Every section of the first plan, front, middle and back.
+  const old = { '3A-1': 'cat3a', '3A-2': 'cat3a', '3A-3': 'cat3a', '4A-4': 'cat4a', '4A-5': 'cat4a', '4B-11': 'cat4b', '4B-12': 'cat4b', '3B-13': 'cat3b', '3B-14': 'cat3b', '3B-15': 'cat3b',
+    '5A-U1': 'cat5a', '5A-U2': 'cat5a', '6A-U1': 'cat6a', '6A-U3': 'cat6a', '6B-U1': 'cat6b', '6B-U3': 'cat6b', '5B-U1': 'cat5b', '5B-U2': 'cat5b' };
+  for (const [sec, cat] of Object.entries(old)) for (const row of ['A', 'F', 'L']) for (const n of [1, 9, 19]) {
+    const s = seat(`${sec}-${row}${n}`);
+    assert.equal(s?.cat, cat, `${sec}-${row}${n}`);
+  }
+  // Front row to front row, last to last; towards the stage stays towards the stage.
+  assert.equal(seat('4A-4-A5').ri, 0);
+  assert.equal(seat('4A-4-N5').ri, GBK.lower.rows - 1);
+  assert.ok(seat('4A-5-A20').x < seat('4A-4-A5').x);
+  // The field is where it was.
+  assert.deepEqual([seat('VIP-A16').x, seat('VIP-A16').z], [-36, 0]);
+  assert.equal(seat('3A-9-A1'), null);
+  assert.equal(seat('nope'), null);
 });

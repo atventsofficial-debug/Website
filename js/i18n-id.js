@@ -505,6 +505,8 @@ export const EXACT = {
 "Your seat, in 3D": "Kursimu, dalam 3D",
 "Your seat tour in 3D": "Tur kursimu dalam 3D",
 "Your real seat": "Kursimu yang sebenarnya",
+"Packing checklist": "Checklist barang bawaan",
+"What to bring, from the promoter’s rules when they are out": "Barang yang perlu dibawa, mengikuti aturan promotor kalau sudah ada",
 "See the stage": "Lihat panggung",
 "See the screen": "Lihat layar",
 "See the pitch": "Lihat lapangan",
