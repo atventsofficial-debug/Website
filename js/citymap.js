@@ -223,6 +223,7 @@ export class CityMap {
   }
 
   close() {
+    this._stopFly();
     this.el.hidden = true;
     this.el.classList.remove('is-in');
     this.route = null;
@@ -302,8 +303,11 @@ export class CityMap {
       a.farView = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.min(this.W / (x1 - x0), this.H / (y1 - y0)) };
       // Where the far picture hands over to the sharp one of where it lands.
       a.turn = Math.min(0.7, Math.max(0.4, turn));
+      // The tiles of the widest view and of where it lands are asked for now (drawn on the
+      // hidden far layer), so each frame of the flight finds them here.
       this._drawOn(this.far, a.farView);
-      this.far.style.visibility = 'visible';
+      this._drawOn(this.far, to);
+      this.el.classList.add('cm-flying');
     }
     this.anim = a;
   }
@@ -313,6 +317,7 @@ export class CityMap {
     this.anim = null;
     this.base.style.opacity = '';
     this.far.style.visibility = 'hidden';
+    this.el.classList.remove('cm-flying');
     this.dirty = true;
   }
 
@@ -494,7 +499,7 @@ export class CityMap {
     if (this.dirty) {
       // On the move the photo drawn last slides and scales under the screen, no redraw: a
       // flight is redrawn where it lands, a drag or the wheel every quarter second or so.
-      if (this.anim?.farView) this._flyLayers(this.anim, now);
+      if (this.anim?.farView) this._flyDraw(now);
       else if (moving && this._baseView && (this.anim || now - this._baseAt < 240)) this._shiftBase();
       else this._paintBase(now);
       this._pinsPlace();
@@ -544,12 +549,23 @@ export class CityMap {
   // Landed: the sharp picture of where it landed is already there; it is redrawn only if
   // tiles came in since.
   _landed(a, now) {
+    this.el.classList.remove('cm-flying'); this.dirty = true;
     if (a.toDrawn && !this._tileDue) {
       this._baseView = { ...a.to }; this._baseAt = now;
       this.base.style.transform = ''; this._shifted = false;
       this.base.style.opacity = '';
       this.far.style.visibility = 'hidden';
     }
+  }
+  // A flight drawn frame by frame from the tiles already here (the far and landing ones were
+  // asked for when it took off): one continuous zoom out and in, no picture slid or cropped.
+  // The photo's brightening is a CSS filter for the flight and drawn in again where it lands.
+  _flyDraw(now) {
+    this._fly = true;
+    try { this._drawBase(); } finally { this._fly = false; }
+    this._baseView = { ...this.view }; this._baseAt = now;
+    if (this._shifted) { this.base.style.transform = ''; this._shifted = false; }
+    this.base.style.opacity = '';
   }
   _shiftBase() {
     const b = this._baseView, v = this.view, k = v.s / b.s;
@@ -579,7 +595,7 @@ export class CityMap {
     if (this.route) this._drawVeil(c);
     // The photo brightened once, here, where it is drawn: as a CSS filter on the layer the
     // graphics card redid it every frame the picture slid during a flight.
-    if (this.sat && 'filter' in c) {
+    if (this.sat && 'filter' in c && !this._fly) {
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
       c.filter = 'brightness(1.18) contrast(1.06) saturate(1.12)'; c.globalCompositeOperation = 'copy';
       c.drawImage(cv, 0, 0);

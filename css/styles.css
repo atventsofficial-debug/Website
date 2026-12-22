@@ -4234,7 +4234,7 @@ html.has-buy { overflow: hidden; }
 .citymap.is-sat { background: #1d211c; }
 /* The photo in daylight: brighter and a touch richer, done once on the GPU for the whole map. */
 /* The photo's brightening is drawn into it (js/citymap.js), not a filter redone every frame. */
-.citymap.is-sat.cm-cssfilter :is(.cm-base, .cm-far) { filter: brightness(1.18) contrast(1.06) saturate(1.12); }
+.citymap.is-sat.cm-cssfilter :is(.cm-base, .cm-far), .citymap.is-sat.cm-flying .cm-base { filter: brightness(1.18) contrast(1.06) saturate(1.12); }
 /* While the map flies or is dragged the pins move every frame: no soft shadows to redraw then. */
 .citymap.is-moving .cm-pin, .citymap.is-moving .cm-pin.is-on { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22); }
 .citymap.is-moving .cm-pin.is-on { box-shadow: 0 0 0 2px #fff; }
