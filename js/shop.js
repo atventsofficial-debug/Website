@@ -36,8 +36,7 @@ function shell() {
       <button type="button" class="gs-todo" id="gs-todo" aria-pressed="false">Not in my bag yet</button>
     </div>
     <ul class="gs-grid" id="gs-grid"></ul>
-    <p class="gs-note">Atvents sells nothing itself. The buttons open the item on the shop through our affiliate link: you pay the shop’s own price, and Atvents may earn a small commission. Prices and stock are the shop’s.</p>
-    <div class="gs-bag" id="gs-bag"></div>`;
+    <p class="gs-note">Atvents sells nothing itself. The buttons open the item on the shop through our affiliate link: you pay the shop’s own price, and Atvents may earn a small commission. Prices and stock are the shop’s.</p>`;
 }
 
 function paint() {
@@ -51,11 +50,6 @@ function paint() {
   const list = GEAR.filter(g => (ui.cat === 'all' || g.cat === ui.cat) && !(ui.todo && have.has(g.pack)));
   el('gs-grid').innerHTML = list.length ? list.map(g => card(g, have.has(g.pack))).join('')
     : `<li class="gs-empty">Everything here is in your bag already.</li>`;
-  const done = GEAR.filter(g => have.has(g.pack)).length;
-  el('gs-bag').innerHTML = `<span class="gs-bag-ic">${icon('i-bag')}</span>
-    <span class="gs-bag-tx"><b>Your bag</b><small>${have.size ? `${done} of ${GEAR.length} packed` : 'Tick things off in your 3D Pass checklist'}</small></span>
-    <span class="gs-bag-meter" aria-hidden="true"><i style="width:${Math.round(done / GEAR.length * 100)}%"></i></span>
-    <a class="gs-bag-go" href="#passes">Checklist ${icon('i-arrow')}</a>`;
 }
 
 function card(g, packed) {
