@@ -4256,4 +4256,6 @@ html.has-buy { overflow: hidden; }
 .day-acts .btn { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 10px; gap: 5px; font-size: 12px; white-space: nowrap; justify-content: center; }
 .day-acts .btn svg { flex: none; width: 13px; height: 13px; margin: 0; }
 .day-acts .btn-coral svg { width: 10px; height: 10px; padding: 3px; margin: 0 0 0 -4px; }
+/* The narrowest phones (320 px): the three links still on one row. */
+@media (max-width: 360px) { .day-acts { gap: 4px; } .day-acts .btn { padding: 0 7px; gap: 4px; font-size: 11px; } }
 .day-map-list { display: grid; gap: 12px; }
