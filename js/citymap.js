@@ -11,6 +11,7 @@
 // one picked the photo dims a little and the walk there glows orange.
 import { makeGraph, doorsOf, fromDoors, walkFrom, centroid } from './walk.js';
 import { esc } from './ui.js';
+import { CONFIG } from './config.js';
 
 const AREA_OF = {
   'Gelora Bung Karno Main Stadium': 'gbk', 'Stadion Madya GBK': 'gbk', 'Indonesia Arena': 'gbk',
@@ -90,11 +91,14 @@ export function walksTo(A, place) {
 
 // ---------------------------------------------------------------- the satellite layer
 
-// Esri World Imagery, in Web Mercator tiles of 256 px, credited on the map.
+// Esri World Imagery, in Web Mercator tiles of 256 px, credited on the map. With the site's
+// ArcGIS Location Platform key the tiles come from the keyed basemap service (free tier).
 const SAT = {
-  url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+  url: (z, x, y) => CONFIG.esriKey
+    ? `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?token=${CONFIG.esriKey}`
+    : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
   min: 12, max: 19,
-  credit: '© <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>, Maxar, Earthstar Geographics',
+  credit: 'Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · Maxar, Earthstar Geographics',
 };
 export const SAT_URL = SAT.url;
 const R_EARTH = 6378137, D2R = Math.PI / 180;
