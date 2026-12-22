@@ -152,9 +152,9 @@
   .bt-here { height: 22px; padding: 0 8px; font-size: 10px; }
   .bt-posters { right: 7%; top: 24%; width: 40%; }
   .bt-art > img.is-cut { top: 14%; right: 6%; width: 44%; height: 44%; }
-  .bt-paper .bt-art > img.is-kit { top: 4%; right: 2%; height: 62%; max-width: 56%; translate: none; }
-  .bt-paper .bt-foot { max-width: 66%; }
-  .bt-paper .bt-foot small { display: none; }
+  .bt-ge .bt-art > img.is-kit { top: 6%; right: 2%; height: 64%; max-width: 60%; translate: none; }
+  .bt-ge .bt-foot { max-width: 66%; }
+  .bt-ge .bt-foot small { display: none; }
   .bt-pop { right: 4%; top: 6%; height: 92%; }
   .bt-tr .bt-foot { max-width: 70%; }
   .bt-tr .bt-meta { margin-left: 0; }   /* the count on the left, clear of the model's head */
