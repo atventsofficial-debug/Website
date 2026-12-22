@@ -97,7 +97,6 @@ function shell() {
       <button type="button" class="tl-x" id="tl-close" aria-label="Back to the runway">${icon('i-x')}</button>
       <ul class="tl-run" id="tl-run"></ul>
       <div class="tl-openbar"><p class="tl-tap">Tap a dot to see the piece</p></div>
-      <div class="tl-bag" id="tl-bag" hidden></div>
       <div class="tl-prog" id="tl-prog">
         <button type="button" class="tl-prev" id="tl-prev" aria-label="Previous look">${icon('i-back')}</button>
         <div class="tl-segs" id="tl-segs" role="group" aria-label="Looks"></div>
