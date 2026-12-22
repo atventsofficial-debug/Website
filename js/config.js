@@ -2,6 +2,11 @@
 // GET /api/config override these.
 export const CONFIG = {
   brand: 'Atvents',
+  // ArcGIS Location Platform API key for the satellite tiles on the Around the venue map
+  // (js/citymap.js). A public key: basemap tiles only, locked to atvents.com and the staging
+  // address, on the free tier with no card, so going over the free tiles pauses the layer
+  // instead of billing. Empty: the map falls back to Esri's keyless tile server.
+  esriKey: 'AAPTa-9XGJeCSFxiYHw-bHZvgAA..r-2NZyPJEOaGXtZjrZUjght_alABx5DuLctMHTfNqOhBuCWofkZ5bdZW95tPrA-kD1d_-NLVM0rfIxY5F72VIbVrNA0CGi6Y7qBt53O0K5_2f2-Q-MK6_D_5uhQNd74q2OXMEVLb4mTfEF0fnIuZ44oKhXMzdJh2LH7H9Onjyna-MSmw7UjIHxm9mP2OJo-cXvY3qpPCXcfAHatCnmqIDiHNAn-vC6Ix0D3iThYtMDPtF74TzKC_QA..AT1_lvmIlQA0',
   contact: {
     whatsapp: '',   // the real number, like '+62 812-3456-7890'. Empty hides the WhatsApp line
     email: 'halo@atvents.com',

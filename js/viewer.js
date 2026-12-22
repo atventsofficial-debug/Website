@@ -18,7 +18,6 @@ import { matchSeat, parseLabel } from './ticket.js';
 import { $, esc, icon, state, QUALITY, spotStats, rowSeat, share, toast } from './ui.js';
 import { plusList, plusKind } from './plusfeatures.js';
 import { bindPack, closePack, syncPack } from './packpanel.js';
-import { bindDay, closeDay, syncDay } from './harih.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
 import { startIntro, endIntro } from './coach.js';
@@ -117,7 +116,6 @@ function blockPins(p) {
 function paintMates() {
   syncChat();
   syncPack();
-  syncDay();
   const p = matesPass();
   if (p) {
     loadMates(p, paintViewer);
@@ -318,7 +316,6 @@ export function closeViewer() {
   closeAccess();
   closeSetlist();
   closePack();
-  closeDay();
   closeEye();
   stopPreview();
   document.body.classList.remove('in-tour');
@@ -460,7 +457,6 @@ function setMode(mode, seat) {
   $('#zoom').hidden = mode !== 'seat' && mode !== 'overview';
   showModeFor(mode);
   syncPack();
-  syncDay();
   paintAccess({ tourSeat });
   if (mode === 'overview' && onOverview) { const go = onOverview; onOverview = null; go(); }
   // Show mode or the camera, asked for before the seat: once there.
@@ -642,7 +638,6 @@ export function bindViewer() {
   bindShow();
   bindSetlist();
   bindPack();
-  bindDay();
   bindChat({ pass: matesPass, chip: chatChip });
   bindEye();
   bindDock();

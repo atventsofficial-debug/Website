@@ -1,18 +1,19 @@
-// On the day: the area round the venue on the night of the show, in the 3D view (a button in
-// the bar, On the day, and the panel it opens), with a 3D pass. The street map of Getting there
-// (js/citymap.js, OpenStreetMap) in its spots mode: the toilets, prayer rooms, ATMs and the
-// complex's gates as pins, in tabs, each with its place in Google Maps one tap away. The
-// walking route to a stop stays in Directions (3D Pass Plus).
+// Directions, on the map: every place round the venue on the night of the show, in one list
+// and on the satellite map of the area (js/citymap.js, 'spots' mode), opened from Directions
+// in the 3D view (js/seatplus.js). In tabs: the way there (MRT, KRL, TransJakarta, buses,
+// parking), the complex's gates, prayer rooms, toilets and ATMs, and the concert's own
+// booths and freebies. A place picked opens its card, a photo of it from above with what
+// is there, how far it is and its links to Google Maps and Street View; with 3D Pass Plus
+// its walk lights up on the map. Any 3D pass opens the map, the places and their cards.
 //
 // The places come from OpenStreetMap (checked 22 Dec 2026), in the map's own metres (x east,
 // y south of the area's centre, scripts/bake-maps.mjs), with their latitude and longitude for
 // Google Maps. A concert's own places (booths, hand banners) are added per event once the
 // organisers or fan bases post them; until then the tabs show where they will go, marked
 // as examples.
-import { $, esc, icon, state } from './ui.js';
-import { canView, openPass } from './passes.js';
-import { CityMap, mapAreaOf } from './citymap.js';
-import { placeDrops } from './seatplus.js';
+import { esc, icon, state } from './ui.js';
+import { KINDS, SAT_URL, tileXY, toLatLon } from './citymap.js';
+import { walkFrom, doorsOf, fromDoors } from './walk.js';
 
 const CHECKED = '22 Dec 2026';
 
@@ -50,157 +51,122 @@ const EVENT_SPOTS = {
 };
 
 const TABS = [
-  { id: 'events', label: 'Booths & events', kinds: ['booth'] },
-  { id: 'free', label: 'Freebies', kinds: ['freebie'] },
+  { id: 'move', label: 'Transport', kinds: ['mrt', 'krl', 'lrt', 'tj', 'bus', 'parking'] },
+  { id: 'gate', label: 'Gates', kinds: ['gate'] },
   { id: 'care', label: 'Prayer & toilets', kinds: ['pray', 'wc', 'atm'] },
-  { id: 'move', label: 'Gates & transport', kinds: ['gate', 'mrt', 'krl', 'tj', 'bus'] },
+  { id: 'events', label: 'Booths & freebies', kinds: ['booth', 'freebie'] },
 ];
-const BADGE = { wc: 'WC', pray: 'PR', atm: 'ATM', gate: 'G', booth: '★', freebie: 'HB', mrt: 'M', krl: 'K', tj: 'TJ', bus: 'B' };
-const KIND_WORD = { wc: 'Toilets', pray: 'Prayer', atm: 'ATM', gate: 'Gate', booth: 'Fan event', freebie: 'Freebies', mrt: 'MRT', krl: 'KRL', tj: 'TransJakarta', bus: 'Bus' };
+const STOP = Object.fromEntries(KINDS.map(([k, label, badge]) => [k, { label, badge }]));
+const BADGE = { wc: 'WC', pray: 'PR', atm: 'ATM', gate: 'G', booth: '★', freebie: 'HB', ...Object.fromEntries(KINDS.map(([k, , b]) => [k, b])) };
+const KIND_WORD = { wc: 'Toilets', pray: 'Prayer room', atm: 'ATM', gate: 'Gate', booth: 'Fan event', freebie: 'Freebies', ...Object.fromEntries(KINDS.map(([k, l]) => [k, l])) };
+// How many of each kind of stop, nearest first.
+const STOPS_OF = { mrt: 2, krl: 2, lrt: 1, tj: 3, bus: 3, parking: 2 };
 
-const R_EARTH = 6378137;
-const latLon = (A, x, y) => {
-  const [lat0, lon0] = A.center, k = Math.cos(lat0 * Math.PI / 180);
-  return [lat0 - y / R_EARTH * 180 / Math.PI, lon0 + x / (R_EARTH * k) * 180 / Math.PI];
-};
 const gmaps = (lat, lon) => `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(5)},${lon.toFixed(5)}`;
+const gdir = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(5)},${lon.toFixed(5)}&travelmode=walking`;
+const gpano = (lat, lon) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(5)},${lon.toFixed(5)}`;
 const fmtM = m => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 
-const areaKey = () => mapAreaOf(state.venue?.meta?.place?.name);
-const unlocked = () => !!state.venue && (canView(state.venue) || !!openPass(state.venue.eventId));
+export const hasPlaces = key => !!AREA[key];
 
-let city = null, tab = 'care', on = null, ready = false;
+let tab = 'move', on = null, all = [];
 
-// Every place of the area and of the concert, with where it is and how far from the venue.
-function spotsOf(A) {
-  const key = areaKey(), c = A.venues[state.venue.meta.place.name]?.c || [0, 0];
-  const far = (x, y) => Math.hypot(x - c[0], y - c[1]);
-  const fixed = (AREA[key] || []).map(([id, kind, name, short, x, y, lat, lon, note]) => ({ id, kind, name, short, x, y, lat, lon, note }));
-  const ev = (EVENT_SPOTS[key] || []).map(([id, kind, name, short, x, y, ex]) => { const [lat, lon] = latLon(A, x, y); return { id, kind, name, short, x, y, lat, lon, sample: ex === 'example', note: '' }; });
-  // The nearest stops of each kind, from the map's own list.
+// Every place of the area and of the concert, with how far it is and its walk: a stop's walk
+// from it to the venue's door, any other place's from the door to it.
+export function placesFor(city, key) {
+  const A = city.area, place = state.venue.meta.place.name, v = A.venues[place];
+  const c = v?.c || [0, 0], far = (x, y) => Math.hypot(x - c[0], y - c[1]);
+  if (v && !A.fields.has(place)) A.fields.set(place, fromDoors(A.G, doorsOf(A.G, v.ring)));
+  const field = A.fields.get(place);
+  const out = (x, y) => {
+    const w = field && walkFrom(A.G, field, [[x, y]]);
+    return w ? { ...w, pts: [...w.pts].reverse() } : null;
+  };
+  const fixed = (AREA[key] || []).map(([id, kind, name, short, x, y, lat, lon, note]) => ({ id, kind, name, short, x, y, lat, lon, note, walk: out(x, y) }));
+  const ev = (EVENT_SPOTS[key] || []).map(([id, kind, name, short, x, y, ex]) => { const [lat, lon] = toLatLon(A, x, y); return { id, kind, name, short, x, y, lat, lon, sample: ex === 'example', note: '', walk: out(x, y) }; });
   const stops = [];
-  for (const k of ['mrt', 'krl', 'tj', 'bus']) {
-    A.stops.filter(s => s.kind === k).sort((a, b) => far(a.x, a.y) - far(b.x, b.y)).slice(0, k === 'mrt' ? 2 : 1)
-      .forEach((s, i) => { const [lat, lon] = latLon(A, s.x, s.y); stops.push({ id: `st-${k}-${i}`, kind: k, name: `${KIND_WORD[k]} ${s.name}`, short: s.name, x: s.x, y: s.y, lat, lon, note: '' }); });
+  for (const [k] of KINDS) {
+    city.walks.filter(s => s.kind === k).slice(0, STOPS_OF[k] || 2).forEach(s => {
+      const [lat, lon] = toLatLon(A, s.x, s.y);
+      stops.push({ id: `st-${s.id}`, kind: k, name: k === 'parking' ? s.name : `${STOP[k].label} ${s.name}`, short: s.name, x: s.x, y: s.y, lat, lon, note: '', walk: s.walk, stop: true });
+    });
   }
-  return [...ev, ...fixed, ...stops].map(p => ({ ...p, badge: BADGE[p.kind], far: far(p.x, p.y) }));
+  all = [...stops, ...fixed, ...ev].map(p => ({ ...p, badge: BADGE[p.kind], far: p.walk?.metres ?? far(p.x, p.y) }));
+  if (on && !all.some(p => p.id === on)) on = null;
+  return all;
 }
 
-function tabSpots(all) {
-  const t = TABS.find(x => x.id === tab);
-  return all.filter(p => t.kinds.includes(p.kind)).sort((a, b) => a.far - b.far);
+const tabList = () => { const t = TABS.find(x => x.id === tab); return all.filter(p => t.kinds.includes(p.kind)).sort((a, b) => a.far - b.far); };
+
+// The map in step with the list: the tab's places as pins, the one picked, its walk with Plus.
+export function placesShow(city, route, focus = true) {
+  if (!city?.area) return;
+  city.setSpots(tabList(), on, { route });
+  if (focus) city.focusSpots(on);
 }
 
-function paint(panel) {
-  const e = state.venue.meta, open = unlocked();
-  const head = `<div class="show-head set-head"><p class="eyebrow">${icon('i-pin')}On the day</p><h2>Around the stadium</h2><button class="sq sq-sm set-x" type="button" data-day-close aria-label="Close the map" title="Close">${icon('i-x')}</button></div>`;
-  if (!open) {
-    panel.innerHTML = `${head}<p class="plus-lock">${icon('i-lock')}<span>The map of the area on the day, with the toilets, prayer rooms, gates and the fans’ booths, comes with a 3D pass.</span></p>
-      <a class="btn btn-coral btn-sm" href="#unlock-${esc(state.venue.eventId)}">Get a 3D pass ${icon('i-arrow')}</a>`;
-    return;
-  }
-  if (!ready) { panel.innerHTML = `${head}<p class="show-lede">Drawing the area round ${esc(e.place.name)}…</p>`; return; }
-  const all = city.spotsAll, list = tabSpots(all), sel = all.find(p => p.id === on) || null;
+export function placesReset() { on = null; }
+
+// A tap in the panel: a tab or a place. True when it was one.
+export function placesClick(target, city, route) {
+  const t = target.closest('[data-day-tab]');
+  if (t) { tab = t.dataset.dayTab; on = null; placesShow(city, route); return true; }
+  const s = target.closest('[data-day-spot]');
+  if (s) { placesPick(s.dataset.daySpot, city, route); return true; }
+  return false;
+}
+// A place picked, from the list or its pin on the map; picked again, let go.
+export function placesPick(id, city, route) {
+  on = on === id ? null : id;
+  const p = all.find(q => q.id === on);
+  if (p && !tabList().includes(p)) tab = TABS.find(t => t.kinds.includes(p.kind))?.id || tab;
+  placesShow(city, route);
+}
+
+// The place from above: the satellite tiles round it, the place in the middle.
+function shot(p) {
+  const z = 18, [fx, fy] = tileXY(p.lat, p.lon, z), ix = Math.floor(fx), iy = Math.floor(fy);
+  const imgs = [];
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) imgs.push(`<img src="${SAT_URL(z, ix + i, iy + j)}" alt="" style="left:${(i + 1) * 256}px;top:${(j + 1) * 256}px" decoding="async">`);
+  const dx = ((fx - ix + 1) * 256).toFixed(1), dy = ((fy - iy + 1) * 256).toFixed(1);
+  return `<div class="day-shot"><div class="day-shot-tiles" style="transform:translate(-${dx}px,-${dy}px)">${imgs.join('')}</div><i class="day-shot-pin" aria-hidden="true"></i>
+    <span class="day-shot-tag">From above</span></div>`;
+}
+
+function card(p, route, lock) {
+  const w = p.walk;
+  const walk = !w ? '' : route
+    ? `<p class="acc-walk day-walk"><b>${w.minutes}</b><span>min on foot<br><span>${fmtM(w.metres)} ${p.stop ? 'to the venue' : 'from the venue'}</span></span></p>`
+    : `<div class="cmp-lock">${lock}</div>`;
+  return `<div class="day-card">
+    ${shot(p)}
+    <div class="day-card-tx">
+      <p class="day-kind"><span class="acc-badge day-badge" data-kind="${esc(p.kind)}">${esc(p.badge)}</span><span>${esc(KIND_WORD[p.kind] || '')}</span>${p.sample ? '<span>Example</span>' : ''}</p>
+      <h3>${esc(p.name)}</h3>
+      ${p.note ? `<p class="day-card-note">${esc(p.note)}</p>` : ''}
+      ${walk}
+      ${p.sample ? '<p class="day-card-note">Where it is goes up once the organisers or fan bases post it.</p>' : `<div class="day-acts">
+        <a class="btn btn-coral btn-sm" href="${esc(gdir(p.lat, p.lon))}" target="_blank" rel="noopener">${icon('i-pin')}Directions</a>
+        <a class="btn btn-line btn-sm" href="${esc(gpano(p.lat, p.lon))}" target="_blank" rel="noopener">${icon('i-eye')}Street View</a>
+        <a class="btn btn-line btn-sm" href="${esc(gmaps(p.lat, p.lon))}" target="_blank" rel="noopener">Google Maps ${icon('i-out')}</a>
+      </div>`}
+    </div>
+  </div>`;
+}
+
+// The list and the card for the Directions panel. `route`: Plus, the walks light up; `lock`:
+// what Plus adds, shown in place of the walk without it.
+export function placesHtml(route, lock) {
+  const list = tabList(), sel = all.find(p => p.id === on) || null;
   const example = list.some(p => p.sample);
-  panel.innerHTML = `${head}
-    <div class="show-seg day-tabs">${TABS.map(t => `<button type="button" data-day-tab="${t.id}" aria-pressed="${t.id === tab}">${esc(t.label)}</button>`).join('')}</div>
+  return `<div class="acc-map day-map-list">
+    <div class="show-seg day-tabs">${TABS.filter(t => all.some(p => t.kinds.includes(p.kind))).map(t => `<button type="button" data-day-tab="${t.id}" aria-pressed="${t.id === tab}">${esc(t.label)}</button>`).join('')}</div>
+    ${sel ? card(sel, route, lock) : `<p class="acc-lede">${route ? 'Pick a place: its photo from above, how far it is, and the walk there lit up on the map.' : 'Pick a place: its photo from above and how far it is.'}</p>`}
     ${example ? `<p class="day-note">${icon('i-clock')}<span>Examples for now: the organisers and fan bases post where the booths and freebies are in the days before the show, and they show here.</span></p>` : ''}
     <ul class="day-list">${list.map(p => `<li class="day-it${p.id === on ? ' is-on' : ''}${p.sample ? ' is-sample' : ''}">
       <button type="button" data-day-spot="${esc(p.id)}" aria-pressed="${p.id === on}"><span class="acc-badge day-badge" data-kind="${esc(p.kind)}">${esc(p.badge)}</span>
-        <span class="day-tx"><b>${esc(p.name)}</b><small>${p.sample ? '<span>Example</span> · ' : ''}<span>${fmtM(p.far)} from the stadium</span>${p.note ? ` · <span>${esc(p.note)}</span>` : ''}</small></span></button>
-      ${p.sample ? '' : `<a class="day-gm" href="${esc(gmaps(p.lat, p.lon))}" target="_blank" rel="noopener" aria-label="${esc(p.name)} in Google Maps" title="Open in Google Maps">Maps ${icon('i-out')}</a>`}
+        <span class="day-tx"><b>${esc(p.name)}</b><small>${p.sample ? '<span>Example</span> · ' : ''}<span>${fmtM(p.far)} ${p.walk ? 'on foot' : 'from the stadium'}</span>${p.walk ? ` · <span>${p.walk.minutes} min</span>` : ''}${p.note ? ` · <span>${esc(p.note)}</span>` : ''}</small></span></button>
     </li>`).join('')}</ul>
-    ${sel && !sel.sample ? `<a class="btn btn-coral btn-sm day-go" href="${esc(gmaps(sel.lat, sel.lon))}" target="_blank" rel="noopener">${icon('i-pin')}Directions to ${esc(sel.short || sel.name)} in Google Maps</a>` : ''}
-    <p class="pack-src"><span>Places from OpenStreetMap, checked ${CHECKED}. Toilets inside the stadium and portable toilets set up on the day are not listed: follow the venue’s signs.</span></p>`;
-}
-
-function inset() {
-  const box = $('#day-panel'), stage = $('#stage');
-  if (!box || !stage) return {};
-  placeDrops();
-  const b = box.getBoundingClientRect(), st = stage.getBoundingClientRect();
-  if (b.width > st.width * 0.7) return { bottom: Math.max(0, st.bottom - b.top) };
-  const top = Math.max(0, ($('#stage .app-top')?.getBoundingClientRect().bottom ?? st.top) - st.top);
-  return st.right - b.right >= b.left - st.left ? { top, left: Math.max(0, b.right - st.left) } : { top, right: Math.max(0, st.right - b.left) };
-}
-
-async function openMap(panel) {
-  const key = areaKey();
-  if (!key) return;
-  city ||= new CityMap($('#stage'), { mode: 'spots', onSpot: id => pick(id, panel) });
-  ready = false;
-  $('#stage')?.classList.add('map-open', 'day-map');
-  paint(panel);
-  city.setInset(inset());
-  try {
-    await city.open(key, state.venue.meta.place.name);
-    if (panel.hidden) { city.close(); return; }
-    city.spotsAll = spotsOf(city.area);
-    ready = true;
-    paint(panel);
-    city.setInset(inset());
-    city.setSpots(tabSpots(city.spotsAll), on);
-    setTimeout(() => city.focusSpots(), 1800);
-  } catch {
-    $('#stage')?.classList.remove('map-open', 'day-map');
-    panel.innerHTML = '<p class="show-lede">The map did not load. Close this and try again.</p>';
-  }
-}
-
-function pick(id, panel) {
-  on = on === id ? null : id;
-  const p = city?.spotsAll?.find(q => q.id === on);
-  if (p && !tabSpots(city.spotsAll).includes(p)) tab = TABS.find(t => t.kinds.includes(p.kind))?.id || tab;
-  paint(panel);
-  city?.setSpots(tabSpots(city.spotsAll), on);
-  if (on) city?.focusSpots(on);
-  panel.querySelector('.day-it.is-on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-}
-
-const OTHERS = ['#set-btn', '#show-btn', '#eye-btn', '#t-access', '#chat-btn', '#pack-btn'];
-
-export function closeDay() {
-  const btn = $('#day-btn'), panel = $('#day-panel');
-  if (!panel || panel.hidden) return;
-  panel.hidden = true;
-  btn?.setAttribute('aria-expanded', 'false');
-  btn?.classList.remove('is-on');
-  $('#stage')?.classList.remove('day-open', 'map-open', 'day-map');
-  city?.close();
-  ready = false;
-}
-
-// Called on every change of the view's mode: the button shows where the area has its map.
-export function syncDay() {
-  const btn = $('#day-btn');
-  if (!btn) return;
-  btn.hidden = !state.venue || !areaKey() || !AREA[areaKey()];
-  btn.classList.toggle('is-locked', !btn.hidden && !unlocked());
-  if (btn.hidden) closeDay();
-}
-
-export function bindDay() {
-  const btn = $('#day-btn'), panel = $('#day-panel');
-  if (!btn || !panel) return;
-  btn.addEventListener('click', () => {
-    if (!panel.hidden) { closeDay(); return; }
-    if (!state.venue || !areaKey()) return;
-    OTHERS.forEach(sel => { const b = $(sel); if (b?.getAttribute('aria-expanded') === 'true' || (sel === '#t-access' && b?.classList.contains('is-on'))) b.click(); });
-    on = null;
-    panel.hidden = false;
-    btn.setAttribute('aria-expanded', 'true');
-    btn.classList.add('is-on');
-    $('#stage')?.classList.add('day-open');
-    paint(panel);
-    if (unlocked()) openMap(panel);
-  });
-  panel.addEventListener('click', ev => {
-    if (ev.target.closest('[data-day-close]')) { closeDay(); btn.focus(); return; }
-    const t = ev.target.closest('[data-day-tab]');
-    if (t && ready) { tab = t.dataset.dayTab; on = null; paint(panel); city.setSpots(tabSpots(city.spotsAll), null); city.focusSpots(); return; }
-    const s = ev.target.closest('[data-day-spot]');
-    if (s && ready) pick(s.dataset.daySpot, panel);
-  });
-  OTHERS.forEach(sel => $(sel)?.addEventListener('click', closeDay));
-  addEventListener('resize', () => { if (!panel.hidden && city) city.setInset(inset()); });
+    <p class="pack-src"><span>Places from OpenStreetMap, checked ${CHECKED}. Toilets inside the stadium and portable toilets set up on the day are not listed: follow the venue’s signs.</span></p>
+  </div>`;
 }

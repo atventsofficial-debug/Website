@@ -17,7 +17,8 @@ import { accessOf, wayIn, wayToToilet } from './access.js';
 import { $, esc, icon, state, share, toast, rowSeat } from './ui.js';
 import { setlistFor, hitsFor } from './setlists.js';
 import { isConcert } from './events.js';
-import { CityMap, KINDS, mapAreaOf } from './citymap.js';
+import { CityMap, mapAreaOf } from './citymap.js';
+import { hasPlaces, placesClick, placesFor, placesHtml, placesPick, placesReset, placesShow } from './harih.js';
 import { plusKind } from './plusfeatures.js';
 
 const seatOf = id => { const v = state.venue, i = v?.seatById.get(id); return i === undefined ? null : v.seats[i]; };
@@ -126,13 +127,14 @@ let routeSeat = null;
 const accessSeat = ({ tourSeat } = {}) => state.viewing || state.peek || tourSeat?.() || seatOf(compareIds()[0]) || (routeSeat ? seatOf(String(routeSeat).replace(/^wc:/, '')) : null) || null;
 
 // The map round the venue (citymap.js): opens with the panel where the venue has one.
-let city = null, mapView = false, mapReady = false, mapKind = null, mapStop = null, mapFailed = false;
+let city = null, mapView = false, mapReady = false, mapFailed = false;
 const mapArea = () => mapAreaOf(state.venue?.meta?.place?.name);
-const KIND_LABEL = Object.fromEntries(KINDS.map(([k, label]) => [k, label]));
+// The map and its places open with any 3D pass; the walks and the way in 3D are Plus.
+const mapOpen = () => !!state.venue && !!mapArea() && hasPlaces(mapArea()) && !mapFailed && canView(state.venue);
 
 // On a computer a panel opens under its button in the bar at the top (css/styles.css): its left
 // edge under the button's, or its right edge when it would run off the screen.
-const DROPS = [['#t-access', '#access'], ['#set-btn', '#set-panel'], ['#show-btn', '#show-panel'], ['#eye-btn', '#eye-panel'], ['#pack-btn', '#pack-panel'], ['#day-btn', '#day-panel']];
+const DROPS = [['#t-access', '#access'], ['#set-btn', '#set-panel'], ['#show-btn', '#show-panel'], ['#eye-btn', '#eye-panel'], ['#pack-btn', '#pack-panel']];
 export function placeDrops() {
   const stage = $('#stage');
   if (!stage) return;
@@ -174,7 +176,7 @@ function mapInset() {
 async function openMap(opts) {
   const key = mapArea();
   if (!key) return;
-  city ||= new CityMap($('#stage'), { onPick: id => pickStop(id, opts) });
+  city ||= new CityMap($('#stage'), { mode: 'spots', onSpot: id => { placesPick(id, city, plusOpen(state.venue)); paintAccess(opts); } });
   mapView = true; mapReady = false;
   $('#stage')?.classList.add('map-open');
   paintAccess(opts);
@@ -183,8 +185,9 @@ async function openMap(opts) {
     await city.open(key, state.venue.meta.place.name);
     if (!mapView) { city.close(); return; }
     mapReady = true; mapFailed = false;
-    if (mapStop != null && !city.walks.some(w => w.id === mapStop)) mapStop = null;
-    if (mapStop != null && plusOpen(state.venue)) city.pick(mapStop);
+    placesFor(city, key);
+    placesShow(city, plusOpen(state.venue), false);
+    setTimeout(() => { if (mapView) placesShow(city, plusOpen(state.venue)); }, 1800);
   } catch {
     mapFailed = true; mapView = false;
     $('#stage')?.classList.remove('map-open');
@@ -198,14 +201,6 @@ function closeMap() {
   $('#stage')?.classList.remove('map-open');
 }
 
-function pickStop(id, opts) {
-  mapStop = id;
-  const s = city?.walks.find(w => w.id === id);
-  if (s) mapKind = s.kind;
-  if (plusOpen(state.venue)) city?.pick(id);
-  paintAccess(opts);
-}
-
 export function closeAccess() {
   const box = $('#access');
   if (!box) return;
@@ -216,36 +211,14 @@ export function closeAccess() {
   routeSeat = null;
   state.scene?.setRoute(null);
   closeMap();
-  mapStop = null; mapKind = null;
+  placesReset();
 }
 
-const fmtM = m => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
 
-// How are you coming: the kinds of transport round the venue, its nearest stops, and the walk.
+// Every place round the venue, on the map and in a list (js/harih.js).
 function mapHtml(open) {
-  if (!mapReady) return `<div class="acc-map is-loading"><p class="acc-lede">Drawing the streets round the venue…</p></div>`;
-  const walks = city.walks, kinds = KINDS.map(([k]) => k).filter(k => walks.some(w => w.kind === k));
-  if (!kinds.length) return '';
-  if (!kinds.includes(mapKind)) mapKind = kinds[0];
-  const list = walks.filter(w => w.kind === mapKind).slice(0, 4);
-  const sel = walks.find(w => w.id === mapStop) || null;
-  const legs = sel ? sel.walk.legs.slice(0, 6) : [];
-  const walk = !sel ? `<p class="acc-lede">Pick where you arrive: the walk from there lights up on the map.</p>`
-    : !open ? `<div class="cmp-lock">${plusOffer('The walking route on the map')}</div>`
-      : `<div class="acc-route">
-        <p class="acc-walk"><b>${sel.walk.minutes}</b><span>min on foot<br>${fmtM(sel.walk.metres)} to the venue</span></p>
-        <ol class="acc-legs">
-          <li><i></i><span>From <b>${esc(sel.name)}</b></span></li>
-          ${legs.map(l => `<li><i></i><span>${l.name ? `Along <b>${esc(l.name)}</b>` : 'On the footpath'}</span><em class="mono">${fmtM(l.metres)}</em></li>`).join('')}
-          <li class="is-end"><i></i><span>At the venue door</span></li>
-        </ol>
-      </div>`;
-  return `<div class="acc-map">
-      <p class="cmp-tag"><b>${icon('i-pin')}</b><span>How are you coming?</span></p>
-      <div class="show-seg acc-kinds">${kinds.map(k => `<button type="button" data-acc="kind" data-kind="${k}" aria-pressed="${k === mapKind}">${esc(KIND_LABEL[k])}</button>`).join('')}</div>
-      <ul class="acc-stops">${list.map(w => `<li><button type="button" data-acc="stop" data-stop="${w.id}" aria-pressed="${w.id === mapStop}"><span class="acc-badge" data-kind="${w.kind}">${esc(KINDS.find(([k]) => k === w.kind)[2])}</span><span class="acc-stop-name">${esc(w.name)}</span><span class="acc-stop-m mono">${fmtM(w.walk.metres)} · ${w.walk.minutes} min</span></button></li>`).join('')}</ul>
-      ${walk}
-    </div>`;
+  if (!mapReady) return `<div class="acc-map is-loading"><p class="acc-lede">Drawing the area round the venue…</p></div>`;
+  return placesHtml(open, plusOffer('The walk there, lit up on the map'));
 }
 
 // Smart break: the toilet trip set against the night's songs. The fan picks the song they
@@ -290,9 +263,13 @@ export function paintAccess(opts = {}) {
     </div>`;
   // Directions are Plus: a seat pass (or no pass) sees what they hold, and the way to Plus.
   if (!open) {
-    box.innerHTML = `${head}
+    box.innerHTML = mapOpen() ? `${head}
+    ${mapView ? mapHtml(false) : ''}
+    <div class="cmp-lock">${plusOffer('The walks on the map and the way to your seat in 3D')}</div>`
+      : `${head}
     <p class="acc-lede">Trains, buses, parking, the gates and the way to your seat, on a map of the streets round the venue and in 3D.</p>
     ${plusOffer('Directions')}`;
+    if (mapView) city?.setInset(mapInset());
     return;
   }
   const rows = info ? `<dl class="acc-rows">${info.map(([k, t]) => `<div><dt>${esc(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`
@@ -316,7 +293,7 @@ export function paintAccess(opts = {}) {
       <p class="cmp-note mono">Toilet spots are approximate: the venue's signs on the day come first.</p></div>`;
   }
   const hasMap = !!mapArea() && !mapFailed;
-  const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Streets round it</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
+  const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Around the venue</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
   box.innerHTML = `${head}
     ${tabs}
     ${mapView ? mapHtml(open) : ''}
@@ -331,13 +308,13 @@ export function bindAccess(opts = {}) {
   if (!btn || !box) return;
   btn.addEventListener('click', () => {
     if (!box.hidden) { closeAccess(); return; }
-    if (toUpgrade()) return;
+    if (!mapOpen() && toUpgrade()) return;
     box.hidden = false;
     btn.setAttribute('aria-pressed', 'true');
     btn.classList.add('is-on');
     $('#stage')?.classList.add('access-open');
     paintAccess(opts);
-    if (plusOpen(state.venue) && mapArea() && !mapFailed) openMap(opts);
+    if (mapOpen()) openMap(opts);
   });
   box.addEventListener('change', e => {
     const sel = e.target.closest('[data-acc="breaksong"]');
@@ -346,14 +323,13 @@ export function bindAccess(opts = {}) {
     paintAccess(opts);
   });
   box.addEventListener('click', e => {
+    if (mapReady && placesClick(e.target, city, plusOpen(state.venue))) { paintAccess(opts); return; }
     const b = e.target.closest('[data-acc]');
     if (b?.dataset.acc === 'breaksong') return;
     if (!b) return;
     const act = b.dataset.acc, seat = seatOf(b.dataset.seat);
     if (act === 'close') { closeAccess(); return; }
     if (act === 'view') { if (b.dataset.val === 'map') { if (!mapView) openMap(opts); } else { closeMap(); paintAccess(opts); } return; }
-    if (act === 'kind') { mapKind = b.dataset.kind; const first = city?.walks.find(w => w.kind === mapKind); if (first) { pickStop(first.id, opts); return; } }
-    if (act === 'stop') { pickStop(+b.dataset.stop, opts); return; }
     if (act === 'hide') { routeSeat = null; state.scene?.setRoute(null); }
     if (act === 'wc' && seat && plusOpen(state.venue)) {
       routeSeat = `wc:${seat.id}`;

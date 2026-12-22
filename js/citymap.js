@@ -5,8 +5,13 @@
 // parking) sit on it as pins; with one picked the city dims and the walk to the venue's
 // nearest door lights up in coral, a spark running along it to the venue.
 // Map data © OpenStreetMap contributors (ODbL), credited on the map.
+//
+// Directions (js/seatplus.js, js/harih.js) draws it in 'spots' mode over satellite imagery:
+// the area as it looks from above, bright, with every place round the venue as a pin; with
+// one picked the photo dims a little and the walk there glows orange.
 import { makeGraph, doorsOf, fromDoors, walkFrom, centroid } from './walk.js';
 import { esc } from './ui.js';
+import { CONFIG } from './config.js';
 
 const AREA_OF = {
   'Gelora Bung Karno Main Stadium': 'gbk', 'Stadion Madya GBK': 'gbk', 'Indonesia Arena': 'gbk',
@@ -84,6 +89,61 @@ export function walksTo(A, place) {
 
 // ---------------------------------------------------------------- the view
 
+// ---------------------------------------------------------------- the satellite layer
+
+// Esri World Imagery, in Web Mercator tiles of 256 px, credited on the map. With the site's
+// ArcGIS Location Platform key the tiles come from the keyed basemap service (free tier).
+const SAT = {
+  url: (z, x, y) => CONFIG.esriKey
+    ? `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?token=${CONFIG.esriKey}`
+    : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+  min: 12, max: 19,
+  credit: 'Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · Maxar, Earthstar Geographics',
+};
+export const SAT_URL = SAT.url;
+const R_EARTH = 6378137, D2R = Math.PI / 180;
+const tiles = new Map();
+// Brighter and a touch richer than the raw photo, once per tile as it arrives: the map opens
+// in daylight. Where the browser cannot filter a canvas, the photo as it is.
+function bright(img) {
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = img.naturalWidth || 256; cv.height = img.naturalHeight || 256;
+    const g = cv.getContext('2d');
+    g.filter = 'brightness(1.18) contrast(1.06) saturate(1.12)';
+    g.drawImage(img, 0, 0);
+    return cv;
+  } catch { return img; }
+}
+function tileOf(z, x, y, onload) {
+  const key = `${z}/${x}/${y}`;
+  let t = tiles.get(key);
+  if (!t) {
+    const img = new Image();
+    t = { img, ok: false };
+    img.decoding = 'async';
+    img.onload = () => { t.img = bright(img); t.ok = true; t.onload?.(); };
+    img.onerror = () => { t.bad = true; };
+    img.src = SAT.url(z, x, y);
+    tiles.set(key, t);
+  }
+  if (onload && !t.ok) t.onload = onload;
+  return t;
+}
+// The map's metres (x east, y south of the area's centre) and latitude and longitude.
+export function toLatLon(A, x, y) {
+  const [lat0, lon0] = A.center;
+  return [lat0 - y / R_EARTH / D2R, lon0 + x / (R_EARTH * Math.cos(lat0 * D2R)) / D2R];
+}
+function toXY(A, lat, lon) {
+  const [lat0, lon0] = A.center;
+  return [(lon - lon0) * D2R * R_EARTH * Math.cos(lat0 * D2R), (lat0 - lat) * D2R * R_EARTH];
+}
+// Tile numbers (fractional) for a latitude and longitude at a zoom, and back.
+export const tileXY = (lat, lon, z) => [(lon + 180) / 360 * 2 ** z, (1 - Math.asinh(Math.tan(lat * D2R)) / Math.PI) / 2 * 2 ** z];
+const tileLon = (tx, z) => tx / 2 ** z * 360 - 180;
+const tileLat = (ty, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * ty / 2 ** z))) / D2R;
+
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -95,6 +155,7 @@ export class CityMap {
     this.onPick = onPick;
     this.onSpot = onSpot;
     this.mode = mode;
+    this.sat = mode === 'spots';
     this.spots = [];
     this.el = document.createElement('div');
     this.el.className = 'citymap';
@@ -102,7 +163,8 @@ export class CityMap {
     this.el.innerHTML = `<canvas class="cm-canvas" aria-hidden="true"></canvas>
       <div class="cm-pins"></div>
       <div class="cm-zoom"><button class="sq sq-sm" type="button" data-cm="in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button class="sq sq-sm" type="button" data-cm="out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
-      <p class="cm-attr">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</p>`;
+      <p class="cm-attr">${this.sat ? `${SAT.credit} · © ` : 'Map data © '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</p>`;
+    this.el.classList.toggle('is-sat', this.sat);
     host.appendChild(this.el);
     this.canvas = this.el.querySelector('canvas');
     this.ctx = this.canvas.getContext('2d');
@@ -165,9 +227,13 @@ export class CityMap {
   }
 
   // On the day: the places shown, and the one picked (by id) or none.
-  setSpots(list, on = null) {
+  // With `route`, the picked place's walk (its `walk.pts`) glows and the photo dims round it.
+  setSpots(list, on = null, { route = false } = {}) {
     this.spots = list;
     this.spotOn = on;
+    const p = on != null ? list.find(q => q.id === on) : null;
+    const pts = route && p?.walk?.pts?.length > 1 ? p.walk.pts : null;
+    this.route = pts ? { stop: { x: pts[0][0], y: pts[0][1] }, pts, len: this._len(pts), t0: performance.now() } : null;
     if (this.area) this._pinsBuild();
     this.dirty = true;
   }
@@ -175,6 +241,13 @@ export class CityMap {
   focusSpots(on = null) {
     const list = on != null ? this.spots.filter(p => p.id === on) : this.spots;
     if (!list.length || !this.area) return;
+    // A walk lit: all of it, the place and the venue in view.
+    if (on != null && this.route) {
+      const xs = [list[0].x, ...this.route.pts.map(p => p[0])], ys = [list[0].y, ...this.route.pts.map(p => p[1])];
+      if (this.venue) this.venue.ring.forEach((v, i) => (i % 2 ? ys : xs).push(v));
+      this.flyTo(this._fitBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)), still() ? 0 : 900);
+      return;
+    }
     if (list.length === 1) { const [p] = list; this.flyTo(this._centreFor(p.x, p.y, Math.max(this.view.s, 1.1)), still() ? 0 : 700); return; }
     const xs = list.map(p => p.x), ys = list.map(p => p.y);
     if (this.venue) this.venue.ring.forEach((v, i) => (i % 2 ? ys : xs).push(v));
@@ -351,10 +424,23 @@ export class CityMap {
   }
 
   _drawBase() {
-    const c = this.base.getContext('2d'), A = this.area, P = A.paths, v = this.view, px = 1 / v.s;
+    const c = this.base.getContext('2d'), A = this.area, px = 1 / this.view.s;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = C.ground; c.fillRect(0, 0, this.base.width, this.base.height);
     this._world(c);
+    if (this.sat) this._drawSat(c);
+    else this._drawStreets(c);
+    // The other venues of the area, faint; this one in coral.
+    for (const [p, ven] of Object.entries(A.venues)) {
+      const me = p === this.place;
+      if (!this.sat) { c.fillStyle = me ? C.venue : '#2a1e1b'; c.fill(ven.path); }
+      c.strokeStyle = me ? C.coral : 'rgba(236, 84, 70, 0.35)'; c.lineWidth = (me ? 2.2 : 1.2) * px; c.stroke(ven.path);
+    }
+    if (this.route) this._drawVeil(c);
+  }
+
+  _drawStreets(c) {
+    const P = this.area.paths, v = this.view, px = 1 / v.s;
     c.fillStyle = C.green; c.fill(P.green);
     c.fillStyle = C.park; c.fill(P.park);
     c.fillStyle = C.water; c.fill(P.water);
@@ -370,32 +456,59 @@ export class CityMap {
     c.fillStyle = C.block; c.fill(P.low);
     c.fillStyle = C.blockTall; c.fill(P.tall);
     if (v.s > 0.6) { c.strokeStyle = C.blockEdge; c.lineWidth = 0.8 * px; c.stroke(P.low); c.stroke(P.tall); }
-    // The other venues of the area, faint; this one in coral.
-    for (const [p, ven] of Object.entries(A.venues)) {
-      const me = p === this.place;
-      c.fillStyle = me ? C.venue : '#2a1e1b'; c.fill(ven.path);
-      c.strokeStyle = me ? C.coral : 'rgba(236, 84, 70, 0.35)'; c.lineWidth = (me ? 2.2 : 1.2) * px; c.stroke(ven.path);
+  }
+
+  // The photo from above: the tiles at the zoom whose pixels match the screen's, each drawn
+  // from a coarser one already loaded until its own arrives.
+  _drawSat(c) {
+    const A = this.area, v = this.view, d = Math.min(1.5, this.dpr);
+    const mpp = 156543.03 * Math.cos(A.center[0] * D2R);
+    const z = Math.max(SAT.min, Math.min(SAT.max, Math.round(Math.log2(mpp * v.s * d))));
+    const [wx0, wy0] = this.toWorld(0, 0), [wx1, wy1] = this.toWorld(this.W, this.H);
+    const [la0, lo0] = toLatLon(A, wx0, wy0), [la1, lo1] = toLatLon(A, wx1, wy1);
+    const [tx0, ty0] = tileXY(la0, lo0, z), [tx1, ty1] = tileXY(la1, lo1, z);
+    const redraw = () => { this.dirty = true; };
+    c.imageSmoothingQuality = 'high';
+    const seam = 0.6 / v.s;
+    for (let ty = Math.floor(ty0); ty <= Math.floor(ty1); ty++) {
+      for (let tx = Math.floor(tx0); tx <= Math.floor(tx1); tx++) {
+        const [ax, ay] = toXY(A, tileLat(ty, z), tileLon(tx, z)), [bx, by] = toXY(A, tileLat(ty + 1, z), tileLon(tx + 1, z));
+        const w = bx - ax + seam, h = by - ay + seam;
+        const t = tileOf(z, tx, ty, redraw);
+        if (t.ok) { c.drawImage(t.img, ax, ay, w, h); continue; }
+        for (let k = 1; k <= 5 && z - k >= SAT.min; k++) {
+          const pt = tileOf(z - k, tx >> k, ty >> k, redraw);
+          if (!pt.ok) continue;
+          const n = 2 ** k, size = 256 / n;
+          c.drawImage(pt.img, (tx - ((tx >> k) << k)) * size, (ty - ((ty >> k) << k)) * size, size, size, ax, ay, w, h);
+          break;
+        }
+      }
     }
-    // With a route: the city dims, apart from a soft corridor round the walk.
-    if (this.route) {
-      const veil = this._veil ||= document.createElement('canvas');
-      veil.width = this.base.width; veil.height = this.base.height;
-      const g = veil.getContext('2d');
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.fillStyle = 'rgba(6, 4, 4, 0.6)'; g.fillRect(0, 0, veil.width, veil.height);
-      g.globalCompositeOperation = 'destination-out';
-      this._world(g);
-      g.filter = `blur(${Math.round(26 * this.dpr)}px)`;
-      g.lineCap = 'round'; g.lineJoin = 'round';
-      g.strokeStyle = '#000'; g.lineWidth = Math.max(90, 80 * px);
-      g.stroke(this._routePath());
-      if (this.venue) { g.fillStyle = '#000'; g.fill(this.venue.path); }
-      g.filter = 'none'; g.globalCompositeOperation = 'source-over';
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.drawImage(veil, 0, 0);
-      this._world(c);
-      if (this.venue) { c.strokeStyle = C.coral; c.lineWidth = 2.2 * px; c.stroke(this.venue.path); }
-    }
+  }
+
+  // With a route: the city dims, apart from a soft corridor round the walk. Drawn at a quarter
+  // of the size and blurred there, then stretched over the map: the same soft edge for far less.
+  _drawVeil(c) {
+    const px = 1 / this.view.s, q = 4, v = this.view, d = this.dpr / q;
+    const veil = this._veil ||= document.createElement('canvas');
+    veil.width = Math.ceil(this.base.width / q); veil.height = Math.ceil(this.base.height / q);
+    const g = veil.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = this.sat ? 'rgba(8, 6, 6, 0.52)' : 'rgba(6, 4, 4, 0.6)'; g.fillRect(0, 0, veil.width, veil.height);
+    g.globalCompositeOperation = 'destination-out';
+    g.setTransform(v.s * d, 0, 0, v.s * d, (this.W / 2 - v.x * v.s) * d, (this.H / 2 - v.y * v.s) * d);
+    g.filter = `blur(${Math.max(2, Math.round(26 * d))}px)`;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = '#000'; g.lineWidth = Math.max(90, 80 * px);
+    g.stroke(this._routePath());
+    if (this.venue) { g.fillStyle = '#000'; g.fill(this.venue.path); }
+    g.filter = 'none'; g.globalCompositeOperation = 'source-over';
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.imageSmoothingEnabled = true;
+    c.drawImage(veil, 0, 0, this.base.width, this.base.height);
+    this._world(c);
+    if (this.venue) { c.strokeStyle = C.coral; c.lineWidth = 2.2 * px; c.stroke(this.venue.path); }
   }
 
   _routePath() {
@@ -413,9 +526,10 @@ export class CityMap {
     const grow = still() ? 1 : Math.min(1, (now - r.t0) / 900);
     const L = r.len;
     c.setLineDash([L * grow, L]);
-    c.save(); c.shadowColor = 'rgba(236, 84, 70, 0.9)'; c.shadowBlur = 22 * this.dpr;
-    c.strokeStyle = 'rgba(236, 84, 70, 0.55)'; c.lineWidth = 11 * px; c.stroke(path); c.restore();
-    c.strokeStyle = C.coral2; c.lineWidth = 4.5 * px; c.stroke(path);
+    const [glow, core] = this.sat ? ['rgba(255, 128, 32, 0.95)', '#ffa24a'] : ['rgba(236, 84, 70, 0.9)', C.coral2];
+    c.save(); c.shadowColor = glow; c.shadowBlur = (this.sat ? 28 : 22) * this.dpr;
+    c.strokeStyle = this.sat ? 'rgba(255, 128, 32, 0.6)' : 'rgba(236, 84, 70, 0.55)'; c.lineWidth = (this.sat ? 13 : 11) * px; c.stroke(path); c.restore();
+    c.strokeStyle = core; c.lineWidth = 4.5 * px; c.stroke(path);
     c.strokeStyle = 'rgba(255, 255, 255, 0.9)'; c.lineWidth = 1.4 * px; c.stroke(path);
     c.setLineDash([]);
     // A spark walking it, stop to door, every few seconds.
@@ -433,7 +547,7 @@ export class CityMap {
     // The stop: a ring; the door: a pulse.
     const [sx, sy] = r.pts[0], [dx, dy] = r.pts[r.pts.length - 1], k = (now / 1000) % 1.4 / 1.4;
     c.strokeStyle = '#fff'; c.lineWidth = 2 * px; c.beginPath(); c.arc(sx, sy, 9 * px, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = `rgba(255, 125, 107, ${1 - k})`; c.lineWidth = 2.4 * px; c.beginPath(); c.arc(dx, dy, (6 + 22 * k) * px, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = this.sat ? `rgba(255, 162, 74, ${1 - k})` : `rgba(255, 125, 107, ${1 - k})`; c.lineWidth = 2.4 * px; c.beginPath(); c.arc(dx, dy, (6 + 22 * k) * px, 0, Math.PI * 2); c.stroke();
     c.fillStyle = '#fff'; c.beginPath(); c.arc(dx, dy, 4.5 * px, 0, Math.PI * 2); c.fill();
   }
 
