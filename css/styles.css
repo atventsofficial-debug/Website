@@ -211,37 +211,62 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .menu-corner .btn { height: 52px; }
 
 /* Bento: a tile for each page, its size by how much it is used. Each tile says what the page
-   is, in a line, with a count or price; the page the visitor is on is outlined and marked. */
-.bento { display: grid; grid-template-columns: 1.4fr .6fr .6fr 1fr; grid-template-rows: 236px 236px; gap: 12px; }
-.bt-ev { grid-column: 1; grid-row: 1 / 3; }
-.bt-un { grid-column: 2 / 4; grid-row: 1; }
-.bt-ge { grid-column: 2; grid-row: 2; }
-.bt-fo { grid-column: 3; grid-row: 2; }
-.bt-tr { grid-column: 4; grid-row: 1 / 3; }
-.bt-wide2 { grid-column: 2 / 4; grid-row: 2; }
+   is, in a line, with a count or price; the page the visitor is on is outlined and marked.
+   The columns break at different heights, the outfit's model steps out over the top edge and
+   the essentials are a paper tile, so the grid reads loose rather than boxed. */
+.bento { display: grid; grid-template-columns: 1.3fr .85fr 1fr; grid-template-rows: repeat(9, minmax(0, 1fr)); height: 528px; gap: 12px; }
+.bt-ev { grid-column: 1; grid-row: 1 / 7; }
+.bt-ge { grid-column: 1; grid-row: 7 / 10; }
+.bt-tr { grid-column: 2; grid-row: 1 / 10; }
+.bt-un { grid-column: 3; grid-row: 1 / 6; }
+.bt-fo { grid-column: 3; grid-row: 6 / 10; }
+.bt-p2 { grid-column: 2 / 4; grid-row: 1 / 6; }
+.bt-p3 { grid-column: 1; grid-row: 7 / 10; }
+.bt-p4 { grid-column: 2 / 4; grid-row: 6 / 10; }
 .bt { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 18px 20px 20px; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: #1b1817; color: var(--text); isolation: isolate; transition: border-color .2s; }
 .bt:hover { border-color: rgba(255, 255, 255, 0.28); }
 .menu.is-open .bento .bt:hover { translate: 0 -3px; transition: border-color .2s, translate .3s cubic-bezier(.2, .8, .2, 1); }
 .bt:focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; }
 .bt[aria-current="page"] { border-color: var(--coral); box-shadow: inset 0 0 0 1px var(--coral); }
-.bt-art { position: absolute; inset: 0; z-index: -1; }
-.bt-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; transition: opacity .3s, scale .6s cubic-bezier(.2, .8, .2, 1); }
+.bt-art { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
+.bt-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; transition: opacity .3s, scale .6s cubic-bezier(.2, .8, .2, 1), rotate .6s cubic-bezier(.2, .8, .2, 1); }
 .bt:hover .bt-art > img, .bt[aria-current="page"] .bt-art > img { opacity: .78; }
 .bt:hover .bt-art > img:not(.is-cut) { scale: 1.04; }
 .bt-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 18, 18, 0.55) 0%, rgba(20, 18, 18, 0) 32%, rgba(20, 18, 18, 0.25) 55%, rgba(20, 18, 18, 0.94) 100%); }
-.bt-art:has(.is-cut) { background: radial-gradient(120% 90% at 70% 20%, #3a2a26 0%, #1b1817 70%); }
-.bt-art > img.is-cut { inset: auto; top: 10%; right: 8%; width: 48%; height: 50%; object-fit: contain; object-position: 50% 0; opacity: .95; }
-.bt-tr .bt-art > img.is-cut { top: 5%; right: 0; width: 100%; height: 66%; }
 .bt-plain .bt-art { background: radial-gradient(110% 80% at 85% 0%, rgba(236, 84, 70, 0.3), transparent 62%), #1b1817; }
 /* The next shows on sale, fanned out like tickets in a hand; they spread on hover. */
 .bt-ev .bt-art { background: radial-gradient(90% 70% at 50% 30%, #3b2320, #1b1817); }
-.bt-posters { position: absolute; left: 50%; top: 13%; width: 54%; aspect-ratio: 3 / 2; translate: -50% 0; }
+.bt-posters { position: absolute; left: 50%; top: 9%; width: 48%; aspect-ratio: 3 / 2; translate: -50% 0; rotate: -3deg; }
 .bt-posters img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); transition: rotate .5s cubic-bezier(.2, .8, .2, 1), translate .5s cubic-bezier(.2, .8, .2, 1); }
 .bt-posters img:nth-child(1) { z-index: 2; }
 .bt-posters img:nth-child(2) { rotate: -9deg; translate: -34% 12%; filter: brightness(.6); }
 .bt-posters img:nth-child(3) { rotate: 9deg; translate: 34% 12%; filter: brightness(.6); }
 .bt-ev:hover .bt-posters img:nth-child(2) { rotate: -12deg; translate: -44% 9%; }
 .bt-ev:hover .bt-posters img:nth-child(3) { rotate: 12deg; translate: 44% 9%; }
+/* The outfit: the model stands in a spotlight and her head clears the tile's top edge. */
+.bt-tr { overflow: visible; }
+.bt-tr .bt-art { background: radial-gradient(60% 40% at 50% 34%, rgba(236, 84, 70, 0.32), transparent 72%), radial-gradient(120% 90% at 50% 10%, #3a2a26 0%, #1b1817 70%); }
+.bt-pop { position: absolute; z-index: -1; left: 50%; top: -34px; width: auto; height: 78%; translate: -50% 0; filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.55)); pointer-events: none; transition: translate .5s cubic-bezier(.2, .8, .2, 1); }
+.bt-tr:hover .bt-pop { translate: -50% -6px; }
+/* The essentials: a paper tile, the power bank tipped in from the right. */
+.bt-paper { border-color: transparent; background: #f3eee9; color: var(--ink); }
+.bt-paper .bt-art { background: radial-gradient(70% 140% at 88% 50%, #fff 0%, #f3eee9 62%); }
+.bt-paper .bt-art::after { display: none; }
+.bt-paper .bt-art > img.is-cut { inset: auto; top: -14%; right: 5%; width: 34%; height: 128%; object-fit: contain; rotate: -16deg; opacity: 1; }
+.bt-paper:hover .bt-art > img.is-cut { rotate: -8deg; }
+.bt-paper .bt-head { justify-content: flex-start; }
+.bt-paper .bt-meta { margin-left: 0; border-color: rgba(20, 18, 18, 0.18); background: #f3eee9; color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.bt-paper .bt-foot { max-width: 58%; padding-right: 0; }
+.bt-paper .bt-t { -webkit-text-stroke-color: var(--ink); }
+.bt-paper:hover .bt-t, .bt-paper:focus-visible .bt-t, .bt-paper[aria-current="page"] .bt-t { color: var(--ink); }
+.bt-paper .bt-foot small { color: rgba(20, 18, 18, 0.7); }
+.bt-paper .bt-go { background: rgba(20, 18, 18, 0.08); color: var(--ink); }
+.bt-paper:hover .bt-go { color: #fff; }
+/* Footage is not out yet: a dashed edge, the picture greyed. */
+.bt-soon { border-style: dashed; border-color: rgba(255, 255, 255, 0.2); }
+.bt-soon .bt-art > img { filter: grayscale(1); opacity: .35; }
+.bt-soon:hover .bt-art > img { opacity: .5; }
+.bt-art > img.is-cut { inset: auto; top: 10%; right: 8%; width: 48%; height: 50%; object-fit: contain; object-position: 50% 0; opacity: .95; }
 .bt-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .bt-here { display: none; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--coral); color: #fff; font: 700 11px/1 var(--font); letter-spacing: .02em; white-space: nowrap; }
 .bt-here::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3); }
@@ -256,31 +281,34 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .bt-go { position: absolute; right: 16px; bottom: 16px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--text); transition: background .2s, translate .25s; }
 .bt-go svg { width: 18px; height: 18px; }
 .bt:hover .bt-go { background: var(--coral); translate: 2px 0; }
-/* The two small tiles keep their width for words: no arrow. */
-.bt-ge .bt-go, .bt-fo .bt-go { display: none; }
-.bt-ge .bt-foot, .bt-fo .bt-foot { padding-right: 0; }
-.bt-ge .bt-t, .bt-fo .bt-t { font-size: clamp(22px, 2vw, 28px); }
-/* Tablets: two columns, Events across the top, Footage a slim strip at the foot. */
+/* Tablets: Events across the top, then two columns that break at different heights. */
 @media (max-width: 1100px) {
-  .bento { grid-template-columns: 1fr 1fr; grid-template-rows: 210px 200px 200px 84px; }
-  .bento-4 { grid-template-rows: 210px 200px 200px; }
+  .bento { grid-template-columns: 1fr 1fr; grid-template-rows: 220px repeat(6, 56px); height: auto; }
   .bt-ev { grid-column: 1 / 3; grid-row: 1; }
-  .bt-un { grid-column: 1; grid-row: 2; }
-  .bt-tr { grid-column: 2; grid-row: 2 / 4; }
-  .bt-ge, .bt-wide2 { grid-column: 1; grid-row: 3; }
-  .bt-fo { grid-column: 1 / 3; grid-row: 4; flex-direction: row; align-items: center; }
-  .bt-fo .bt-head { order: 2; margin-left: auto; }
-  .bt-fo .bt-foot small { display: none; }
+  .bt-un { grid-column: 1; grid-row: 2 / 6; }
+  .bt-ge { grid-column: 1; grid-row: 6 / 8; }
+  .bt-tr { grid-column: 2; grid-row: 2 / 5; overflow: hidden; }
+  .bt-fo { grid-column: 2; grid-row: 5 / 8; }
+  .bt-p2 { grid-column: 1; grid-row: 2 / 5; }
+  .bt-p3 { grid-column: 2; grid-row: 2 / 8; }
+  .bt-p4 { grid-column: 1; grid-row: 5 / 8; }
   .bt-ev .bt-foot { max-width: 52%; padding-right: 0; }
   .bt-ev .bt-go { display: none; }
   .bt-posters { left: auto; right: 9%; top: 15%; width: 30%; translate: none; }
+  .bt-pop { left: auto; right: 8%; top: 8%; height: 90%; translate: none; }
+  .bt-tr:hover .bt-pop { translate: 0 -4px; }
+  .bt-tr .bt-foot { max-width: 60%; padding-right: 0; }
+  .bt-tr .bt-go { display: none; }
+  .bt-paper .bt-foot small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 }
-@media (min-width: 761px) and (max-height: 820px) {
-  .bento:not(.bento-4) { grid-template-rows: 196px 196px; }
-  .bento-4 { grid-template-rows: 196px 196px; }
-  .bt-posters { width: 50%; top: 11%; }
+@media (min-width: 1101px) and (max-height: 820px) {
+  .bento { height: 440px; }
+  .bt-posters { width: 42%; top: 7%; }
+  .bt-pop { height: 74%; top: -26px; }
   .bt-foot small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .bt-paper .bt-foot small { -webkit-line-clamp: 1; }
 }
+
 
 /* ---------- dropdowns (picker.js) ---------- */
 /* A pill that shows the choice and a dark list that drops under it (.dd-bar on the
