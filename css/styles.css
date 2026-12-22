@@ -3444,6 +3444,9 @@ html.lang-swap body { opacity: .35; }
 .acc-rows dt { font: 700 9px/1.6 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--coral); }
 .acc-rows dd { margin: 0; font-size: 13.5px; line-height: 1.4; }
 
+/* With the map open the panel is wider: the places, their photo and the walk side by side. */
+@media (min-width: 961px) { .stage.map-open .access { width: min(480px, calc(100% - 32px)); } }
+
 /* Getting there, the map (citymap.js): the streets round the venue over the 3D view. */
 .citymap { position: absolute; inset: 0; z-index: 4; overflow: hidden; background: #110e0d; touch-action: none; cursor: grab; opacity: 0; transform: scale(1.04); transition: opacity .45s ease, transform .9s cubic-bezier(.2, .7, .2, 1); }
 .citymap.is-in { opacity: 1; transform: none; }
@@ -4220,6 +4223,8 @@ html.has-buy { overflow: hidden; }
 
 /* ---------- Directions on the satellite map (js/citymap.js 'spots', js/harih.js) ---------- */
 .citymap.is-sat { background: #1d211c; }
+/* The photo in daylight: brighter and a touch richer, done once on the GPU for the whole map. */
+.citymap.is-sat .cm-canvas { filter: brightness(1.18) contrast(1.06) saturate(1.12); }
 .citymap.is-sat::after { background: radial-gradient(130% 100% at 40% 45%, transparent 65%, rgba(0, 0, 0, 0.32)); }
 .citymap.is-sat .cm-pin { background: rgba(18, 15, 14, 0.94); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 4px 14px rgba(0, 0, 0, 0.55); }
 .citymap.is-sat .cm-pin.is-on { background: #ff8a2a; color: #1b0e04; box-shadow: 0 0 0 2px #fff, 0 0 26px rgba(255, 138, 42, 0.9); }

@@ -293,9 +293,8 @@ export function paintAccess(opts = {}) {
       <p class="cmp-note mono">Toilet spots are approximate: the venue's signs on the day come first.</p></div>`;
   }
   const hasMap = !!mapArea() && !mapFailed;
-  const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Around the venue</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
+  // Around the venue only: the 3D view sits behind the panel, closing it brings it back.
   box.innerHTML = `${head}
-    ${tabs}
     ${mapView ? mapHtml(open) : ''}
     ${way}
     ${rows}
