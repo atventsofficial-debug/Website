@@ -84,7 +84,7 @@ function posterTint(img) {
   try {
     const c = document.createElement('canvas');
     c.width = c.height = 8;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0, 8, 8);
     const d = g.getImageData(0, 0, 8, 8).data;
     const sum = [0, 0, 0];
@@ -135,6 +135,28 @@ function meanLight(c) {
   } catch { return 0; }
 }
 
+// How bright the poster is where a w x h screen crops it (drawn at scale f), from a 32 px
+// copy drawn straight from the picture on a canvas the processor keeps, and remembered.
+// Reading back the screen's own canvas made the graphics chip finish all it had queued first,
+// which held the home page still for a fifth of a second at every slide.
+const lights = new WeakMap();
+function cropLight(img, w, h, f, [fx, fy]) {
+  let known = lights.get(img);
+  if (!known) lights.set(img, known = new Map());
+  const key = `${w}x${h} ${fx} ${fy}`;
+  if (!known.has(key)) {
+    const small = document.createElement('canvas');
+    small.width = 32; small.height = Math.max(8, Math.round(32 * h / w));
+    const sx = small.width / w, sy = small.height / h, iw = img.naturalWidth, ih = img.naturalHeight;
+    const g = small.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#05060a';
+    g.fillRect(0, 0, small.width, small.height);
+    g.drawImage(img, (w - iw * f) * fx * sx, (h - ih * f) * fy * sy, iw * f * sx, ih * f * sy);
+    known.set(key, meanLight(small));
+  }
+  return known.get(key);
+}
+
 // The poster on a screen of that shape, filling it edge to edge: cropped around `focus`
 // (x, y as fractions) where its shape differs from the screen's.
 function drawPoster(canvas, img, aspect, [fx, fy] = [0.5, 0.5]) {
@@ -147,10 +169,7 @@ function drawPoster(canvas, img, aspect, [fx, fy] = [0.5, 0.5]) {
   const f = Math.max(w / iw, h / ih);
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, (w - iw * f) * fx, (h - ih * f) * fy, iw * f, ih * f);
-  const small = document.createElement('canvas');
-  small.width = 32; small.height = Math.max(8, Math.round(32 / aspect));
-  small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
-  const light = meanLight(small);
+  const light = cropLight(img, w, h, f, [fx, fy]);
   if (light > POSTER_LIGHT) {
     g.fillStyle = `rgba(0, 0, 0, ${1 - POSTER_LIGHT / light})`;
     g.fillRect(0, 0, w, h);

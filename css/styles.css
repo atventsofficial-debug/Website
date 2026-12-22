@@ -595,6 +595,8 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .ev-blurb { font-size: 15.5px; color: rgba(244, 240, 238, 0.86); }
 .ev-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .ev-dates .pill { height: 34px; padding: 0 14px; font-size: 13px; background: rgba(22, 20, 20, 0.6); }
+/* The class or date this page is about: white, as on every other pill row (the line above dimmed it and hid its label). */
+.ev-dates .pill[aria-current="page"] { background: #fff; }
 .ev-official { display: flex; align-items: flex-start; gap: 10px; max-width: 560px; padding: 10px 14px; border-radius: var(--r-sm); background: rgba(22, 20, 20, 0.72); border: 1px solid var(--line-2); font-size: 13.5px; line-height: 1.45; color: rgba(244, 240, 238, 0.86); }
 .ev-official svg { width: 16px; height: 16px; margin-top: 1px; color: var(--coral-2); }
 .ev-official a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
@@ -4182,6 +4184,8 @@ html.has-buy { overflow: hidden; }
 
 /* ======================================================= SHOW ESSENTIALS (js/shop.js) */
 .gs { max-width: var(--max); margin: 0 auto; padding: 0 var(--gut) 140px; }
+/* While the shop's code loads, the empty page keeps the footer below the fold: it no longer shows and then jumps away. */
+#gs-root:empty { min-height: 100vh; }
 .gs-head { max-width: 760px; margin-bottom: var(--s6); }
 .gs-head h1 { margin: var(--s3) 0; font: 600 clamp(32px, 4.4vw, 56px)/1.02 var(--display); letter-spacing: -.02em; }
 .gs-lede { color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 620px; }

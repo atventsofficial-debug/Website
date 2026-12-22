@@ -7,7 +7,7 @@ import { bindSoldOut } from './soldpop.js';
 import { PAYMENT_ID } from './rules.js';
 import { takePromo, startPromo, paintPromo } from './promo.js';
 import { watchIdle } from './account.js';
-import { upcoming, stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, startBuy, endBuy, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
+import { upcoming, stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, startBuy, endBuy, refreshEventPass, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
 import { startHero, stopHero, warmHero } from './hero.js';
 import { renderPartners } from './partners.js';
 import { renderAdmin } from './admin.js';
@@ -102,6 +102,7 @@ async function boot() {
     navCount();
     if (state.view === 'passes') renderPasses();
     if (state.view === 'seats') paintViewer();
+    if (state.view === 'event') refreshEventPass();
   });
   window.addEventListener('hashchange', () => { if (payTestSwitch()) location.reload(); else route(); });
   route();

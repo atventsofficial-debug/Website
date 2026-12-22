@@ -485,8 +485,9 @@ export function renderConcerts() {
 // behind a page being read and scrolled is what made the hero stutter, and it kept the
 // graphics chip busy the whole visit. The stills are baked ahead (scripts/bake-heroes.mjs,
 // js/herostills.js) and load like any picture, so the page never fetches the 3D code for
-// them. A show with no baked still yet has one drawn in the browser once, after the page has
-// loaded, and the scene is thrown away the moment the picture is taken. Phones keep the cover.
+// them. A concert to come with no baked still yet has one drawn in the browser once, after the
+// page has loaded, and the scene is thrown away the moment the picture is taken. Phones, films
+// and shows that have taken place keep the cover.
 const evHero = { id: '', url: '' };
 export function stopEventHero() {
   evHero.id = '';
@@ -539,6 +540,10 @@ async function startEventHero(id) {
   stopEventHero();
   if (HERO_STILLS[id] || new URLSearchParams(location.search).has('bake')) return;
   if (navigator.connection?.saveData || matchMedia('(max-width: 760px)').matches) return;
+  // Films and shows that have taken place keep their covers, as scripts/bake-heroes.mjs
+  // leaves them: drawing a whole venue held a laptop's page still for a second and a half.
+  const e = eventMeta(id);
+  if (typeOf(e) === 'cinema' || !upcoming(e)) return;
   evHero.id = id;
   // After the page has loaded and the browser is idle: drawing the venue never holds up the page.
   if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
@@ -570,6 +575,53 @@ function heroStillPic(id, label) {
   return `<picture class="ev-still-pic"><source media="(min-width: 761px)" srcset="${f}-1280.webp?v=${v} 1280w, ${f}-1920.webp?v=${v} 1920w, ${f}.webp?v=${v} ${HERO_STILL_W}w" sizes="100vw"><img class="ev-still" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="${label}" fetchpriority="high" decoding="async"></picture>`;
 }
 
+// What a show that is over says: a film's run has ended, a match or fight night has been held.
+function pastLine(e, { short = false } = {}) {
+  const t = typeOf(e);
+  if (t === 'cinema') return short ? 'This film is no longer showing.' : 'This film is no longer showing. Its 3D studio stays open to look round.';
+  if (t === 'concert') return short ? 'This concert has taken place.' : 'This concert has taken place. Its 3D venue stays open to look round.';
+  return short ? 'This event has taken place.' : 'This event has taken place. Its 3D venue stays open to look round.';
+}
+
+// The parts of the concert page that depend on a pass on this device. With live payments a
+// paid pass reads 'Checking…' until the Worker has confirmed it (passes.js), which is after
+// the page is drawn: these are drawn again then (refreshEventPass), so a fan who has paid is
+// never left with the Unlock button.
+const evTags = (e, pass) => `<span class="tag tag-coral">${esc(TYPE_TAG[typeOf(e)] || 'Concert')}</span><span class="tag tag-white">${whenOf(e).block.dow} ${whenOf(e).block.day} ${whenOf(e).block.mon}</span>${pass ? `<span class="tag tag-line">${icon('i-eye')}3D pass on this device</span>` : ''}`;
+function evHeroBtns(e, pass) {
+  const id = e.id, live = upcoming(e), open = pass?.status === 'confirmed';
+  return `${open ? `<a class="btn btn-coral" href="#tour-${esc(pass.id)}">Open my seat view ${icon('i-arrow')}</a>` : live ? `<a class="btn btn-coral ev-unlock-hero" href="#buy-${id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>` : ''}${live ? buyLink(e, `Tickets on tiket.com ${out}`, 'btn btn-line') : ''}${live || open ? '' : `<a class="btn btn-line" href="#seats-${id}">Look round in 3D</a>`}`;
+}
+function evBar(e, pass) {
+  const id = e.id, live = upcoming(e), v = placeOf(e), w = whenOf(e), dm = w.block;
+  return `<div class="ev-bar-in">
+      <span class="ev-date"><b>${dm.day}</b><small>${dm.mon}</small></span>
+      <div class="ev-bar-t"><b>${esc(e.title)}</b><span>${esc(e.subtitle)} · ${esc(v.name)}${timeKnown(e) ? ` · ${esc(w.time)}` : ''}</span></div>
+      ${(() => {
+        // The bar counts down to the day of the show; a film says it is showing now.
+        const at = startOf(e);
+        if (typeOf(e) === 'cinema') return live ? `<span class="ev-from"><small>Now showing</small><b>${esc(sellerOf(e))}</b></span>` : '';
+        if (at > Date.now()) return `<div class="ev-count"><small>Starts in</small>${countdownHtml(new Date(at).toISOString())}</div>`;
+        return live ? '<span class="ev-from"><small>Today</small><b>On now</b></span>' : '';
+      })()}
+      ${pass?.status === 'confirmed' ? `<a class="btn btn-coral ev-bar-go" href="#tour-${esc(pass.id)}"><span class="ev-bar-go-t">Open my seat view</span><span class="ev-bar-go-p is-icon">${icon('i-arrow')}</span></a>`
+        : live ? `<a class="btn btn-coral ev-bar-go" href="#buy-${id}"><span class="ev-bar-go-t">Unlock 3D seat view</span><span class="ev-bar-go-p">${wasFee()}${formatFee()}</span></a>` : ''}
+    </div>`;
+}
+let shownEvent = '';
+// The passes on this device changed (checked with the Worker, bought, removed): the concert
+// page showing redraws its pass parts in place, keeping the hero picture and the scroll.
+export function refreshEventPass() {
+  const id = shownEvent, e = id && eventMeta(id);
+  if (!e || !$('#ev-hero-btns')) return;
+  const pass = activePass(id);
+  $('#ev-tags').innerHTML = evTags(e, pass);
+  $('#ev-hero-btns').innerHTML = evHeroBtns(e, pass);
+  $('#ev-bar').innerHTML = evBar(e, pass);
+  tickCountdowns();
+  render3dPanel(e, getEvent(id));
+}
+
 export function renderEvent(id) {
   const e = eventMeta(id), venue = getEvent(id), v = placeOf(e), w = whenOf(e), dm = w.block;
   const live = upcoming(e), from = minPrice(id), pass = activePass(id);
@@ -595,15 +647,15 @@ export function renderEvent(id) {
         ${poster}
         <div class="ev-info">
           <a class="back-link" href="#concerts">${icon('i-back')}All events</a>
-          <div class="tags"><span class="tag tag-coral">${esc(TYPE_TAG[typeOf(e)] || 'Concert')}</span><span class="tag tag-white">${dm.dow} ${dm.day} ${dm.mon}</span>${pass ? `<span class="tag tag-line">${icon('i-eye')}3D pass on this device</span>` : ''}</div>
+          <div class="tags" id="ev-tags">${evTags(e, pass)}</div>
           <p class="ev-blurb">${esc(e.blurb)}</p>
           ${typeOf(e) !== 'cinema' && startOf(e) > Date.now() ? `<div class="ev-count ev-count-info"><small>Starts in</small>${countdownHtml(new Date(startOf(e)).toISOString())}</div>` : ''}
           ${live && saleInfo(e) ? `<p class="ev-sale">${icon('i-cal')}<span>${esc(saleInfo(e).line)}</span></p>` : ''}
           ${opts.length > 1 ? `<p class="ev-dates ev-opts">Ticket class ${opts.map(x => `<a class="pill" href="#event-${x.id}"${x === e ? ' aria-current="page"' : ''}>${esc(x.option)}<span>${formatRpShort(minPrice(x.id))}</span></a>`).join('')}</p>` : ''}
           ${others.length ? `<p class="ev-dates">Also on ${others.map(x => `<a class="pill" href="#event-${x.id}">${esc(whenOf(x).block.dow)} ${whenOf(x).block.day} ${whenOf(x).block.mon}</a>`).join('')}</p>` : ''}
           ${live ? priceBox(e, from)
-            : '<p class="ev-official">This concert has taken place. Its 3D venue stays open to look round.</p>'}
-          <div class="row-btns">${pass?.status === 'confirmed' ? `<a class="btn btn-coral" href="#tour-${esc(pass.id)}">Open my seat view ${icon('i-arrow')}</a>` : live ? `<a class="btn btn-coral ev-unlock-hero" href="#buy-${id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>` : ''}${live ? buyLink(e, `Tickets on tiket.com ${out}`, 'btn btn-line') : ''}${live || pass?.status === 'confirmed' ? '' : `<a class="btn btn-line" href="#seats-${id}">Look round in 3D</a>`}</div>
+            : `<p class="ev-official">${pastLine(e)}</p>`}
+          <div class="row-btns" id="ev-hero-btns">${evHeroBtns(e, pass)}</div>
         </div>
         <div class="ev-actions">
           <div class="row-btns">
@@ -620,26 +672,15 @@ export function renderEvent(id) {
     </div>`;
   $('#ev-share').addEventListener('click', () => share({ title: e.title, text: `${e.title} · ${w.date} · ${v.name}. See the venue in 3D:`, url }));
 
-  $('#ev-bar').innerHTML = `<div class="ev-bar-in">
-      <span class="ev-date"><b>${dm.day}</b><small>${dm.mon}</small></span>
-      <div class="ev-bar-t"><b>${esc(e.title)}</b><span>${esc(e.subtitle)} · ${esc(v.name)}${timeKnown(e) ? ` · ${esc(w.time)}` : ''}</span></div>
-      ${(() => {
-        // The bar counts down to the day of the show; a film says it is showing now.
-        const at = startOf(e);
-        if (typeOf(e) === 'cinema') return live ? `<span class="ev-from"><small>Now showing</small><b>${esc(sellerOf(e))}</b></span>` : '';
-        if (at > Date.now()) return `<div class="ev-count"><small>Starts in</small>${countdownHtml(new Date(at).toISOString())}</div>`;
-        return live ? '<span class="ev-from"><small>Today</small><b>On now</b></span>' : '';
-      })()}
-      ${pass?.status === 'confirmed' ? `<a class="btn btn-coral ev-bar-go" href="#tour-${esc(pass.id)}"><span class="ev-bar-go-t">Open my seat view</span><span class="ev-bar-go-p is-icon">${icon('i-arrow')}</span></a>`
-        : live ? `<a class="btn btn-coral ev-bar-go" href="#buy-${id}"><span class="ev-bar-go-t">Unlock 3D seat view</span><span class="ev-bar-go-p">${wasFee()}${formatFee()}</span></a>` : ''}
-    </div>`;
-
+  $('#ev-bar').innerHTML = evBar(e, pass);
   tickCountdowns();
   render3dPanel(e, venue);
+  startEventHero(id);
+  shownEvent = id;
 
   $('#ev-tickets-note').textContent = `${e.about.find(p => p.startsWith('Prices as announced')) || 'Prices as announced by the promoter.'} Each ticket opens the ${typeOf(e) === 'concert' ? 'concert' : 'event'} on ${sellerOf(e)}.`;
   // A stand-in show lists the promoter's own categories, when we have them.
-  $('#ev-cats').innerHTML = (e.tickets || venue.categories).map((c, i) => catTicket(e, c, { dark: i === 0, meta: live ? undefined : '<span>This concert has taken place.</span>' })).join('');
+  $('#ev-cats').innerHTML = (e.tickets || venue.categories).map((c, i) => catTicket(e, c, { dark: i === 0, meta: live ? undefined : `<span>${pastLine(e, { short: true })}</span>` })).join('');
 
   const gap = gapText(e);
   $('#ev-runs-sec').hidden = !e.runs.length;
@@ -680,7 +721,6 @@ function render3dPanel(e, venue) {
         <li><b>3</b><span>Your pass opens at once: the tour takes you to the view from your seat.</span></li>
       </ol>
       <div class="row-btns"><a class="btn btn-coral" href="#seats-${id}">Look round in 3D ${icon('i-arrow')}</a></div>`;
-  startEventHero(id);
   $('#ev-3d').innerHTML = `
     <div class="ev3d">
       <a class="ev3d-map" href="#seats-${id}" aria-label="Open the 3D venue">${dotMap(venue, { byCat: true })}</a>
