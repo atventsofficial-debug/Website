@@ -4147,6 +4147,8 @@ html.has-buy { overflow: hidden; }
 .day-tabs button { flex: 1 0 auto; }
 .day-note { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 196, 64, 0.1); font-size: 12px; line-height: 1.4; color: #f3d48a; }
 .day-note svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.day-grp { margin: 10px 0 2px; padding: 0 8px; font: 600 10.5px/1 var(--mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
+.day-grp:first-of-type { margin-top: 2px; }
 .day-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .day-it { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; border-radius: 12px; transition: background .2s; }
 .day-it:hover { background: rgba(255, 255, 255, 0.05); }
@@ -4243,7 +4245,8 @@ html.has-buy { overflow: hidden; }
 .day-kind > span:not(.acc-badge) + span::before { content: "· "; }
 .day-card-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .day-walk { margin: 2px 0 0; }
-.day-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.day-acts .btn { gap: 6px; }
-.day-acts .btn svg { width: 13px; height: 13px; }
+.day-acts { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 2px; }
+.day-acts .btn { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 10px; gap: 5px; font-size: 12px; white-space: nowrap; justify-content: center; }
+.day-acts .btn svg { flex: none; width: 13px; height: 13px; margin: 0; }
+.day-acts .btn-coral svg { width: 10px; height: 10px; padding: 3px; margin: 0 0 0 -4px; }
 .day-map-list { display: grid; gap: 12px; }

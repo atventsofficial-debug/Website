@@ -96,6 +96,10 @@ export function placesFor(city, key) {
   return all;
 }
 
+// The tab's places by kind, in the tab's order (MRT, KRL, LRT, TransJakarta, bus, parking...),
+// nearest first within each kind.
+const groups = list => { const t = TABS.find(x => x.id === tab); return t.kinds.map(k => [k, list.filter(p => p.kind === k)]).filter(([, ps]) => ps.length); };
+const GROUP_WORD = { mrt: 'MRT', krl: 'KRL', lrt: 'LRT', tj: 'TransJakarta', bus: 'Bus', parking: 'Parking', wc: 'Toilets', pray: 'Prayer rooms', atm: 'ATMs', gate: 'Gates', booth: 'Fan events', freebie: 'Freebies' };
 const tabList = () => { const t = TABS.find(x => x.id === tab); return all.filter(p => t.kinds.includes(p.kind)).sort((a, b) => a.far - b.far); };
 
 // The map in step with the list: the tab's places as pins, the one picked, its walk with Plus.
@@ -163,10 +167,11 @@ export function placesHtml(route, lock) {
     <div class="show-seg day-tabs">${TABS.filter(t => all.some(p => t.kinds.includes(p.kind))).map(t => `<button type="button" data-day-tab="${t.id}" aria-pressed="${t.id === tab}">${esc(t.label)}</button>`).join('')}</div>
     ${sel ? card(sel, route, lock) : `<p class="acc-lede">${route ? 'Pick a place: its photo from above, how far it is, and the walk there lit up on the map.' : 'Pick a place: its photo from above and how far it is.'}</p>`}
     ${example ? `<p class="day-note">${icon('i-clock')}<span>Examples for now: the organisers and fan bases post where the booths and freebies are in the days before the show, and they show here.</span></p>` : ''}
-    <ul class="day-list">${list.map(p => `<li class="day-it${p.id === on ? ' is-on' : ''}${p.sample ? ' is-sample' : ''}">
+    ${groups(list).map(([k, ps]) => `<p class="day-grp">${esc(GROUP_WORD[k] || KIND_WORD[k] || k)}</p>
+    <ul class="day-list">${ps.map(p => `<li class="day-it${p.id === on ? ' is-on' : ''}${p.sample ? ' is-sample' : ''}">
       <button type="button" data-day-spot="${esc(p.id)}" aria-pressed="${p.id === on}"><span class="acc-badge day-badge" data-kind="${esc(p.kind)}">${esc(p.badge)}</span>
         <span class="day-tx"><b>${esc(p.name)}</b><small>${p.sample ? '<span>Example</span> · ' : ''}<span>${fmtM(p.far)} ${p.walk ? 'on foot' : 'from the stadium'}</span>${p.walk ? ` · <span>${p.walk.minutes} min</span>` : ''}${p.note ? ` · <span>${esc(p.note)}</span>` : ''}</small></span></button>
-    </li>`).join('')}</ul>
+    </li>`).join('')}</ul>`).join('')}
     <p class="pack-src"><span>Places from OpenStreetMap, checked ${CHECKED}. Toilets inside the stadium and portable toilets set up on the day are not listed: follow the venue’s signs.</span></p>
   </div>`;
 }

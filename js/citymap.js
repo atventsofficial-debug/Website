@@ -248,6 +248,9 @@ export class CityMap {
     if (!ms) { this.view = { ...to }; this.anim = null; this.dirty = true; return; }
     // Zoom in a logarithmic blend, so it pulls back at an even rate.
     this.anim = { from, to, t0: performance.now(), ms };
+    // The flight moves the picture drawn here instead of redrawing the photo every frame:
+    // the full redraw (tiles, veil) comes once, where it lands.
+    this._drawBase(); this._baseView = { ...this.view }; this.dirty = false;
   }
 
   dispose() { this.close(); this.ro.disconnect(); this.el.remove(); }
@@ -258,6 +261,7 @@ export class CityMap {
     const r = this.el.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     this.W = Math.max(1, r.width); this.H = Math.max(1, r.height); this.dpr = dpr;
     for (const c of [this.canvas, this.base]) { c.width = Math.round(this.W * dpr); c.height = Math.round(this.H * dpr); }
+    this._baseView = null;
     this.canvas.style.width = `${this.W}px`; this.canvas.style.height = `${this.H}px`;
     this.inset ||= { left: 0, top: 0, right: 0, bottom: 0 };
   }
@@ -395,16 +399,23 @@ export class CityMap {
       const ls = Math.log(from.s) + (Math.log(to.s) - Math.log(from.s)) * e;
       this.view = { s: Math.exp(ls), x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
       this.dirty = true;
-      if (u >= 1) this.anim = null;
+      if (u >= 1) { this.anim = null; this._baseView = null; }
     }
     // Between moves only the glow and the spark change: 30 frames a second is plenty for them.
     if (!this.dirty && now - (this._last || 0) < 32) { this.raf = requestAnimationFrame(this._frame); return; }
     this._last = now;
-    if (this.dirty) { this._drawBase(); this._pinsPlace(); this.dirty = false; }
+    const fly = this.anim && this._baseView;
+    if (this.dirty) { if (!fly) { this._drawBase(); this._baseView = null; } this._pinsPlace(); this.dirty = false; }
     const c = this.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    c.drawImage(this.base, 0, 0);
+    if (fly) {
+      const b = this._baseView, v = this.view, k = v.s / b.s, d = this.dpr;
+      c.fillStyle = C.ground; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      c.setTransform(k, 0, 0, k, (this.W / 2 * (1 - k) + (b.x - v.x) * v.s) * d, (this.H / 2 * (1 - k) + (b.y - v.y) * v.s) * d);
+      c.drawImage(this.base, 0, 0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+    } else c.drawImage(this.base, 0, 0);
     if (this.route) this._drawRoute(now);
     else if (this.venue) this._drawPulse(now);
     this.raf = requestAnimationFrame(this._frame);
