@@ -70,10 +70,10 @@ function card(g, packed) {
       <div class="gs-body">
         <p class="gs-kind">${esc(gearCat(g.cat)?.label || '')}</p>
         <h3>${esc(g.name)}</h3>
-        ${g.pick ? `<p class="gs-pick">${esc(g.pick.replace(/, Mall$/, ''))}${/, Mall$/.test(g.pick) ? ' · Shopee Mall' : ''}</p>` : ''}
+        ${g.pick ? `<p class="gs-pick">${esc(g.pick)}</p><p class="gs-seller"><span class="gs-star">★ ${esc(g.rating)}</span> · <span>${esc(g.reviews)} reviews</span> · <span>${esc(g.seller)}</span></p>` : ''}
         <p class="gs-why">${esc(g.why)}</p>
         <div class="gs-foot">
-          <span class="gs-price${g.price ? '' : ' is-none'}">${g.price ? `${rp(g.price)}<small>Shopee price on ${PRICED}</small>` : 'See price on the shop'}</span>
+          <span class="gs-price${g.price ? '' : ' is-none'}">${g.price ? `<small class="gs-from">From</small>${rp(g.price)}<small>Shopee price on ${PRICED}</small>` : 'See price on the shop'}</span>
           <a class="gs-buy" href="${esc(href)}" target="_blank" rel="sponsored noopener" data-shop="${esc(g.id)}">Buy on ${esc(shop)}${icon('i-out')}</a>
         </div>
       </div>
