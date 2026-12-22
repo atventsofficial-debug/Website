@@ -122,14 +122,22 @@
   .menu.is-open { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); translate: none; }
   .menu::before { content: ""; display: block; width: 40px; height: 5px; margin: 0 auto 16px; border-radius: 5px; background: rgba(255, 255, 255, 0.25); }
   /* On a phone the sheet is a grid: the fans / partners switch with the language beside it on
-     top, then the page name, the tiles and help. My 3D passes is already in the tab bar. */
-  .menu-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; align-items: center; }
+     top, then the tiles. My 3D passes is already in the tab bar. */
+  .menu-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: center; }
   .menu-in > *, .menu-head > *, .menu-foot > *, .menu-corner > * { grid-column: 1 / -1; }
   .menu-head, .menu-foot, .menu-corner { display: contents; }
   .menu .mode-lg { grid-column: 1; grid-row: 1; display: flex; width: 100%; }
   .menu .mode-lg a { flex: 1; justify-content: center; height: 40px; font-size: 14px; }
   .menu .menu-lang { grid-column: 2; grid-row: 1; }
-  .menu-now { grid-row: 2; }
+  /* The language in the sheet: a globe and two codes, the one in use white and underlined in
+     coral, so it does not read as a second fans / partners switch. */
+  .menu .menu-lang { align-items: center; gap: 0; padding: 0; border: 0; background: none; color: var(--muted); }
+  .menu .menu-lang::before { display: none; }
+  .menu .lang-globe { width: 18px; height: 18px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .menu .menu-lang button { flex: none; min-width: 0; height: 40px; padding: 0 8px; border-radius: 0; font: 700 13px/1 var(--font); letter-spacing: .06em; color: rgba(244, 240, 238, 0.5); }
+  .menu .menu-lang button + button::before { content: ""; position: absolute; left: 0; top: 13px; bottom: 13px; width: 1px; background: var(--line-2); }
+  .menu .menu-lang button[aria-pressed="true"] { color: #fff; text-decoration: underline 2px var(--coral); text-underline-offset: 7px; }
+  .menu .menu-now { display: none; }   /* the tile you are on is marked "You are here" */
   .menu-passes { display: none; }
   .menu-corner .btn { height: 46px; justify-content: center; }
   .bento { grid-template-rows: 150px repeat(6, 44px); gap: 8px; }
@@ -150,7 +158,9 @@
   .bt-pop { right: 4%; top: 6%; height: 92%; }
   .bt-tr .bt-foot { max-width: 70%; }
   .menu.is-open .bento .bt:hover { translate: none; }
-  .menu-sub { gap: 6px; }
+  /* Questions and Contact are in the footer's last line on a phone, not in the sheet. */
+  .menu .menu-sub { display: none; }
+  .footer .foot-m { display: inline; }
 
   /* ---------- sections, tighter ---------- */
   .sec { padding-top: 36px; }

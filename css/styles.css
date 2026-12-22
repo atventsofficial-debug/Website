@@ -1025,6 +1025,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .footer h4 { font: 700 10px/1 var(--display); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--coral); margin-bottom: 4px; }
 .footer a { color: rgba(244, 240, 238, 0.85); }
 .footer a:hover { color: var(--coral); }
+.footer .foot-m { display: none; }   /* Questions and Contact again, in the phone's one footer line */
 .footer-grid > div > span { color: var(--muted); }
 .disclose { max-width: var(--max); margin: var(--s7) auto 0; font-size: 13px; color: var(--muted); }
 .switch { max-width: var(--max); margin: var(--s5) auto 0; padding-top: var(--s5); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 15px; color: var(--muted); }
