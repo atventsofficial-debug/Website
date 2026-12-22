@@ -136,6 +136,27 @@ const tileLat = (ty, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * ty / 2 ** z)))
 
 const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const still = () => !!calm?.matches;
+// The smooth zoom-and-pan path (van Wijk and Nuij, as d3.interpolateZoom): from view a to b,
+// pulling back as far as the distance asks and coming in again. Views are { x, y, s }.
+function zoomPath(a, b, W) {
+  const rho = Math.SQRT2, w0 = W / a.s, w1 = W / b.s, dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+  let f, S;
+  if (d2 < 1e-6) {
+    S = Math.log(w1 / w0) / rho;
+    f = t => ({ x: a.x + t * dx, y: a.y + t * dy, s: W / (w0 * Math.exp(rho * t * S)) });
+  } else {
+    const d1 = Math.sqrt(d2);
+    const b0 = (w1 * w1 - w0 * w0 + 4 * d2) / (2 * w0 * 2 * d1), b1 = (w1 * w1 - w0 * w0 - 4 * d2) / (2 * w1 * 2 * d1);
+    const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+    S = (r1 - r0) / rho;
+    f = t => {
+      const q = t * S, u = (w0 / (2 * d1)) * (Math.cosh(r0) * Math.tanh(rho * q + r0) - Math.sinh(r0));
+      return { x: a.x + u * dx, y: a.y + u * dy, s: W / ((w0 * Math.cosh(r0)) / Math.cosh(rho * q + r0)) };
+    };
+  }
+  f.S = Math.abs(S);
+  return f;
+}
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 export class CityMap {
@@ -151,7 +172,7 @@ export class CityMap {
     this.el = document.createElement('div');
     this.el.className = 'citymap';
     this.el.hidden = true;
-    this.el.innerHTML = `<canvas class="cm-canvas cm-base" aria-hidden="true"></canvas><canvas class="cm-canvas cm-top" aria-hidden="true"></canvas>
+    this.el.innerHTML = `<canvas class="cm-canvas cm-far" aria-hidden="true"></canvas><canvas class="cm-canvas cm-base" aria-hidden="true"></canvas><canvas class="cm-canvas cm-top" aria-hidden="true"></canvas>
       <div class="cm-pins"></div>
       <div class="cm-zoom"><button class="sq sq-sm" type="button" data-cm="in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button class="sq sq-sm" type="button" data-cm="out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
       <p class="cm-attr">${this.sat ? `${SAT.credit} · © ` : 'Map data © '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</p>`;
@@ -163,6 +184,9 @@ export class CityMap {
     this.ctx = this.canvas.getContext('2d');
     this.pins = this.el.querySelector('.cm-pins');
     this.base = this.el.querySelector('.cm-base');
+    // Under a flight: one wide picture of everything the flight passes over, so pulling back
+    // never shows an edge; hidden the rest of the time.
+    this.far = this.el.querySelector('.cm-far');
     this.view = { x: 0, y: 0, s: 1 };
     this.route = null;
     this.dirty = true;
@@ -252,9 +276,36 @@ export class CityMap {
     if (!ms) { this.view = { ...to }; this.anim = null; this.dirty = true; return; }
     // The flight slides the photo drawn here instead of redrawing it every frame (see
     // _frame); what changed before it (a walk, its veil) is drawn first.
+    this._stopFly();
     if (this.dirty || !this._baseView) { this._paintBase(performance.now()); this.dirty = false; }
-    // Zoom in a logarithmic blend, so it pulls back at an even rate.
-    this.anim = { from, to, t0: performance.now(), ms };
+    const a = { from, to, t0: performance.now(), ms, e: 0 };
+    // A short hop (a zoom button) is a plain blend. Anything longer pulls back first and then
+    // comes in, on the smooth zoom-and-pan path (van Wijk and Nuij), slower the further it goes.
+    if (ms >= 600) {
+      const path = zoomPath(from, to, this.W);
+      a.path = path; a.ms = Math.max(ms, Math.min(2000, 450 + path.S * 520));
+      // The wide picture: everything any frame of the flight shows, drawn once now.
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, low = Infinity, turn = 0;
+      for (let i = 0; i <= 32; i++) {
+        const e = i / 32, v = path(e), hw = this.W / 2 / v.s, hh = this.H / 2 / v.s;
+        x0 = Math.min(x0, v.x - hw); x1 = Math.max(x1, v.x + hw); y0 = Math.min(y0, v.y - hh); y1 = Math.max(y1, v.y + hh);
+        if (v.s < low) { low = v.s; turn = e; }
+      }
+      a.farView = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.min(this.W / (x1 - x0), this.H / (y1 - y0)) };
+      // Where the far picture hands over to the sharp one of where it lands.
+      a.turn = Math.min(0.7, Math.max(0.4, turn));
+      this._drawOn(this.far, a.farView);
+      this.far.style.visibility = 'visible';
+    }
+    this.anim = a;
+  }
+  // Ends a flight early (a finger or the wheel on the map): the layers back as they were.
+  _stopFly() {
+    if (!this.anim?.farView) return;
+    this.anim = null;
+    this.base.style.opacity = '';
+    this.far.style.visibility = 'hidden';
+    this.dirty = true;
   }
 
   dispose() { this.close(); this.ro.disconnect(); this.el.remove(); }
@@ -266,12 +317,14 @@ export class CityMap {
     // and a Retina screen's full 2 is almost twice the pixels to fill every frame.
     const r = this.el.getBoundingClientRect(), dpr = Math.min(1.5, devicePixelRatio || 1);
     this.W = Math.max(1, r.width); this.H = Math.max(1, r.height); this.dpr = dpr;
-    for (const c of [this.canvas, this.base]) {
+    for (const c of [this.canvas, this.base, this.far]) {
       c.width = Math.round(this.W * dpr); c.height = Math.round(this.H * dpr);
       c.style.width = `${this.W}px`; c.style.height = `${this.H}px`;
     }
     this._baseView = null; this._veilKey = null;
     if (this._shifted) { this.base.style.transform = ''; this._shifted = false; }
+    // A new size clears the canvases: in a flight the far picture is drawn again at once.
+    if (this.anim?.farView && this.area) this._drawOn(this.far, this.anim.farView);
     this.inset ||= { left: 0, top: 0, right: 0, bottom: 0 };
   }
   _span(ring) { const xs = ring.filter((_, i) => i % 2 === 0), ys = ring.filter((_, i) => i % 2); return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); }
@@ -306,6 +359,7 @@ export class CityMap {
       this.el.setPointerCapture(e.pointerId);
       ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       this._held = ptrs.size;
+      this._stopFly();
       this.anim = null;
       last = null;
     });
@@ -330,6 +384,7 @@ export class CityMap {
       e.preventDefault();
       this.anim = null;
       this._wheelAt = performance.now();
+      this._stopFly();
       this._zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0016));
     }, { passive: false });
     this.el.addEventListener('click', e => {
@@ -408,11 +463,16 @@ export class CityMap {
   _frame(now) {
     if (this.el.hidden) return;
     if (this.anim) {
-      const { from, to, t0, ms } = this.anim, u = Math.min(1, (now - t0) / ms), e = ease(u);
-      const ls = Math.log(from.s) + (Math.log(to.s) - Math.log(from.s)) * e;
-      this.view = { s: Math.exp(ls), x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
+      const a = this.anim, { from, to, t0, ms } = a, u = Math.min(1, (now - t0) / ms), e = ease(u);
+      a.e = e;
+      if (a.path) this.view = a.path(e);
+      else {
+        // Zoom in a logarithmic blend, so it pulls back at an even rate.
+        const ls = Math.log(from.s) + (Math.log(to.s) - Math.log(from.s)) * e;
+        this.view = { s: Math.exp(ls), x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
+      }
       this.dirty = true;
-      if (u >= 1) this.anim = null;
+      if (u >= 1) { this.view = { ...to }; this.anim = null; if (a.farView) this._landed(a, now); }
     }
     const moving = this._moving(now);
     // Tiles that came in: one redraw for all that arrived in the last moment, not one each.
@@ -424,7 +484,8 @@ export class CityMap {
     if (this.dirty) {
       // On the move the photo drawn last slides and scales under the screen, no redraw: a
       // flight is redrawn where it lands, a drag or the wheel every quarter second or so.
-      if (moving && this._baseView && (this.anim || now - this._baseAt < 240)) this._shiftBase();
+      if (this.anim?.farView) this._flyLayers(this.anim, now);
+      else if (moving && this._baseView && (this.anim || now - this._baseAt < 240)) this._shiftBase();
       else this._paintBase(now);
       this._pinsPlace();
       this.dirty = false;
@@ -440,6 +501,45 @@ export class CityMap {
     this._drawBase();
     this._baseView = { ...this.view }; this._baseAt = now;
     if (this._shifted) { this.base.style.transform = ''; this._shifted = false; }
+    this.base.style.opacity = '';
+    if (this.far) this.far.style.visibility = 'hidden';
+  }
+  // A picture drawn for a view other than the one on screen (the far one, or where it lands).
+  _drawOn(cv, view) {
+    const keep = this.view;
+    this.view = view; this._full = true;
+    try { this._drawBase(cv); } finally { this.view = keep; this._full = false; }
+  }
+  // A layer drawn for view b, slid and scaled to sit right under the view on screen.
+  _place(cv, b) {
+    const v = this.view, k = v.s / b.s;
+    const tx = (this.W / 2) * (1 - k) + (b.x - v.x) * v.s, ty = (this.H / 2) * (1 - k) + (b.y - v.y) * v.s;
+    cv.style.transform = `matrix(${k}, 0, 0, ${k}, ${tx}, ${ty})`;
+  }
+  // In a flight: the far picture below; above it the sharp one where it took off, fading as
+  // it pulls back, then the sharp one where it lands (drawn at the turn), fading in.
+  _flyLayers(a, now) {
+    if (this._tileDue && now - (this._tileAt || 0) > 200) {
+      this._tileDue = false; this._tileAt = now;
+      this._drawOn(this.far, a.farView);
+      if (a.toDrawn) this._drawOn(this.base, a.to);
+    }
+    if (!this._baseView) { this._drawBase(); this._baseView = { ...this.view }; }
+    if (!a.toDrawn && a.e >= a.turn) { this._drawOn(this.base, a.to); this._baseView = { ...a.to }; a.toDrawn = true; }
+    this._place(this.far, a.farView);
+    this._place(this.base, this._baseView); this._shifted = true;
+    const sm = (lo, hi, x) => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
+    this.base.style.opacity = String(a.toDrawn ? sm(a.turn, Math.min(0.96, a.turn + 0.28), a.e) : 1 - sm(0.02, a.turn * 0.85, a.e));
+  }
+  // Landed: the sharp picture of where it landed is already there; it is redrawn only if
+  // tiles came in since.
+  _landed(a, now) {
+    if (a.toDrawn && !this._tileDue) {
+      this._baseView = { ...a.to }; this._baseAt = now;
+      this.base.style.transform = ''; this._shifted = false;
+      this.base.style.opacity = '';
+      this.far.style.visibility = 'hidden';
+    }
   }
   _shiftBase() {
     const b = this._baseView, v = this.view, k = v.s / b.s;
@@ -453,10 +553,10 @@ export class CityMap {
     c.setTransform(v.s * d, 0, 0, v.s * d, (this.W / 2 - v.x * v.s) * d, (this.H / 2 - v.y * v.s) * d);
   }
 
-  _drawBase() {
-    const c = this.base.getContext('2d'), A = this.area, px = 1 / this.view.s;
+  _drawBase(cv = this.base) {
+    const c = cv.getContext('2d'), A = this.area, px = 1 / this.view.s;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = C.ground; c.fillRect(0, 0, this.base.width, this.base.height);
+    c.fillStyle = C.ground; c.fillRect(0, 0, cv.width, cv.height);
     this._world(c);
     if (this.sat) this._drawSat(c);
     else this._drawStreets(c);
@@ -499,7 +599,7 @@ export class CityMap {
     const [tx0, ty0] = tileXY(la0, lo0, z), [tx1, ty1] = tileXY(la1, lo1, z);
     // In flight the photo is drawn from the tiles already here; the ones it lands on are asked
     // for once it stops, so a jump across the city doesn't fetch every zoom on the way.
-    const ask = !this.anim;
+    const ask = !this.anim || this._full;
     const redraw = () => { this._tileDue = true; };
     const seam = 0.6 / v.s;
     for (let ty = Math.floor(ty0); ty <= Math.floor(ty1); ty++) {
@@ -524,11 +624,12 @@ export class CityMap {
   _drawVeil(c) {
     const px = 1 / this.view.s, q = 4, v = this.view, d = this.dpr / q;
     const veil = this._veil ||= document.createElement('canvas');
-    const vw = Math.ceil(this.base.width / q), vh = Math.ceil(this.base.height / q);
+    const vw = Math.ceil(c.canvas.width / q), vh = Math.ceil(c.canvas.height / q);
     if (veil.width !== vw || veil.height !== vh) { veil.width = vw; veil.height = vh; }
     const g = veil.getContext('2d');
     // The veil only changes with the view and the walk: tiles coming in reuse it.
-    const key = `${v.s},${v.x},${v.y},${vw},${vh},${this.anim ? 1 : 0}`;
+    const soft = !this.anim || this._full;
+    const key = `${v.s},${v.x},${v.y},${vw},${vh},${soft ? 1 : 0}`;
     if (this._veilKey !== key || this._veilRoute !== this.route) {
       this._veilKey = key; this._veilRoute = this.route;
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -537,7 +638,7 @@ export class CityMap {
       g.globalCompositeOperation = 'destination-out';
       g.setTransform(v.s * d, 0, 0, v.s * d, (this.W / 2 - v.x * v.s) * d, (this.H / 2 - v.y * v.s) * d);
       // The soft edge once the map has landed; in flight the small canvas stretched is soft enough.
-      g.filter = this.anim ? 'none' : `blur(${Math.max(2, Math.round(26 * d))}px)`;
+      g.filter = soft ? `blur(${Math.max(2, Math.round(26 * d))}px)` : 'none';
       g.lineCap = 'round'; g.lineJoin = 'round';
       g.strokeStyle = '#000'; g.lineWidth = Math.max(90, 80 * px);
       g.stroke(this._routePath());
@@ -546,7 +647,7 @@ export class CityMap {
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.imageSmoothingEnabled = true;
-    c.drawImage(veil, 0, 0, this.base.width, this.base.height);
+    c.drawImage(veil, 0, 0, c.canvas.width, c.canvas.height);
     this._world(c);
     if (this.venue) { c.strokeStyle = C.coral; c.lineWidth = 2.2 * px; c.stroke(this.venue.path); }
   }
