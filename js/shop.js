@@ -15,7 +15,7 @@ const el = id => document.getElementById(id);
 const PRICED = '22 Dec 2026';
 const rp = n => `Rp${Number(n).toLocaleString('id-ID')}`;
 const clickId = () => [...crypto.getRandomValues(new Uint8Array(9))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
-const ui = { cat: 'all', todo: false, bound: false };
+const ui = { cat: 'all', bound: false };
 
 export function renderShop(cat = '') {
   const root = el('gs-root');
@@ -33,7 +33,6 @@ function shell() {
     </header>
     <div class="gs-bar">
       <div class="gs-cats" id="gs-cats" role="group" aria-label="Kind"></div>
-      <button type="button" class="gs-todo" id="gs-todo" aria-pressed="false">Not in my bag yet</button>
     </div>
     <ul class="gs-grid" id="gs-grid"></ul>
     <p class="gs-note">Atvents sells nothing itself. The buttons open the item on the shop through our affiliate link: you pay the shop’s own price, and Atvents may earn a small commission. Prices and stock are the shop’s.</p>`;
@@ -46,8 +45,7 @@ function paint() {
     const n = c.id === 'all' ? GEAR.length : GEAR.filter(g => g.cat === c.id).length;
     return `<button type="button" data-gs-cat="${c.id}" aria-pressed="${c.id === ui.cat}">${esc(c.label)}<b>${n}</b></button>`;
   }).join('');
-  el('gs-todo').setAttribute('aria-pressed', String(ui.todo));
-  const list = GEAR.filter(g => (ui.cat === 'all' || g.cat === ui.cat) && !(ui.todo && have.has(g.pack)));
+  const list = GEAR.filter(g => (ui.cat === 'all' || g.cat === ui.cat));
   el('gs-grid').innerHTML = list.length ? list.map(g => card(g, have.has(g.pack))).join('')
     : `<li class="gs-empty">Everything here is in your bag already.</li>`;
 }
@@ -84,7 +82,6 @@ function bind(root) {
       paint();
       return;
     }
-    if (ev.target.closest('#gs-todo')) { ui.todo = !ui.todo; paint(); }
   });
   // Coming back from the 3D Pass checklist: show what was ticked there meanwhile.
   addEventListener('storage', e => { if (ui.bound && e.key?.startsWith('atv-pack-')) paint(); });
