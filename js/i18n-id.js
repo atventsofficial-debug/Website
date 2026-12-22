@@ -1462,6 +1462,23 @@ export const EXACT = {
 "Sizes at the shop": "Ukuran di toko",
 "How we earn": "Cara kami dapat komisi",
 "Each piece is bought on its shop’s own page. Some links earn us a commission; the price stays the same.": "Tiap item dibeli di halaman tokonya sendiri. Sebagian link memberi kami komisi; harganya tetap sama.",
+// The menu: a tile for each page, the one the visitor is on marked.
+"Now on": "Sedang di",
+"You are here": "Kamu di sini",
+"From Rp25.000": "Mulai Rp25.000",
+"Concerts, matches and films on sale, with dates and prices.": "Konser, laga, dan film yang lagi dijual, lengkap dengan tanggal dan harganya.",
+"See the stage from your own seat before you buy a ticket.": "Lihat panggung dari kursimu sendiri sebelum beli tiket.",
+"Looks for each kind of show, and where to buy each piece.": "Inspirasi outfit untuk tiap jenis acara, plus tempat beli tiap item-nya.",
+"Power banks, rain gear and merch for a long day in the stands.": "Power bank, jas hujan, dan merch untuk seharian di tribun.",
+"Fan videos from each show, sorted by where they sat.": "Video fans dari tiap acara, diurutkan menurut posisi kursinya.",
+"The seat views you unlocked, ready on this device.": "Tampilan kursi yang sudah kamu buka, siap di perangkat ini.",
+"Give your buyers the view from their seat, under your own brand.": "Beri pembelimu tampilan dari kursinya, dengan merekmu sendiri.",
+"Live demos of the layouts we build. Click any seat and sit down.": "Demo langsung denah yang kami bangun. Klik kursi mana saja dan duduk.",
+"Start small on one show, or license the venue for every event.": "Mulai dari satu acara, atau lisensikan venue untuk semua event.",
+"Your brand": "Merekmu",
+"Sellers · venues": "Penjual · venue",
+"Live demo": "Demo langsung",
+"3 ways": "3 pilihan",
 };
 
 const tr = s => EXACT[s] ?? s;
@@ -1625,4 +1642,6 @@ export const PATTERNS = [
   [/^([12])\/2 · Your seat$/, '$1/2 · Kursimu'],
   [/^Your seat follows the latest numbering from (.+), but plans can change on the day\. If yours is different, set it here\.$/, 'Kursimu mengikuti urutan nomor terbaru dari $1, tapi denah bisa berubah di hari H. Kalau beda, atur di sini.'],
   [/^You put your seat where you know it is\. Your ticket still reads (.+)\.$/, 'Kamu menandai sendiri posisi kursimu. Di tiket tetap tertulis $1.'],
+  [/^(\d+) on sale$/, '$1 dijual'],
+  [/^(\d+) picks$/, '$1 pilihan'],
 ];

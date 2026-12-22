@@ -171,21 +171,129 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
 
 <div class="menu" id="menu" hidden>
   <div class="menu-in">
-    <div class="menu-top"><div class="lang lang-lg" role="group" aria-label="Language" data-no-i18n><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="id" aria-label="Bahasa Indonesia">IN</button></div></div>
-    <nav class="mode mode-lg" aria-label="Choose your side">
-      <a href="#home" data-mode="fans">For fans</a>
-      <a href="#partners" data-mode="partners">For partners</a>
+    <div class="menu-head">
+      <p class="menu-now"><span>Now on</span> <b id="menu-now">Home</b></p>
+      <div class="lang lang-lg menu-lang" role="group" aria-label="Language" data-no-i18n><svg class="lang-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9M12 3c-2.6 2.7-3.9 5.7-3.9 9s1.3 6.3 3.9 9"/></svg><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="id" aria-label="Bahasa Indonesia">IN</button></div>
+    </div>
+    <nav class="bento" aria-label="Main" data-for="fans">
+      <a class="bt bt-ev" href="#concerts" data-nav="concerts">
+        <span class="bt-art" aria-hidden="true"><span class="bt-posters" data-menu-poster></span></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-count="events"></em></span>
+        <span class="bt-foot"><b class="bt-t">Events</b><small>Concerts, matches and films on sale, with dates and prices.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-un" href="#unlock" data-nav="unlock">
+        <span class="bt-art" aria-hidden="true"><img src="assets/menu/view-640.webp" srcset="assets/menu/view-640.webp 640w, assets/menu/view.webp 1200w" sizes="(max-width: 760px) 50vw, 30vw" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-fee>From Rp25.000</em></span>
+        <span class="bt-foot"><b class="bt-t">Unlock a 3D view</b><small>See the stage from your own seat before you buy a ticket.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-tr" href="#tryon" data-nav="tryon">
+        <span class="bt-art" aria-hidden="true"></span>
+        <img class="bt-pop" src="assets/looks/merch-line.webp" alt="" loading="lazy" decoding="async">
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-count="looks"></em></span>
+        <span class="bt-foot"><b class="bt-t">Check your outfit</b><small>Looks for each kind of show, and where to buy each piece.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-ge bt-paper" href="#gear" data-nav="gear">
+        <span class="bt-art" aria-hidden="true"><img class="is-kit" src="assets/menu/essentials.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-count="gear"></em></span>
+        <span class="bt-foot"><b class="bt-t">Show essentials</b><small>Power banks, rain gear and merch for a long day in the stands.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-fo bt-soon" href="#footage" data-nav="footage">
+        <span class="bt-art" aria-hidden="true"><svg class="fd" viewBox="0 0 240 160" aria-hidden="true" data-no-i18n>
+<defs><linearGradient id="fd-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a332c"/><stop offset="1" stop-color="#2a1a17"/></linearGradient>
+<linearGradient id="fd-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e3f35"/><stop offset="1" stop-color="#3a231f"/></linearGradient></defs>
+<path d="M14 36 Q14 26 24 26 H80 Q86 26 90 32 L95 40 H216 Q226 40 226 50 V146 Q226 156 216 156 H24 Q14 156 14 146 Z" fill="url(#fd-back)"/>
+<g transform="translate(30 20) rotate(-10)"><g class="fd-clip"><defs><linearGradient id="fd-sky0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1450"/><stop offset="1" stop-color="#14081a"/></linearGradient>
+<radialGradient id="fd-glow0" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff5fa2" stop-opacity=".95"/><stop offset="1" stop-color="#ff5fa2" stop-opacity="0"/></radialGradient>
+<clipPath id="fd-cut0"><rect width="100" height="62" rx="7"/></clipPath></defs>
+<g clip-path="url(#fd-cut0)">
+<rect width="100" height="62" fill="url(#fd-sky0)"/>
+<g fill="#fff"><path d="M47 31 L53 31 L68 -2 L56 -2 Z" opacity=".16"/><path d="M45 31 L49 31 L30 -2 L20 -2 Z" opacity=".1"/><path d="M51 31 L55 31 L82 -2 L92 -2 Z" opacity=".1"/></g>
+<ellipse cx="50" cy="36" rx="36" ry="13" fill="url(#fd-glow0)"/>
+<rect x="37" y="15" width="26" height="13" rx="1.5" fill="#ffb3d1" opacity=".6"/>
+<rect x="28" y="30" width="44" height="5" fill="#0b0708"/>
+<g fill="#08050a" stroke="#08050a" stroke-width="2.6" stroke-linecap="round"><path d="M18 54 L14 40"/><circle cx="14" cy="39" r="1.8"/><circle cx="3" cy="55" r="4.6"/><circle cx="11" cy="57" r="5.3999999999999995"/><circle cx="19" cy="56" r="5.0"/><circle cx="27" cy="55" r="4.6"/><circle cx="35" cy="57" r="5.3999999999999995"/><circle cx="43" cy="56" r="5.0"/><circle cx="51" cy="55" r="4.6"/><circle cx="59" cy="57" r="5.3999999999999995"/><circle cx="67" cy="56" r="5.0"/><circle cx="75" cy="55" r="4.6"/><circle cx="83" cy="57" r="5.3999999999999995"/><circle cx="91" cy="56" r="5.0"/><circle cx="99" cy="55" r="4.6"/><rect x="0" y="56" width="100" height="8" stroke="none"/></g>
+<rect x="64" y="33" width="9" height="15" rx="1.8" fill="#08050a"/><rect x="65.3" y="34.6" width="6.4" height="11.4" rx="1" fill="#ffb3d1"/>
+<circle cx="9" cy="9" r="2.8" fill="#ff3b30"/><text x="14.5" y="11.6" font-family="JetBrains Mono, monospace" font-size="7" font-weight="700" fill="#fff">REC</text>
+</g>
+<rect width="100" height="62" rx="7" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.6"/></g></g>
+<g transform="translate(78 8) rotate(3)"><g class="fd-clip"><defs><linearGradient id="fd-sky1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2a55"/><stop offset="1" stop-color="#070b18"/></linearGradient>
+<radialGradient id="fd-glow1" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#4fc3ff" stop-opacity=".95"/><stop offset="1" stop-color="#4fc3ff" stop-opacity="0"/></radialGradient>
+<clipPath id="fd-cut1"><rect width="100" height="62" rx="7"/></clipPath></defs>
+<g clip-path="url(#fd-cut1)">
+<rect width="100" height="62" fill="url(#fd-sky1)"/>
+<g fill="#fff"><path d="M47 31 L53 31 L68 -2 L56 -2 Z" opacity=".16"/><path d="M45 31 L49 31 L30 -2 L20 -2 Z" opacity=".1"/><path d="M51 31 L55 31 L82 -2 L92 -2 Z" opacity=".1"/></g>
+<ellipse cx="50" cy="36" rx="36" ry="13" fill="url(#fd-glow1)"/>
+<rect x="37" y="15" width="26" height="13" rx="1.5" fill="#bfe9ff" opacity=".6"/>
+<rect x="28" y="30" width="44" height="5" fill="#0b0708"/>
+<g fill="#08050a" stroke="#08050a" stroke-width="2.6" stroke-linecap="round"><path d="M42 55 L46 41"/><circle cx="46" cy="40" r="1.8"/><circle cx="3" cy="55" r="4.6"/><circle cx="11" cy="57" r="5.3999999999999995"/><circle cx="19" cy="56" r="5.0"/><circle cx="27" cy="55" r="4.6"/><circle cx="35" cy="57" r="5.3999999999999995"/><circle cx="43" cy="56" r="5.0"/><circle cx="51" cy="55" r="4.6"/><circle cx="59" cy="57" r="5.3999999999999995"/><circle cx="67" cy="56" r="5.0"/><circle cx="75" cy="55" r="4.6"/><circle cx="83" cy="57" r="5.3999999999999995"/><circle cx="91" cy="56" r="5.0"/><circle cx="99" cy="55" r="4.6"/><rect x="0" y="56" width="100" height="8" stroke="none"/></g>
+<rect x="26" y="33" width="9" height="15" rx="1.8" fill="#08050a"/><rect x="27.3" y="34.6" width="6.4" height="11.4" rx="1" fill="#bfe9ff"/>
+<circle cx="50" cy="27" r="10" fill="rgba(255,255,255,.92)"/><path d="M47 22 L56 27 L47 32 Z" fill="#141212"/>
+</g>
+<rect width="100" height="62" rx="7" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.6"/></g></g>
+<g transform="translate(128 22) rotate(12)"><g class="fd-clip"><defs><linearGradient id="fd-sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a1c0e"/><stop offset="1" stop-color="#160906"/></linearGradient>
+<radialGradient id="fd-glow2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff7a3d" stop-opacity=".95"/><stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/></radialGradient>
+<clipPath id="fd-cut2"><rect width="100" height="62" rx="7"/></clipPath></defs>
+<g clip-path="url(#fd-cut2)">
+<rect width="100" height="62" fill="url(#fd-sky2)"/>
+<g fill="#fff"><path d="M47 31 L53 31 L68 -2 L56 -2 Z" opacity=".16"/><path d="M45 31 L49 31 L30 -2 L20 -2 Z" opacity=".1"/><path d="M51 31 L55 31 L82 -2 L92 -2 Z" opacity=".1"/></g>
+<ellipse cx="50" cy="36" rx="36" ry="13" fill="url(#fd-glow2)"/>
+<rect x="37" y="15" width="26" height="13" rx="1.5" fill="#ffd0a8" opacity=".6"/>
+<rect x="28" y="30" width="44" height="5" fill="#0b0708"/>
+<g fill="#08050a" stroke="#08050a" stroke-width="2.6" stroke-linecap="round"><path d="M83 54 L80 41"/><circle cx="80" cy="40" r="1.8"/><circle cx="3" cy="55" r="4.6"/><circle cx="11" cy="57" r="5.3999999999999995"/><circle cx="19" cy="56" r="5.0"/><circle cx="27" cy="55" r="4.6"/><circle cx="35" cy="57" r="5.3999999999999995"/><circle cx="43" cy="56" r="5.0"/><circle cx="51" cy="55" r="4.6"/><circle cx="59" cy="57" r="5.3999999999999995"/><circle cx="67" cy="56" r="5.0"/><circle cx="75" cy="55" r="4.6"/><circle cx="83" cy="57" r="5.3999999999999995"/><circle cx="91" cy="56" r="5.0"/><circle cx="99" cy="55" r="4.6"/><rect x="0" y="56" width="100" height="8" stroke="none"/></g>
+<rect x="58" y="33" width="9" height="15" rx="1.8" fill="#08050a"/><rect x="59.3" y="34.6" width="6.4" height="11.4" rx="1" fill="#ffd0a8"/>
+<rect x="72" y="5" width="23" height="11" rx="3" fill="rgba(0,0,0,.6)"/><text x="83.5" y="13" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7" font-weight="700" fill="#fff">0:42</text>
+</g>
+<rect width="100" height="62" rx="7" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.6"/></g></g>
+<path d="M8 78 Q8 68 18 68 H222 Q232 68 232 78 L226 146 Q225 156 215 156 H25 Q15 156 14 146 Z" fill="url(#fd-front)"/>
+<path d="M18 69.5 H222" stroke="rgba(255,255,255,.18)" stroke-width="1.2"/>
+<rect x="26" y="128" width="58" height="16" rx="4" fill="rgba(255,255,255,.1)"/><circle cx="35" cy="136" r="3" fill="#ff5a3c"/><rect x="42" y="134" width="34" height="4" rx="2" fill="rgba(255,255,255,.35)"/>
+</svg></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta is-soon">Soon</em></span>
+        <span class="bt-foot"><b class="bt-t">Footage</b><small>Fan videos from each show, sorted by where they sat.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
     </nav>
-    <nav class="menu-links" aria-label="Main" data-for="fans">
-      <a href="#concerts" data-nav="concerts">Events</a><a href="#unlock" data-nav="unlock">Unlock a 3D view</a><a href="#tryon" data-nav="tryon">Check your outfit</a><a href="#gear" data-nav="gear">Show essentials</a><a href="#footage" data-nav="footage">Footage <span class="soon-tag soon-sm">Soon</span></a><a href="#passes" data-nav="passes">My 3D passes<span class="badge" data-count="passes" hidden></span></a>
+    <nav class="bento bento-4" aria-label="Main" data-for="partners">
+      <a class="bt bt-ev" href="#partners" data-nav="partners">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/venue-640.webp" srcset="assets/tour/venue-640.webp 640w, assets/tour/venue.webp 1200w" sizes="(max-width: 760px) 50vw, 30vw" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">Your brand</em></span>
+        <span class="bt-foot"><b class="bt-t">Overview</b><small>Give your buyers the view from their seat, under your own brand.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-p2" href="#partner-uses" data-nav="partner-uses">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/category-640.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">Sellers · venues</em></span>
+        <span class="bt-foot"><b class="bt-t">Who it’s for</b><small>Anyone who sells, packages or hosts seats for a live event.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-p3" href="#partner-demo" data-nav="partner-demo">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/seat-640.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">Live demo</em></span>
+        <span class="bt-foot"><b class="bt-t">Try a venue</b><small>Live demos of the layouts we build. Click any seat and sit down.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-p4 bt-plain" href="#partner-pricing" data-nav="partner-pricing">
+        <span class="bt-art" aria-hidden="true"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">3 ways</em></span>
+        <span class="bt-foot"><b class="bt-t">Pricing</b><small>Start small on one show, or license the venue for every event.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
     </nav>
-    <nav class="menu-sub" aria-label="Help" data-for="fans">
-      <a class="pill" href="#faq">Questions</a><a class="pill" href="#contact">Contact</a>
-    </nav>
-    <nav class="menu-links" aria-label="Main" data-for="partners">
-      <a href="#partners" data-nav="partners">Overview</a><a href="#partner-uses" data-nav="partner-uses">Who it’s for</a><a href="#partner-demo" data-nav="partner-demo">Try a venue</a><a href="#partner-pricing" data-nav="partner-pricing">Pricing</a>
-    </nav>
-    <div class="menu-sub" data-for="partners"><a class="btn btn-coral" href="#partner-contact">Book a demo <svg><use href="#i-arrow"/></svg></a></div>
+    <div class="menu-foot">
+      <nav class="menu-sub" aria-label="Help" data-for="fans"><a class="pill" href="#faq">Questions</a><a class="pill" href="#contact">Contact</a></nav>
+      <div class="menu-corner">
+        <nav class="mode mode-lg" aria-label="Choose your side">
+          <a href="#home" data-mode="fans">For fans</a>
+          <a href="#partners" data-mode="partners">For partners</a>
+        </nav>
+        <a class="menu-passes" href="#passes" data-nav="passes" data-for="fans"><svg aria-hidden="true"><use href="#i-tix"/></svg>My 3D passes<span class="badge" data-count="passes" hidden></span></a>
+        <a class="btn btn-coral" href="#partner-contact" data-for="partners">Book a demo <svg><use href="#i-arrow"/></svg></a>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -788,7 +896,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     <div class="footer-brand"><a class="logo" href="#home"><img class="logo-img" src="assets/brand/atvents-logo-web.svg" alt="" width="150" height="30"><span class="sr-only" data-brand>Atvents</span></a><p data-for="fans">Big concerts and fight nights in Jakarta, and the view from your own seat in 3D before the night.</p><p data-for="partners">The 3D seat view for ticketing platforms, promoters, venues and travel companies.</p><div class="foot-social"><a href="https://www.instagram.com/atvents/" target="_blank" rel="noopener" aria-label="Atvents on Instagram"><svg><use href="#i-ig"/></svg><span>Instagram</span></a><a href="https://www.tiktok.com/@atvents.official" target="_blank" rel="noopener" aria-label="Atvents on TikTok"><svg><use href="#i-tiktok"/></svg><span>TikTok</span></a></div></div>
     <div><h4>Concerts</h4><a href="#concerts">All events</a><a href="#how">How it works</a><a href="#unlock">Unlock a 3D view</a><a href="#passes">My 3D passes</a><a href="#faq">Questions</a></div>
     <div><h4>Company</h4><a href="#partners">For partners</a><a href="#contact">Contact</a><span data-contact="email"></span></div>
-    <div><h4>Legal</h4><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="#disclosure">Affiliate disclosure</a></div>
+    <div><h4>Legal</h4><a class="foot-m" href="#faq">Questions</a><a class="foot-m" href="#contact">Contact</a><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="#disclosure">Affiliate disclosure</a></div>
   </div>
   <p class="disclose"><span data-brand>Atvents</span> is independent: we are not tiket.com, Loket, the promoters or the artists. Event tickets are sold, paid for and delivered by the seller named on each event page. Atvents sells the 3D seat view only. Some tiket.com links may earn us a commission, at no extra cost to you.</p>
   <p class="switch" data-for="fans">Run a ticketing app, a venue or a promoter? <a href="#partners"><span><span data-brand>Atvents</span> for partners</span> <svg><use href="#i-arrow"/></svg></a></p>

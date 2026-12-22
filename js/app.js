@@ -7,13 +7,17 @@ import { bindSoldOut } from './soldpop.js';
 import { PAYMENT_ID } from './rules.js';
 import { takePromo, startPromo, paintPromo } from './promo.js';
 import { watchIdle } from './account.js';
-import { upcoming, stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, startBuy, endBuy, refreshEventPass, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
+import { upcoming, onSale, featured, stopEventHero, renderHome, renderConcerts, renderEvent, renderUnlock, renderPaid, startBuy, endBuy, refreshEventPass, renderFootage, renderPasses, renderFaq, bindPassButtons, navCount, bindNavSearch } from './pages.js';
 import { startHero, stopHero, warmHero } from './hero.js';
 import { renderPartners } from './partners.js';
 import { renderAdmin } from './admin.js';
 import { openViewer, closeViewer, bindViewer, paintViewer, loadScene3d } from './viewer.js';
 import { mobileRoute } from './mobile.js';
 import { startI18n } from './i18n.js';
+import { posterImg } from './media.js';
+import { looksFor } from './looks.js';
+import { GEAR } from './gear.js';
+import { formatFee } from './order.js';
 import { teamKey } from './team.js';
 import { $, $$, state, on, toast, tickCountdowns, captureCampaign, fitGiants, bindSubscribe, pageToTop } from './ui.js';
 
@@ -194,6 +198,7 @@ function setMenu(open) {
   $('#burger').setAttribute('aria-expanded', open);
   clearTimeout(menuTimer);
   if (open) {
+    paintMenu();
     menu.hidden = false;
     void menu.offsetWidth;   // lay it out closed first, so the opening animates
     menu.classList.add('is-open');
@@ -201,6 +206,34 @@ function setMenu(open) {
     menu.classList.remove('is-open');
     menuTimer = setTimeout(() => { menu.hidden = true; }, 260);
   }
+}
+
+// What each tile in the menu holds, counted when it opens: the events on sale (the next
+// ones' covers on its tile), the looks, the shop's picks and the price of a seat view.
+let menuPoster = '';
+function paintMenu() {
+  const n = { events: `${onSale().length} on sale`, looks: `${looksFor().length} looks`, gear: `${GEAR.length} picks` };
+  $$('#menu [data-menu-count]').forEach(b => { b.textContent = n[b.dataset.menuCount] ?? ''; });
+  $$('#menu [data-menu-fee]').forEach(el => { el.textContent = `From ${formatFee()}`; });
+  // The next three shows on sale, one date each, fanned out on the Events tile.
+  const shows = [];
+  for (const e of [featured(), ...onSale()]) if (e && !shows.some(x => x.title === e.title) && posterImg(e)) shows.push(e);
+  const key = shows.slice(0, 3).map(e => e.id).join();
+  if (key && key !== menuPoster) {
+    $('#menu [data-menu-poster]').innerHTML = shows.slice(0, 3).map(e => posterImg(e)).join('');
+    menuPoster = key;
+  }
+}
+
+// The page the visitor is on, named at the top of the menu; its own tile is marked.
+const NOW_ON = {
+  home: 'Home', concerts: 'Events', unlock: 'Unlock a 3D view', tryon: 'Check your outfit', gear: 'Show essentials', footage: 'Footage', passes: 'My 3D passes',
+  faq: 'Questions', contact: 'Contact', privacy: 'Privacy', terms: 'Terms', disclosure: 'Affiliate disclosure',
+  partners: 'Overview', 'partner-uses': 'Who it’s for', 'partner-demo': 'Try a venue', 'partner-pricing': 'Pricing', 'partner-contact': 'Book a demo',
+};
+function paintNow(key, view) {
+  const el = $('#menu-now');
+  if (el) el.textContent = NOW_ON[key] || NOW_ON[view] || 'Home';
 }
 
 function setSide(side) {
@@ -240,6 +273,7 @@ async function route() {
   document.body.style.overflow = inApp ? 'hidden' : '';
   const key = r.view === 'event' ? 'concerts' : r.nav || r.anchor || r.view;
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  paintNow(key, r.view);
 
   if (r.view !== 'home') stopHero();
   if (r.view !== 'event') stopEventHero();

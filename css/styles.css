@@ -178,24 +178,152 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 
 /* The menu drops in and its lines follow one by one; setMenu() in app.js hides it once it
    has faded out. */
-.menu { position: absolute; z-index: 25; inset: 0 0 auto; padding: 110px var(--gut) var(--s7); background: rgba(22, 20, 20, 0.97); border-bottom: 1px solid var(--line);
+.menu { position: absolute; z-index: 25; inset: 0 0 auto; min-height: 100vh; padding: 110px var(--gut) var(--s7); background: #161414; border-bottom: 1px solid var(--line);
   opacity: 0; visibility: hidden; translate: 0 -12px; transition: opacity .2s ease, translate .25s ease, visibility 0s linear .25s; }
 .menu.is-open { opacity: 1; visibility: visible; translate: none; transition: opacity .25s ease, translate .45s cubic-bezier(.2, .8, .2, 1); }
-.menu-in { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s5); max-width: var(--max); margin: 0 auto; }
-.menu-in > :not(.menu-links), .menu-links a { opacity: 0; translate: 0 16px; transition: color .15s, opacity .15s, translate .2s; }
-.menu.is-open .menu-in > :not(.menu-links), .menu.is-open .menu-links a { opacity: 1; translate: none; transition: color .15s, opacity .4s ease var(--d, 0s), translate .55s cubic-bezier(.2, .8, .2, 1) var(--d, 0s); }
-.menu-links a:nth-child(1) { --d: .05s; }
-.menu-links a:nth-child(2) { --d: .09s; }
-.menu-links a:nth-child(3) { --d: .13s; }
-.menu-links a:nth-child(4) { --d: .17s; }
-.menu-sub { --d: .22s; }
-.mode-lg { display: inline-flex; align-self: flex-start; margin-bottom: var(--s5); }
+.menu-in { display: flex; flex-direction: column; align-items: stretch; gap: 22px; max-width: var(--max); margin: 0 auto; }
+.menu-in > :not(.bento), .bento .bt { opacity: 0; translate: 0 16px; transition: opacity .15s, translate .2s; }
+.menu.is-open .menu-in > :not(.bento), .menu.is-open .bento .bt { opacity: 1; translate: none; transition: opacity .4s ease var(--d, 0s), translate .55s cubic-bezier(.2, .8, .2, 1) var(--d, 0s); }
+.bento .bt:nth-child(1) { --d: .04s; }
+.bento .bt:nth-child(2) { --d: .08s; }
+.bento .bt:nth-child(3) { --d: .12s; }
+.bento .bt:nth-child(4) { --d: .16s; }
+.bento .bt:nth-child(5) { --d: .2s; }
+.menu-foot { --d: .26s; }
+.mode-lg { display: inline-flex; }
 .mode-lg a { height: 42px; padding: 0 20px; font-size: 15px; }
-.menu-links { display: flex; flex-direction: column; gap: 4px; }
-.menu-links a { font: 800 clamp(30px, 5vw, 48px)/1.08 var(--display); font-stretch: 125%; text-transform: uppercase; letter-spacing: -0.03em; color: transparent; -webkit-text-stroke: 1.2px var(--text); }
-.menu-links a:hover, .menu-links a[aria-current="page"] { color: var(--text); }
-.menu-links .badge { -webkit-text-stroke: 0; vertical-align: 0.6em; }
 .menu-sub { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The menu's head names the page the visitor is on; its foot keeps help on the left and, in
+   the bottom right corner, the fans / partners switch and My 3D passes. */
+.menu-head { display: flex; align-items: center; gap: 18px; }
+.menu-now { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.menu-now b { padding: 7px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--text); font-weight: 600; }
+.menu .menu-lang { display: none; margin-left: auto; }
+.menu-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.menu-corner { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.menu-passes { display: inline-flex; align-items: center; gap: 9px; height: 52px; padding: 0 22px 0 18px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 600 15px/1 var(--font); white-space: nowrap; transition: box-shadow .2s, translate .2s; }
+.menu-passes svg { width: 20px; height: 20px; color: var(--coral); }
+.menu-passes:hover { translate: 0 -1px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+.menu-passes[aria-current="page"] { background: var(--coral); color: #fff; }
+.menu-passes[aria-current="page"] svg { color: #fff; }
+.menu-passes .badge { margin-left: 0; vertical-align: 0; }
+.menu-corner .btn { height: 52px; }
+
+/* Bento: a tile for each page, its size by how much it is used. Each tile says what the page
+   is, in a line, with a count or price; the page the visitor is on is outlined and marked.
+   The columns break at different heights, the outfit's model steps out over the top edge and
+   the essentials are a paper tile, so the grid reads loose rather than boxed. */
+.bento { display: grid; grid-template-columns: 1.3fr .85fr 1fr; grid-template-rows: repeat(9, minmax(0, 1fr)); height: 528px; gap: 12px; }
+.bt-ev { grid-column: 1; grid-row: 1 / 7; }
+.bt-ge { grid-column: 1; grid-row: 7 / 10; }
+.bt-tr { grid-column: 2; grid-row: 1 / 10; }
+.bt-un { grid-column: 3; grid-row: 1 / 6; }
+.bt-fo { grid-column: 3; grid-row: 6 / 10; }
+.bt-p2 { grid-column: 2 / 4; grid-row: 1 / 6; }
+.bt-p3 { grid-column: 1; grid-row: 7 / 10; }
+.bt-p4 { grid-column: 2 / 4; grid-row: 6 / 10; }
+.bt { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 18px 20px 20px; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: #1b1817; color: var(--text); isolation: isolate; transition: border-color .2s; }
+.bt:hover { border-color: rgba(255, 255, 255, 0.28); }
+.menu.is-open .bento .bt:hover { translate: 0 -3px; transition: border-color .2s, translate .3s cubic-bezier(.2, .8, .2, 1); }
+.bt:focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; }
+.bt[aria-current="page"] { border-color: var(--coral); box-shadow: inset 0 0 0 1px var(--coral); }
+.bt-art { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
+.bt-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; transition: opacity .3s, scale .6s cubic-bezier(.2, .8, .2, 1), rotate .6s cubic-bezier(.2, .8, .2, 1); }
+.bt:hover .bt-art > img, .bt[aria-current="page"] .bt-art > img { opacity: .78; }
+.bt:hover .bt-art > img:not(.is-cut, .is-kit) { scale: 1.04; }
+.bt-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 18, 18, 0.55) 0%, rgba(20, 18, 18, 0) 32%, rgba(20, 18, 18, 0.25) 55%, rgba(20, 18, 18, 0.94) 100%); }
+/* The 3D view itself, from a seat: brighter than the other pictures, the page is about it. */
+.bt-un .bt-art > img { opacity: .72; }
+.bt-un:hover .bt-art > img, .bt-un[aria-current="page"] .bt-art > img { opacity: .9; }
+.bt-plain .bt-art { background: radial-gradient(110% 80% at 85% 0%, rgba(236, 84, 70, 0.3), transparent 62%), #1b1817; }
+/* The next shows on sale, fanned out like tickets in a hand; they spread on hover. */
+.bt-ev .bt-art { background: radial-gradient(90% 70% at 50% 30%, #3b2320, #1b1817); }
+.bt-posters { position: absolute; left: 50%; top: 9%; width: 48%; aspect-ratio: 3 / 2; translate: -50% 0; rotate: -3deg; }
+.bt-posters img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); transition: rotate .5s cubic-bezier(.2, .8, .2, 1), translate .5s cubic-bezier(.2, .8, .2, 1); }
+.bt-posters img:nth-child(1) { z-index: 2; }
+.bt-posters img:nth-child(2) { rotate: -9deg; translate: -34% 12%; filter: brightness(.6); }
+.bt-posters img:nth-child(3) { rotate: 9deg; translate: 34% 12%; filter: brightness(.6); }
+.bt-ev:hover .bt-posters img:nth-child(2) { rotate: -12deg; translate: -44% 9%; }
+.bt-ev:hover .bt-posters img:nth-child(3) { rotate: 12deg; translate: 44% 9%; }
+/* The outfit: the model stands in a spotlight and her head clears the tile's top edge. */
+.bt-tr { overflow: visible; }
+.bt-tr .bt-art { background: radial-gradient(60% 40% at 50% 34%, rgba(236, 84, 70, 0.32), transparent 72%), radial-gradient(120% 90% at 50% 10%, #3a2a26 0%, #1b1817 70%); }
+.bt-pop { position: absolute; z-index: -1; left: 50%; top: -34px; width: auto; height: 78%; translate: -50% 0; filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.55)); pointer-events: none; transition: translate .5s cubic-bezier(.2, .8, .2, 1); }
+.bt-tr:hover .bt-pop { translate: -50% -6px; }
+/* The essentials: a paper tile, the power bank tipped in from the right. */
+.bt-paper { border-color: transparent; background: #f3eee9; color: var(--ink); }
+.bt-paper .bt-art { background: radial-gradient(70% 140% at 88% 50%, #fff 0%, #f3eee9 62%); }
+.bt-paper .bt-art::after { display: none; }
+/* The essentials laid out flat: a light stick, a power bank, sunscreen, wipes and a mask. */
+.bt-paper .bt-art > img.is-kit { inset: auto; top: 50%; right: 10%; width: auto; height: 96%; max-width: 40%; object-fit: contain; translate: 0 -50%; rotate: -4deg; opacity: 1; }
+.bt-paper:hover .bt-art > img.is-kit { rotate: 0deg; scale: 1.04; }
+.bt-paper .bt-head { justify-content: flex-start; }
+.bt-paper .bt-meta { margin-left: 0; border-color: rgba(20, 18, 18, 0.18); background: #f3eee9; color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.bt-paper .bt-foot { max-width: 52%; padding-right: 0; }
+.bt-paper .bt-t { -webkit-text-stroke-color: var(--ink); }
+.bt-paper:hover .bt-t, .bt-paper:focus-visible .bt-t, .bt-paper[aria-current="page"] .bt-t { color: var(--ink); }
+.bt-paper .bt-foot small { color: rgba(20, 18, 18, 0.7); }
+.bt-paper .bt-go { background: rgba(20, 18, 18, 0.08); color: var(--ink); }
+.bt-paper:hover .bt-go { color: #fff; }
+/* Footage is not out yet: a dashed edge, the picture greyed. */
+.bt-soon { border-style: dashed; border-color: rgba(255, 255, 255, 0.2); }
+/* Its picture: a folder of fans' clips from a show, drawn in place (index.html), the clips
+   sliding up out of it on hover. */
+.bt-fo .bt-art { background: radial-gradient(70% 80% at 78% 40%, rgba(236, 84, 70, 0.18), transparent 70%), #1b1817; }
+.bt-fo .bt-art::after { background: linear-gradient(180deg, rgba(20, 18, 18, 0) 50%, rgba(20, 18, 18, 0.85) 100%); }
+.fd { position: absolute; top: 9%; right: 4%; height: 58%; width: auto; max-width: 52%; overflow: visible; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.45)); }
+.fd-clip { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.bt-fo:hover .fd-clip { transform: translateY(-7px); }
+.bt-fo:hover g:nth-of-type(3) > .fd-clip { transition-delay: .05s; }
+.bt-fo:hover g:nth-of-type(4) > .fd-clip { transition-delay: .1s; }
+.bt-fo .bt-meta { margin-left: 0; }
+.bt-fo .bt-foot { max-width: 50%; padding-right: 0; }
+.bt-art > img.is-cut { inset: auto; top: 10%; right: 8%; width: 48%; height: 50%; object-fit: contain; object-position: 50% 0; opacity: .95; }
+.bt-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.bt-here { display: none; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--coral); color: #fff; font: 700 11px/1 var(--font); letter-spacing: .02em; white-space: nowrap; }
+.bt-here::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3); }
+.bt[aria-current="page"] .bt-here { display: inline-flex; }
+.bt-meta { margin-left: auto; padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(20, 18, 18, 0.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 600 10.5px/1 var(--mono); font-style: normal; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.bt-meta.is-soon { color: var(--coral-2); border-color: rgba(236, 84, 70, 0.45); }
+.bt-foot { display: flex; flex-direction: column; gap: 7px; max-width: 34ch; padding-right: 48px; }
+.bt-t { font: 600 clamp(24px, 2.3vw, 34px)/1 var(--display); letter-spacing: -0.04em; color: transparent; -webkit-text-stroke: 1.1px var(--text); transition: color .2s; }
+.bt-ev .bt-t { font-size: clamp(34px, 3.6vw, 52px); }
+.bt:hover .bt-t, .bt:focus-visible .bt-t, .bt[aria-current="page"] .bt-t { color: var(--text); }
+.bt-foot small { font: 500 13.5px/1.35 var(--font); color: rgba(244, 240, 238, 0.8); }
+.bt-go { position: absolute; right: 16px; bottom: 16px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--text); transition: background .2s, translate .25s; }
+.bt-go svg { width: 18px; height: 18px; }
+.bt:hover .bt-go { background: var(--coral); translate: 2px 0; }
+/* Tablets: Events across the top, then two columns that break at different heights. */
+@media (max-width: 1100px) {
+  .bento { grid-template-columns: 1fr 1fr; grid-template-rows: 220px repeat(6, 56px); height: auto; }
+  .bt-ev { grid-column: 1 / 3; grid-row: 1; }
+  .bt-un { grid-column: 1; grid-row: 2 / 6; }
+  .bt-ge { grid-column: 1; grid-row: 6 / 8; }
+  .bt-tr { grid-column: 2; grid-row: 2 / 5; overflow: hidden; }
+  .bt-fo { grid-column: 2; grid-row: 5 / 8; }
+  .bt-p2 { grid-column: 1; grid-row: 2 / 5; }
+  .bt-p3 { grid-column: 2; grid-row: 2 / 8; }
+  .bt-p4 { grid-column: 1; grid-row: 5 / 8; }
+  .bt-ev .bt-foot { max-width: 52%; padding-right: 0; }
+  .bt-ev .bt-go { display: none; }
+  .bt-posters { left: auto; right: 9%; top: 15%; width: 30%; translate: none; }
+  .bt-pop { left: auto; right: 8%; top: 8%; height: 90%; translate: none; }
+  .bt-tr:hover .bt-pop { translate: 0 -4px; }
+  .bt-tr .bt-foot { max-width: 60%; padding-right: 0; }
+  .bt-tr .bt-go { display: none; }
+  .bt-paper .bt-foot small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .bt-paper .bt-art > img.is-kit { right: 13%; height: 92%; }
+}
+@media (min-width: 1101px) and (max-height: 820px) {
+  .bento { height: 440px; }
+  .bt-posters { width: 42%; top: 7%; }
+  .bt-pop { height: 74%; top: -26px; }
+  .bt-foot small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .bt-paper .bt-foot small { -webkit-line-clamp: 1; }
+  .bt-paper .bt-art > img.is-kit { height: 88%; }
+}
+
 
 /* ---------- dropdowns (picker.js) ---------- */
 /* A pill that shows the choice and a dark list that drops under it (.dd-bar on the
@@ -912,6 +1040,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .footer h4 { font: 700 10px/1 var(--display); font-stretch: 112%; letter-spacing: 0.14em; text-transform: uppercase; color: var(--coral); margin-bottom: 4px; }
 .footer a { color: rgba(244, 240, 238, 0.85); }
 .footer a:hover { color: var(--coral); }
+.footer .foot-m { display: none; }   /* Questions and Contact again, in the phone's one footer line */
 .footer-grid > div > span { color: var(--muted); }
 .disclose { max-width: var(--max); margin: var(--s7) auto 0; font-size: 13px; color: var(--muted); }
 .switch { max-width: var(--max); margin: var(--s5) auto 0; padding-top: var(--s5); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 15px; color: var(--muted); }
@@ -1987,7 +2116,6 @@ body { counter-reset: sec; }
 
 /* Warm skin: remaining display titles in sentence case */
 .route-switch b, .host-plan b, .pass h3, .plan h3, .prose h2, .contact-card h2, .dash-head h2, .band b, .kicker, .hero-kicker, .tk-code { text-transform: none; font-stretch: 100%; font-weight: 600; letter-spacing: -0.03em; }
-.menu-links a { text-transform: none; font-stretch: 100%; font-weight: 600; letter-spacing: -0.04em; }
 .host-plan { background: var(--warm); }
 .route-switch button b { text-transform: none; font: 600 20px/1.15 var(--display); letter-spacing: -0.025em; }
 .route-switch button[aria-selected="true"] { background: var(--warm); border-color: transparent; }
@@ -3049,8 +3177,7 @@ html.has-soldpop { overflow: hidden; }
 .lang button:hover { color: #fff; }
 .lang button[aria-pressed="true"] { background: #fff; color: var(--ink); }
 .lang-nav { margin-right: 10px; }
-.menu-top { display: none; margin-bottom: var(--s4); }
-@media (max-width: 760px) { .lang-nav { display: none; } .menu-top { display: block; } }
+@media (max-width: 760px) { .lang-nav { display: none; } .menu .menu-lang { display: inline-flex; } }
 
 /* Event page: on a phone the sticky bar carries Unlock 3D and the countdown sits in the event info. */
 .ev-bar-go, .ev-count-info { display: none; }
