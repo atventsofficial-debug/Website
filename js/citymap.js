@@ -397,6 +397,9 @@ export class CityMap {
       this.dirty = true;
       if (u >= 1) this.anim = null;
     }
+    // Between moves only the glow and the spark change: 30 frames a second is plenty for them.
+    if (!this.dirty && now - (this._last || 0) < 32) { this.raf = requestAnimationFrame(this._frame); return; }
+    this._last = now;
     if (this.dirty) { this._drawBase(); this._pinsPlace(); this.dirty = false; }
     const c = this.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);

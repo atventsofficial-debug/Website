@@ -178,6 +178,7 @@ async function openMap(opts) {
   if (!key) return;
   city ||= new CityMap($('#stage'), { mode: 'spots', onSpot: id => { placesPick(id, city, plusOpen(state.venue)); paintAccess(opts); } });
   mapView = true; mapReady = false;
+  state.scene?.setPaused(true); // the 3D is hidden under the map: let the map have the frame
   $('#stage')?.classList.add('map-open');
   goFull();
   paintAccess(opts);
@@ -191,6 +192,7 @@ async function openMap(opts) {
     setTimeout(() => { if (mapView) placesShow(city, plusOpen(state.venue)); }, 1800);
   } catch {
     mapFailed = true; mapView = false; leaveFull();
+    state.scene?.setPaused(false);
     $('#stage')?.classList.remove('map-open');
   }
   paintAccess(opts);
@@ -214,6 +216,7 @@ function closeMap() {
   mapView = false; mapReady = false;
   leaveFull();
   city?.close();
+  state.scene?.setPaused(false);
   $('#stage')?.classList.remove('map-open');
 }
 
