@@ -274,6 +274,9 @@ function breakHtml(w) {
 export function paintAccess(opts = {}) {
   const box = $('#access');
   if (!box || box.hidden || !state.venue) return;
+  // Where the venue has its satellite map, Directions is that map and only that: no way-in,
+  // toilet or break cards over the 3D. Whatever closed it (a route, a seat), it opens again.
+  if (mapOpen() && !mapView) { openMap(opts); return; }
   const v = state.venue, info = accessOf(v), seat = accessSeat(opts), open = plusOpen(v);
   const place = v.meta.place || {};
   const head = `<div class="cmp-head">
@@ -312,7 +315,13 @@ export function paintAccess(opts = {}) {
       <p class="cmp-note mono">Toilet spots are approximate: the venue's signs on the day come first.</p></div>`;
   }
   const hasMap = !!mapArea() && !mapFailed;
-  // Around the venue only: the 3D view sits behind the panel, closing it brings it back.
+  // The satellite map with its places, nothing else; closing the panel brings back the 3D.
+  if (mapView) {
+    box.innerHTML = `${head}
+    ${mapHtml(open)}`;
+    city?.setInset(mapInset());
+    return;
+  }
   box.innerHTML = `${head}
     ${mapView ? mapHtml(open) : ''}
     ${way}
