@@ -3495,7 +3495,7 @@ html.lang-swap body { opacity: .35; }
 @media (max-width: 960px) {
   .stage.map-open .access { top: auto; bottom: max(12px, env(safe-area-inset-bottom, 0px)); max-height: 52%; }
   .cm-zoom { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); top: 64px; bottom: auto; }
-  .cm-attr { left: max(12px, env(safe-area-inset-left, 0px)); right: auto; top: 74px; bottom: auto; font-size: 9px; }
+  .cm-attr { left: max(12px, env(safe-area-inset-left, 0px)); right: 64px; top: 74px; padding: 2px 6px; border-radius: 6px; bottom: auto; font-size: 9px; }
   .cm-pin { height: 26px; font-size: 11px; }
 }
 @media (max-width: 960px) {
