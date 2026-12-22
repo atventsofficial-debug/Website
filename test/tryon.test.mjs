@@ -186,3 +186,18 @@ test('the outfit page calls only functions it declares or imports', () => {
   const missing = [...new Set(calls)].filter(n => !known.has(n) && !['clearTimeout', 'setTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia', 'fetch'].includes(n));
   assert.deepEqual(missing, []);
 });
+
+test('a thing to bring goes through the first shop with an Involve Asia link, Shopee first', async () => {
+  const { GEAR, shopeeHref, shopOf } = await import('../js/gear.js');
+  const g = GEAR[0], opts = { sub: 'g-abc', src: 'ig' };
+  assert.match(shopeeHref(g, {}, opts), /^https:\/\/shopee\.co\.id\/search\?keyword=/);
+  const viaBlibli = new URL(shopeeHref(g, { shopee: '', blibli: 'https://invl.me/x?aff_sub={sub}&aff_sub2={src}&aff_sub4={item}&url={url}' }, opts));
+  assert.equal(viaBlibli.host, 'invl.me');
+  assert.equal(viaBlibli.searchParams.get('aff_sub'), 'g-abc');
+  assert.equal(viaBlibli.searchParams.get('aff_sub4'), g.id);
+  assert.match(viaBlibli.searchParams.get('url'), /^https:\/\/www\.blibli\.com\/cari\//);
+  assert.equal(shopOf(g, { blibli: 'x' }), 'Blibli');
+  const viaShopee = new URL(shopeeHref(g, { shopee: 'https://invl.me/s?aff_sub={sub}&url={url}', blibli: 'https://invl.me/x?url={url}' }, opts));
+  assert.equal(viaShopee.pathname, '/s');
+  assert.match(viaShopee.searchParams.get('url'), /^https:\/\/shopee\.co\.id\/search/);
+});

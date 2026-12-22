@@ -18,6 +18,7 @@ import { esc, icon, state, campaign } from './ui.js';
 import { GEAR_CATS, gearOf, gearCat, shopeeHref, shopOf, packedKeys } from './gear.js';
 
 const BODY_KEY = 'atv-outfit-body';
+const LINKS = () => state.cfg?.shopLinks || {};
 const CLICKS = 'atv-outfit-clicks';
 
 // Who the looks are for: everyone, women (the looks with a hijab among them), men.
@@ -264,8 +265,8 @@ function paintGearSide() {
         <span class="tl-plus">${icon(open ? 'i-minus' : 'i-plus')}</span>
       </button>
       ${open ? `<div class="tl-more">
-        <a class="tl-buy" href="${esc(shopeeHref(g))}" target="_blank" rel="sponsored noopener" data-shop="${esc(g.id)}"><span>Find it on ${esc(shopOf(g))}</span>${icon('i-out')}</a>
-        <p class="tl-gone">Prices and sellers are on ${esc(shopOf(g))}. Pick an official store where there is one.</p>
+        <a class="tl-buy" href="${esc(shopeeHref(g, LINKS(), { sub: `g-${clickId()}`, src: campaign()?.src || 'gear' }))}" target="_blank" rel="sponsored noopener" data-shop="${esc(g.id)}"><span>Find it on ${esc(shopOf(g, LINKS()))}</span>${icon('i-out')}</a>
+        <p class="tl-gone">Prices and sellers are on ${esc(shopOf(g, LINKS()))}. Pick an official store where there is one.</p>
       </div>` : ''}
     </li>`;
   }).join('');
@@ -283,7 +284,7 @@ function paintBag() {
       const pic = `<img src="assets/packing/${g.pic}.webp" alt="${esc(g.name)}" width="240" height="240" loading="lazy">`;
       // Packed: green. Not yet: a tap finds it on the shop.
       return have.has(g.pack) ? `<span class="tl-bag-it is-in" title="${esc(g.name)}: packed">${pic}</span>`
-        : `<a class="tl-bag-it" href="${esc(shopeeHref(g))}" target="_blank" rel="sponsored noopener" data-shop="${esc(g.id)}" title="${esc(g.name)}: find it on ${esc(shopOf(g))}">${pic}<em>Shopee</em></a>`;
+        : `<a class="tl-bag-it" href="${esc(shopeeHref(g, LINKS(), { sub: `g-${clickId()}`, src: campaign()?.src || 'gear' }))}" target="_blank" rel="sponsored noopener" data-shop="${esc(g.id)}" title="${esc(g.name)}: find it on ${esc(shopOf(g, LINKS()))}">${pic}<em>${esc(shopOf(g, LINKS()))}</em></a>`;
     }).join('')}</span>
     <a class="tl-bag-go" href="#passes">Checklist ${icon('i-arrow')}</a>`;
 }

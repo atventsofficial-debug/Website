@@ -12,6 +12,8 @@
 //
 // A first set, to show the page: more items and their own photos come once the layout is agreed.
 
+import { SHOPS, buyLink } from './outfits.js';
+
 export const GEAR_CATS = [
   { id: 'gadget', label: 'Electronics', title: 'Charged till the encore', lede: 'A full battery for the e-ticket, the maps home and every clip. Scroll to bring the next one forward, tap one to see it.' },
   { id: 'comfort', label: 'Comfort', title: 'Comfortable for hours', lede: 'Hours outside in Jakarta heat or rain, then a packed stand. The small things that make it easy.' },
@@ -30,8 +32,15 @@ export const GEAR = [
 
 export const gearOf = cat => GEAR.filter(g => g.cat === cat);
 export const gearCat = id => GEAR_CATS.find(c => c.id === id) || null;
-export const shopeeHref = g => g.aff || `https://shopee.co.id/search?keyword=${encodeURIComponent(g.q)}`;
-export const shopOf = g => (g.aff && g.shop) || 'Shopee';
+// Which shop an item's button goes to: its own Involve Asia link where it has one, else the
+// first shop whose Involve Asia deeplink is set in CONFIG.shopLinks, in this order (Shopee
+// first), searching that shop for the item. With none set it is a plain Shopee search, which
+// earns nothing. Every affiliate link carries a click id (aff_sub), the campaign (aff_sub2)
+// and the item (aff_sub4), so the Involve Asia report can be matched back (Admin, Import).
+export const SHOP_ORDER = ['shopee', 'tokopedia', 'lazada', 'blibli'];
+export const shopKey = (g, links = {}) => (g.aff ? g.shop || 'shopee' : SHOP_ORDER.find(k => links[k]) || 'shopee');
+export const shopOf = (g, links = {}) => (g.aff && g.shopName) || SHOPS[shopKey(g, links)]?.name || 'Shopee';
+export const shopeeHref = (g, links = {}, { sub = '', src = '' } = {}) => g.aff || buyLink({ id: g.id, shop: shopKey(g, links), q: g.q }, { links, sub, src });
 
 // What the fan has ticked in any concert's packing checklist in this browser.
 export function packedKeys() {
