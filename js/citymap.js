@@ -147,7 +147,9 @@ function zoomPath(a, b, W) {
   } else {
     const d1 = Math.sqrt(d2);
     const b0 = (w1 * w1 - w0 * w0 + 4 * d2) / (2 * w0 * 2 * d1), b1 = (w1 * w1 - w0 * w0 - 4 * d2) / (2 * w1 * 2 * d1);
-    const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+    // log(√(b²+1) − b) is −asinh(b): the same, without the subtraction that rounds to zero (and
+    // the log to −∞) when the flight is long next to the view, as on the map's first opening.
+    const r0 = -Math.asinh(b0), r1 = -Math.asinh(b1);
     S = (r1 - r0) / rho;
     f = t => {
       const q = t * S, u = (w0 / (2 * d1)) * (Math.cosh(r0) * Math.tanh(rho * q + r0) - Math.sinh(r0));
@@ -288,6 +290,10 @@ export class CityMap {
       a.path = path; a.ms = Math.max(ms, Math.min(2000, 450 + path.S * 520));
       // The wide picture: everything any frame of the flight shows, drawn once now.
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, low = Infinity, turn = 0;
+      let ok = Number.isFinite(path.S);
+      for (let i = 0; i <= 32 && ok; i++) { const v = path(i / 32); ok = v.s > 0 && Number.isFinite(v.s) && Number.isFinite(v.x) && Number.isFinite(v.y); }
+      // A path that does not hold (or a picture far too wide to draw) flies as a plain blend.
+      if (!ok) { delete a.path; a.ms = ms; this.anim = a; return; }
       for (let i = 0; i <= 32; i++) {
         const e = i / 32, v = path(e), hw = this.W / 2 / v.s, hh = this.H / 2 / v.s;
         x0 = Math.min(x0, v.x - hw); x1 = Math.max(x1, v.x + hw); y0 = Math.min(y0, v.y - hh); y1 = Math.max(y1, v.y + hh);
@@ -465,9 +471,10 @@ export class CityMap {
   _frame(now) {
     if (this.el.hidden) return;
     if (this.anim) {
-      const a = this.anim, { from, to, t0, ms } = a, u = Math.min(1, (now - t0) / ms), e = ease(u);
+      const a = this.anim, { from, to, t0, ms } = a, e = ease(Math.min(1, (now - t0) / ms));
+      let u = Math.min(1, (now - t0) / ms);
       a.e = e;
-      if (a.path) this.view = a.path(e);
+      if (a.path) { this.view = a.path(e); if (!(this.view.s > 0 && Number.isFinite(this.view.x + this.view.y + this.view.s))) { this.view = { ...to }; u = 1; } }
       else {
         // Zoom in a logarithmic blend, so it pulls back at an even rate.
         const ls = Math.log(from.s) + (Math.log(to.s) - Math.log(from.s)) * e;
