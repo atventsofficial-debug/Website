@@ -3848,21 +3848,6 @@ html.lang-swap body { opacity: .35; }
 @media (prefers-reduced-motion: reduce) { .tl-look.is-gear .tl-fig { animation: none; } }
 .tl-gear .tl-tx small { white-space: normal; }
 /* Your bag: what is packed, from the checklist in the 3D Pass. */
-.tl-bag { position: fixed; z-index: 40; left: 32px; bottom: 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, .5); display: flex; align-items: center; gap: 12px; max-width: min(520px, 60%); padding: 8px 14px 8px 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 16px; background: rgba(20, 20, 24, .72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: var(--text); text-decoration: none; }
-.tl-bag[hidden] { display: none; }
-.tl-bag-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--coral); color: #fff; }
-.tl-bag-ic svg { width: 20px; height: 20px; }
-.tl-bag-tx { display: grid; gap: 2px; }
-.tl-bag-tx b { font: 600 13px/1.1 var(--font); }
-.tl-bag-tx small { font: 400 12px/1.2 var(--font); color: var(--tl-soft); white-space: nowrap; }
-.tl-bag-dots { display: flex; gap: 4px; }
-.tl-bag-it { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #f1eeeb; box-shadow: inset 0 0 0 2px rgba(236, 84, 70, .9); overflow: hidden; transition: transform .15s; }
-.tl-bag-it img { width: 80%; height: 80%; object-fit: contain; mix-blend-mode: multiply; }
-.tl-bag-it em { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; background: rgba(236, 84, 70, .92); font: 600 7.5px/1 var(--font); font-style: normal; color: #fff; text-align: center; }
-a.tl-bag-it:hover { transform: translateY(-2px); }
-.tl-bag-it.is-in { background: #dff5e7; box-shadow: inset 0 0 0 2px #3ecf8e; }
-.tl-bag-go { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, .08); font: 500 12px/1 var(--font); color: var(--text); text-decoration: none; white-space: nowrap; }
-.tl-bag-go svg { width: 12px; height: 12px; }
 .tl-prev { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; transition: background .15s; }
 .tl-prev:hover { background: rgba(255, 255, 255, .08); }
 .tl-prev:disabled { opacity: .3; cursor: default; background: none; }
@@ -3951,12 +3936,7 @@ a.tl-bag-it:hover { transform: translateY(-2px); }
   .tl-cats { margin-bottom: 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tl-cats button { flex: none; padding: 6px 12px; font-size: 12px; }
   .tl-look.is-gear { height: 28%; bottom: 16%; }
-  .tl-bag { left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); max-width: none; padding: 6px 10px 6px 6px; }
-  .tl-bag-ic { width: 30px; height: 30px; }
   .is-gear .tl-prog { bottom: 140px; }
-  .tl-bag-it { width: 34px; height: 34px; }
-  .tl-bag-go { display: none; }
-  .tl-bag-dots { overflow-x: auto; scrollbar-width: none; }
   .tl-seg { width: 24px; }
   .tl-seg.is-at { width: 116px; }
   .tl-openbar { bottom: 16px; }
@@ -4193,7 +4173,7 @@ html.has-buy { overflow: hidden; }
 .gs-head { max-width: 760px; margin-bottom: var(--s6); }
 .gs-head h1 { margin: var(--s3) 0; font: 600 clamp(32px, 4.4vw, 56px)/1.02 var(--display); letter-spacing: -.02em; }
 .gs-lede { color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 620px; }
-.gs-bar { position: sticky; top: 64px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) 0; margin-bottom: var(--s4); background: linear-gradient(var(--frame) 70%, transparent); }
+.gs-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) 0; margin-bottom: var(--s4); background: var(--frame); box-shadow: 0 0 0 100vmax var(--frame); clip-path: inset(0 -100vmax); }
 .gs-cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .gs-cats button, .gs-todo { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 15px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; font: 500 13px/1 var(--font); color: var(--muted); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .gs-cats button b { font-weight: 500; color: var(--dim); }
@@ -4229,15 +4209,6 @@ html.has-buy { overflow: hidden; }
 .gs-card.is-in .gs-buy { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
 .gs-empty { grid-column: 1 / -1; padding: var(--s7) 0; text-align: center; color: var(--muted); }
 .gs-note { max-width: 720px; margin: var(--s6) 0 0; font-size: 12px; line-height: 1.5; color: var(--dim); }
-.gs-bag { position: fixed; left: 50%; bottom: 18px; z-index: 20; display: flex; align-items: center; gap: 14px; width: min(560px, calc(100% - 24px)); padding: 10px 10px 10px 14px; transform: translateX(-50%); border: 1px solid var(--line-2); border-radius: 16px; background: rgba(24, 24, 24, .92); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
-.gs-bag-ic svg { width: 20px; height: 20px; color: var(--coral); }
-.gs-bag-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.gs-bag-tx b { font: 600 13px/1.2 var(--font); }
-.gs-bag-tx small { font-size: 12px; color: var(--muted); }
-.gs-bag-meter { flex: 1; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
-.gs-bag-meter i { display: block; height: 100%; background: #3ecf8e; border-radius: inherit; }
-.gs-bag-go { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, .08); font: 500 12px/1 var(--font); color: var(--text); text-decoration: none; white-space: nowrap; }
-.gs-bag-go svg { width: 12px; height: 12px; }
 @media (max-width: 760px) {
   .gs-bar { flex-direction: column; align-items: stretch; top: 56px; background: var(--frame); }
   .gs-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -4245,7 +4216,5 @@ html.has-buy { overflow: hidden; }
   .gs-body h3 { font-size: 14px; }
   .gs-why { display: none; }
   .gs-buy { padding: 10px; font-size: 12px; }
-  .gs-bag-meter { display: none; }
-  .gs-bag { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .gs { padding-bottom: 200px; }
 }
