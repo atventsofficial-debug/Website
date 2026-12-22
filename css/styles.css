@@ -177,11 +177,14 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .burger[aria-expanded="true"] .burger-lines i:nth-child(3) { width: 100%; translate: 0 -6px; rotate: -45deg; }
 
 /* The menu drops in and its lines follow one by one; setMenu() in app.js hides it once it
-   has faded out. */
-.menu { position: absolute; z-index: 25; inset: 0 0 auto; min-height: 100vh; padding: 110px var(--gut) var(--s7); background: #161414; border-bottom: 1px solid var(--line);
+   has faded out. It fills the screen under the header, the tiles taking whatever height is
+   left, and the page behind it does not scroll while it is open (html.menu-lock). */
+html.menu-lock { overflow: hidden; scrollbar-gutter: stable; }
+html.menu-lock body { overflow: hidden; }
+.menu { position: fixed; z-index: 25; inset: 0; display: flex; flex-direction: column; height: 100svh; overflow-y: auto; overscroll-behavior: contain; padding: 110px var(--gut) 40px; background: #161414;
   opacity: 0; visibility: hidden; translate: 0 -12px; transition: opacity .2s ease, translate .25s ease, visibility 0s linear .25s; }
 .menu.is-open { opacity: 1; visibility: visible; translate: none; transition: opacity .25s ease, translate .45s cubic-bezier(.2, .8, .2, 1); }
-.menu-in { display: flex; flex-direction: column; align-items: stretch; gap: 22px; max-width: var(--max); margin: 0 auto; }
+.menu-in { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; align-items: stretch; gap: 22px; width: 100%; max-width: var(--max); margin: 0 auto; }
 .menu-in > :not(.bento), .bento .bt { opacity: 0; translate: 0 16px; transition: opacity .15s, translate .2s; }
 .menu.is-open .menu-in > :not(.bento), .menu.is-open .bento .bt { opacity: 1; translate: none; transition: opacity .4s ease var(--d, 0s), translate .55s cubic-bezier(.2, .8, .2, 1) var(--d, 0s); }
 .bento .bt:nth-child(1) { --d: .04s; }
@@ -200,8 +203,27 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .menu-now { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .menu-now b { padding: 7px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--text); font-weight: 600; }
 .menu .menu-lang { display: none; margin-left: auto; }
-.menu-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.menu-corner { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.menu-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.menu-sub { grid-column: 1; justify-self: start; }
+.menu-corner { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 10px; }
+/* The shows coming up run along the middle of the foot, like the LED board at a venue: no
+   button, just the line of names and dates. It stops under the pointer or the keyboard. */
+.menu-ticker { grid-column: 2; display: flex; align-items: center; gap: 16px; min-width: 0; height: 52px; margin: 0 clamp(20px, 3vw, 56px); }   /* room either side, clear of the pills */
+.tick-label { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--coral); white-space: nowrap; }
+.tick-label i { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); animation: tick-dot 1.6s ease-in-out infinite; }
+.tick-win { flex: 1 1 auto; min-width: 0; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.tick-run, .tick-run > div { display: flex; align-items: center; }
+.tick-run { width: max-content; animation: tick var(--dur, 40s) linear infinite; }
+.menu-ticker:hover .tick-run, .menu-ticker:focus-within .tick-run { animation-play-state: paused; }
+.tick-run a { display: inline-flex; align-items: baseline; gap: 10px; padding: 8px 0; font: 500 12.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--muted); }
+.tick-run b { font: 700 14px/1 var(--font); letter-spacing: .01em; text-transform: none; color: var(--text); transition: color .2s; }
+.tick-run time { color: var(--text); }
+.tick-run a:hover b, .tick-run a:focus-visible b { color: var(--coral); }
+.tick-sep { padding: 0 22px; font-style: normal; font-size: 9px; color: var(--coral); }
+@keyframes tick { to { translate: -50% 0; } }
+@keyframes tick-dot { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .tick-run, .tick-label i { animation: none; } }
+@media (max-width: 960px) { .menu-ticker { display: none; } }   /* too narrow between the help and the corner */
 .menu-passes { display: inline-flex; align-items: center; gap: 9px; height: 52px; padding: 0 22px 0 18px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 600 15px/1 var(--font); white-space: nowrap; transition: box-shadow .2s, translate .2s; }
 .menu-passes svg { width: 20px; height: 20px; color: var(--coral); }
 .menu-passes:hover { translate: 0 -1px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
@@ -214,7 +236,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
    is, in a line, with a count or price; the page the visitor is on is outlined and marked.
    The columns break at different heights, the outfit's model steps out over the top edge and
    the essentials are a paper tile, so the grid reads loose rather than boxed. */
-.bento { display: grid; grid-template-columns: 1.3fr .85fr 1fr; grid-template-rows: repeat(9, minmax(0, 1fr)); height: 528px; gap: 12px; }
+.bento { display: grid; flex: 1 1 auto; grid-template-columns: 1.3fr .85fr 1fr; grid-template-rows: repeat(9, minmax(0, 1fr)); min-height: 440px; gap: 12px; }
 .bt-ev { grid-column: 1; grid-row: 1 / 7; }
 .bt-ge { grid-column: 1; grid-row: 7 / 10; }
 .bt-tr { grid-column: 2; grid-row: 1 / 10; }
@@ -251,21 +273,14 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .bt-tr .bt-art { background: radial-gradient(60% 40% at 50% 34%, rgba(236, 84, 70, 0.32), transparent 72%), radial-gradient(120% 90% at 50% 10%, #3a2a26 0%, #1b1817 70%); }
 .bt-pop { position: absolute; z-index: -1; left: 50%; top: -34px; width: auto; height: 78%; translate: -50% 0; filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.55)); pointer-events: none; transition: translate .5s cubic-bezier(.2, .8, .2, 1); }
 .bt-tr:hover .bt-pop { translate: -50% -6px; }
-/* The essentials: a paper tile, the power bank tipped in from the right. */
-.bt-paper { border-color: transparent; background: #f3eee9; color: var(--ink); }
-.bt-paper .bt-art { background: radial-gradient(70% 140% at 88% 50%, #fff 0%, #f3eee9 62%); }
-.bt-paper .bt-art::after { display: none; }
-/* The essentials laid out flat: a light stick, a power bank, sunscreen, wipes and a mask. */
-.bt-paper .bt-art > img.is-kit { inset: auto; top: 50%; right: 10%; width: auto; height: 96%; max-width: 40%; object-fit: contain; translate: 0 -50%; rotate: -4deg; opacity: 1; }
-.bt-paper:hover .bt-art > img.is-kit { rotate: 0deg; scale: 1.04; }
-.bt-paper .bt-head { justify-content: flex-start; }
-.bt-paper .bt-meta { margin-left: 0; border-color: rgba(20, 18, 18, 0.18); background: #f3eee9; color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.bt-paper .bt-foot { max-width: 52%; padding-right: 0; }
-.bt-paper .bt-t { -webkit-text-stroke-color: var(--ink); }
-.bt-paper:hover .bt-t, .bt-paper:focus-visible .bt-t, .bt-paper[aria-current="page"] .bt-t { color: var(--ink); }
-.bt-paper .bt-foot small { color: rgba(20, 18, 18, 0.7); }
-.bt-paper .bt-go { background: rgba(20, 18, 18, 0.08); color: var(--ink); }
-.bt-paper:hover .bt-go { color: #fff; }
+/* The essentials: the real kit from the shop, laid out on the right of a dark tile. */
+.bt-ge .bt-art { background: radial-gradient(60% 120% at 78% 50%, rgba(236, 84, 70, 0.16), transparent 70%), #1b1817; }
+.bt-ge .bt-art::after { background: linear-gradient(90deg, rgba(20, 18, 18, 0.9) 0%, rgba(20, 18, 18, 0.5) 40%, rgba(20, 18, 18, 0) 62%); }
+.bt-ge .bt-art > img.is-kit { inset: auto; top: 50%; right: 2%; width: auto; height: 104%; max-width: 50%; object-fit: contain; translate: 0 -50%; opacity: 1; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.5)); }
+.bt-ge:hover .bt-art > img.is-kit { scale: 1.04; }
+.bt-ge .bt-head { justify-content: flex-start; }
+.bt-ge .bt-meta { margin-left: 0; }
+.bt-ge .bt-foot { max-width: 52%; padding-right: 0; }
 /* Footage is not out yet: a dashed edge, the picture greyed. */
 .bt-soon { border-style: dashed; border-color: rgba(255, 255, 255, 0.2); }
 /* Its picture: a folder of fans' clips from a show, drawn in place (index.html), the clips
@@ -296,7 +311,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .bt:hover .bt-go { background: var(--coral); translate: 2px 0; }
 /* Tablets: Events across the top, then two columns that break at different heights. */
 @media (max-width: 1100px) {
-  .bento { grid-template-columns: 1fr 1fr; grid-template-rows: 220px repeat(6, 56px); height: auto; }
+  .bento { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(160px, 4fr) repeat(6, minmax(44px, 1fr)); min-height: 480px; }
   .bt-ev { grid-column: 1 / 3; grid-row: 1; }
   .bt-un { grid-column: 1; grid-row: 2 / 6; }
   .bt-ge { grid-column: 1; grid-row: 6 / 8; }
@@ -312,16 +327,18 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   .bt-tr:hover .bt-pop { translate: 0 -4px; }
   .bt-tr .bt-foot { max-width: 60%; padding-right: 0; }
   .bt-tr .bt-go { display: none; }
-  .bt-paper .bt-foot small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-  .bt-paper .bt-art > img.is-kit { right: 13%; height: 92%; }
+  .bt-tr .bt-meta { margin-left: 0; }   /* the count on the left, clear of the model's head */
+  .tick-label { display: none; }   /* the running line alone, beside the help */
+  .bt-ge .bt-foot small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .bt-ge .bt-art > img.is-kit { top: 10px; right: 64px; height: calc(100% - 20px); max-width: 38%; translate: none; }   /* clear of the arrow */
 }
 @media (min-width: 1101px) and (max-height: 820px) {
-  .bento { height: 440px; }
+  .bento { min-height: 400px; }
   .bt-posters { width: 42%; top: 7%; }
   .bt-pop { height: 74%; top: -26px; }
   .bt-foot small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .bt-paper .bt-foot small { -webkit-line-clamp: 1; }
-  .bt-paper .bt-art > img.is-kit { height: 88%; }
+  .bt-ge .bt-foot small { -webkit-line-clamp: 1; }
+  .bt-ge .bt-art > img.is-kit { height: 98%; }
 }
 
 

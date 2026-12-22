@@ -1,6 +1,6 @@
 // Boot and routing. Fan pages are drawn by pages.js, the home page's hero by hero.js, the
 // partner page by partners.js, the admin by admin.js and the 3D seat view by viewer.js.
-import { getEvent, eventMeta, isConcert, demoFor } from './events.js';
+import { getEvent, eventMeta, isConcert, demoFor, placeOf, typeOf } from './events.js';
 import { LocalStore, PayStore } from './store.js';
 import { bindBuyLinks, importPass, passes, refresh } from './passes.js';
 import { bindSoldOut } from './soldpop.js';
@@ -19,7 +19,8 @@ import { looksFor } from './looks.js';
 import { GEAR } from './gear.js';
 import { formatFee } from './order.js';
 import { teamKey } from './team.js';
-import { $, $$, state, on, toast, tickCountdowns, captureCampaign, fitGiants, bindSubscribe, pageToTop } from './ui.js';
+import { whenOf } from './when.js';
+import { $, $$, esc, state, on, toast, tickCountdowns, captureCampaign, fitGiants, bindSubscribe, pageToTop } from './ui.js';
 
 // Two sides of the site. The route decides which one shows; the toggle in the nav switches.
 const SIDE = 'atvents:side';
@@ -197,7 +198,12 @@ function setMenu(open) {
   const menu = $('#menu');
   $('#burger').setAttribute('aria-expanded', open);
   clearTimeout(menuTimer);
+  // The page behind an open menu stays put: it scrolls again once the menu is closed. On a
+  // computer the menu fills the screen under the header, so the page goes back to its top
+  // (the burger is only in reach within the header's height of it).
+  document.documentElement.classList.toggle('menu-lock', open);
   if (open) {
+    if (scrollY && !matchMedia('(max-width: 760px)').matches) scrollTo({ top: 0, behavior: 'instant' });
     paintMenu();
     menu.hidden = false;
     void menu.offsetWidth;   // lay it out closed first, so the opening animates
@@ -211,6 +217,7 @@ function setMenu(open) {
 // What each tile in the menu holds, counted when it opens: the events on sale (the next
 // ones' covers on its tile), the looks, the shop's picks and the price of a seat view.
 let menuPoster = '';
+let menuRun = '';
 function paintMenu() {
   const n = { events: `${onSale().length} on sale`, looks: `${looksFor().length} looks`, gear: `${GEAR.length} picks` };
   $$('#menu [data-menu-count]').forEach(b => { b.textContent = n[b.dataset.menuCount] ?? ''; });
@@ -222,6 +229,17 @@ function paintMenu() {
   if (key && key !== menuPoster) {
     $('#menu [data-menu-poster]').innerHTML = shows.slice(0, 3).map(e => posterImg(e)).join('');
     menuPoster = key;
+  }
+  // The shows coming up, one date each, running along the foot. The line is there twice so
+  // it can loop without a gap; the second copy is only for the eye.
+  const next = onSale().filter((e, i, all) => typeOf(e) !== 'cinema' && all.findIndex(x => x.title === e.title) === i).slice(0, 8);
+  const runKey = next.map(e => e.id).join();
+  const run = $('#menu [data-menu-ticker]');
+  if (run && runKey !== menuRun) {
+    const line = copy => next.map(e => { const d = whenOf(e).block; return `<a href="#event-${esc(e.id)}"${copy ? ' tabindex="-1"' : ''}><b>${esc(e.title)}</b><span>${esc(placeOf(e).name)}</span><time>${d.dow} ${d.day} ${d.mon}</time></a><i class="tick-sep" aria-hidden="true">✦</i>`; }).join('');
+    run.innerHTML = next.length ? `<div>${line(false)}</div><div aria-hidden="true">${line(true)}</div>` : '';
+    run.style.setProperty('--dur', `${next.length * 8}s`);
+    menuRun = runKey;
   }
 }
 

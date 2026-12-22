@@ -113,7 +113,7 @@
   /* ---------- More: the menu as a sheet above the tab bar ---------- */
   /* The More menu: a frosted sheet that rises from the bottom edge, with the tab bar floating
      over its lower part, so nothing is cut off between the two. */
-  .menu { position: fixed; z-index: 45; inset: auto 0 0; min-height: 0; max-height: 88svh; overflow-y: auto; overscroll-behavior: contain;
+  .menu { position: fixed; z-index: 45; inset: auto 0 0; display: block; height: auto; min-height: 0; max-height: 88svh; overflow-y: auto; overscroll-behavior: contain;
     padding: 12px var(--gut) calc(var(--tab-h) + 14px); border: 1px solid rgba(255, 255, 255, 0.12); border-bottom: 0; border-radius: 30px 30px 0 0; background: rgba(30, 27, 27, 0.94); translate: 0 18px;
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0); transition: opacity .2s ease, translate .25s ease, box-shadow .25s, visibility 0s linear .25s; }
   @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
@@ -140,7 +140,7 @@
   .menu .menu-now { display: none; }   /* the tile you are on is marked "You are here" */
   .menu-passes { display: none; }
   .menu-corner .btn { height: 46px; justify-content: center; }
-  .bento { grid-template-rows: 150px repeat(6, 44px); gap: 8px; }
+  .bento { flex: none; grid-template-rows: 150px repeat(6, 44px); min-height: 0; gap: 8px; }
   .bt { padding: 12px 13px 13px; border-radius: 18px; }
   .bt-t { font-size: 20px; }
   .bt-ev .bt-t { font-size: 26px; }
@@ -152,9 +152,9 @@
   .bt-here { height: 22px; padding: 0 8px; font-size: 10px; }
   .bt-posters { right: 7%; top: 24%; width: 40%; }
   .bt-art > img.is-cut { top: 14%; right: 6%; width: 44%; height: 44%; }
-  .bt-paper .bt-art > img.is-kit { top: 4%; right: 2%; height: 62%; max-width: 56%; translate: none; }
-  .bt-paper .bt-foot { max-width: 66%; }
-  .bt-paper .bt-foot small { display: none; }
+  .bt-ge .bt-art > img.is-kit { top: 6%; right: 2%; height: 64%; max-width: 60%; translate: none; }
+  .bt-ge .bt-foot { max-width: 66%; }
+  .bt-ge .bt-foot small { display: none; }
   .bt-pop { right: 4%; top: 6%; height: 92%; }
   .bt-tr .bt-foot { max-width: 70%; }
   .bt-tr .bt-meta { margin-left: 0; }   /* the count on the left, clear of the model's head */
@@ -162,7 +162,7 @@
   .bt-fo .bt-foot { max-width: none; }
   .menu.is-open .bento .bt:hover { translate: none; }
   /* Questions and Contact are in the footer's last line on a phone, not in the sheet. */
-  .menu .menu-sub { display: none; }
+  .menu .menu-sub, .menu .menu-ticker { display: none; }   /* help is in the footer on a phone, and the shows a tap away */
   .footer .foot-m { display: inline; }
 
   /* ---------- sections, tighter ---------- */

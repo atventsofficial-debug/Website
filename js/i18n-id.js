@@ -1,6 +1,7 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+  'Shows coming up': 'Show yang akan datang',
   "Transport": "Transportasi",
   "Gates": "Pintu masuk",
   "Booths & freebies": "Booth & freebies",
