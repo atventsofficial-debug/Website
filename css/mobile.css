@@ -162,7 +162,7 @@
   .bt-fo .bt-foot { max-width: none; }
   .menu.is-open .bento .bt:hover { translate: none; }
   /* Questions and Contact are in the footer's last line on a phone, not in the sheet. */
-  .menu .menu-sub, .menu .menu-social { display: none; }   /* both are in the footer on a phone */
+  .menu .menu-sub, .menu .menu-ticker { display: none; }   /* help is in the footer on a phone, and the shows a tap away */
   .footer .foot-m { display: inline; }
 
   /* ---------- sections, tighter ---------- */
