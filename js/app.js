@@ -197,7 +197,12 @@ function setMenu(open) {
   const menu = $('#menu');
   $('#burger').setAttribute('aria-expanded', open);
   clearTimeout(menuTimer);
+  // The page behind an open menu stays put: it scrolls again once the menu is closed. On a
+  // computer the menu fills the screen under the header, so the page goes back to its top
+  // (the burger is only in reach within the header's height of it).
+  document.documentElement.classList.toggle('menu-lock', open);
   if (open) {
+    if (scrollY && !matchMedia('(max-width: 760px)').matches) scrollTo({ top: 0, behavior: 'instant' });
     paintMenu();
     menu.hidden = false;
     void menu.offsetWidth;   // lay it out closed first, so the opening animates
