@@ -11,7 +11,7 @@
 // Eye height: from a seat, how tall the fan is and how tall the people a few rows in front
 // are, so the view is the one they will have on the night (or a clearer one). Plus too.
 import { formatFee, PLUS_FEE, UPGRADE_FEE } from './rules.js';
-import { activePass, canView, plusOpen, plusOnSale, upgradable } from './passes.js';
+import { activePass, canView, openPass, plusOpen, plusOnSale, upgradable } from './passes.js';
 import { compareSeats, pairText } from './compare.js';
 import { accessOf, wayIn, wayToToilet } from './access.js';
 import { $, esc, icon, state, share, toast, rowSeat } from './ui.js';
@@ -130,7 +130,7 @@ const accessSeat = ({ tourSeat } = {}) => state.viewing || state.peek || tourSea
 let city = null, mapView = false, mapReady = false, mapFailed = false;
 const mapArea = () => mapAreaOf(state.venue?.meta?.place?.name);
 // The map and its places open with any 3D pass; the walks and the way in 3D are Plus.
-const mapOpen = () => !!state.venue && !!mapArea() && hasPlaces(mapArea()) && !mapFailed && canView(state.venue);
+const mapOpen = () => !!state.venue && !!mapArea() && hasPlaces(mapArea()) && !mapFailed && (canView(state.venue) || !!openPass(state.venue.eventId));
 
 // On a computer a panel opens under its button in the bar at the top (css/styles.css): its left
 // edge under the button's, or its right edge when it would run off the screen.
