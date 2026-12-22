@@ -3830,6 +3830,31 @@ html.lang-swap body { opacity: .35; }
    through it; the ones already seen are full. */
 .tl-prog { position: absolute; z-index: 20; left: 32px; bottom: 24px; display: flex; align-items: center; gap: 12px; transition: opacity .3s; }
 .tl-stage.is-open .tl-prog { opacity: 0; pointer-events: none; }
+/* Ready for the show: what to get ready, over the stage (js/tryon.js, js/gear.js). */
+.tl-cats { display: flex; flex-wrap: nowrap; white-space: nowrap; gap: 6px; margin: 0 0 18px; }
+.tl-cats button { padding: 7px 14px; border: 1px solid var(--tl-line); border-radius: 999px; background: rgba(255, 255, 255, .03); font: 500 13px/1 var(--font); color: var(--tl-soft); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.tl-cats button:hover { color: var(--text); border-color: rgba(255, 255, 255, .3); }
+.tl-cats button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #111; }
+/* An item on the runway stands on a lit stand, smaller than a person. */
+.tl-look.is-gear { height: 32%; aspect-ratio: 1 / 1; bottom: 14%; }
+.tl-look.is-gear .tl-fig img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .55)); }
+.tl-look.is-gear .tl-fig { animation: tl-gear-turn 6s ease-in-out infinite; }
+.tl-look.is-gear .tl-mirror { top: calc(100% + 14px); }
+.tl-stand { position: absolute; left: 6%; right: 6%; top: calc(100% - 4px); height: 18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(232, 238, 255, .55), rgba(232, 238, 255, .08) 70%, transparent); box-shadow: 0 0 40px rgba(232, 238, 255, .18); pointer-events: none; }
+@keyframes tl-gear-turn { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3%) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .tl-look.is-gear .tl-fig { animation: none; } }
+.tl-gear .tl-tx small { white-space: normal; }
+/* Your bag: what is packed, from the checklist in the 3D Pass. */
+.tl-bag { position: fixed; z-index: 40; left: 32px; bottom: 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, .5); display: flex; align-items: center; gap: 12px; max-width: min(520px, 60%); padding: 8px 14px 8px 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 16px; background: rgba(20, 20, 24, .72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: var(--text); text-decoration: none; }
+.tl-bag[hidden] { display: none; }
+.tl-bag-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--coral); color: #fff; }
+.tl-bag-ic svg { width: 20px; height: 20px; }
+.tl-bag-tx { display: grid; gap: 2px; }
+.tl-bag-tx b { font: 600 13px/1.1 var(--font); }
+.tl-bag-tx small { font: 400 12px/1.2 var(--font); color: var(--tl-soft); white-space: nowrap; }
+.tl-bag-dots { display: flex; gap: 4px; }
+.tl-bag-dots img { width: 26px; height: 26px; object-fit: contain; padding: 2px; border-radius: 8px; background: rgba(255, 255, 255, .06); opacity: .38; filter: grayscale(1); }
+.tl-bag-dots img.is-in { opacity: 1; filter: none; box-shadow: inset 0 0 0 1.5px #3ecf8e; }
 .tl-prev { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; transition: background .15s; }
 .tl-prev:hover { background: rgba(255, 255, 255, .08); }
 .tl-prev:disabled { opacity: .3; cursor: default; background: none; }
@@ -3915,6 +3940,13 @@ html.lang-swap body { opacity: .35; }
   .tl-x { top: 20px; right: 16px; width: 44px; height: 44px; }
   .tl-look { bottom: 7%; height: 66%; }
   .tl-prog { left: 12px; right: 12px; bottom: 16px; gap: 4px; }
+  .tl-cats { margin-bottom: 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tl-cats button { flex: none; padding: 6px 12px; font-size: 12px; }
+  .tl-look.is-gear { height: 28%; bottom: 16%; }
+  .tl-bag { left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); max-width: none; padding: 6px 10px 6px 6px; }
+  .tl-bag-ic { width: 30px; height: 30px; }
+  .is-gear .tl-prog { bottom: 140px; }
+  .tl-bag-dots img { width: 22px; height: 22px; }
   .tl-seg { width: 24px; }
   .tl-seg.is-at { width: 116px; }
   .tl-openbar { bottom: 16px; }
