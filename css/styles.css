@@ -3833,6 +3833,7 @@ html.lang-swap body { opacity: .35; }
 .tl-prog { position: absolute; z-index: 20; left: 32px; bottom: 24px; display: flex; align-items: center; gap: 12px; transition: opacity .3s; }
 .tl-stage.is-open .tl-prog { opacity: 0; pointer-events: none; }
 /* Ready for the show: what to get ready, over the stage (js/tryon.js, js/gear.js). */
+.tl-cats[hidden] { display: none; }
 .tl-cats { display: flex; flex-wrap: nowrap; white-space: nowrap; gap: 6px; margin: 0 0 18px; }
 .tl-cats button { padding: 7px 14px; border: 1px solid var(--tl-line); border-radius: 999px; background: rgba(255, 255, 255, .03); font: 500 13px/1 var(--font); color: var(--tl-soft); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .tl-cats button:hover { color: var(--text); border-color: rgba(255, 255, 255, .3); }

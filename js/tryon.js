@@ -73,7 +73,7 @@ function choose(next) {
   el('tl-run').innerHTML = runHtml();
   paintFilters();
   paint();
-  const hash = ui.cat !== 'outfit' ? `#tryon-${ui.cat}` : ui.style === 'all' ? '#tryon' : `#tryon-${ui.style}`;
+  const hash = ui.cat !== 'outfit' ? (ui.cat === 'gadget' ? '#gear' : `#gear-${ui.cat}`) : ui.style === 'all' ? '#tryon' : `#tryon-${ui.style}`;
   if (location.hash !== hash) history.replaceState(history.state, '', hash);
 }
 
@@ -82,7 +82,7 @@ function shell() {
     <div class="tl-stage" id="tl-stage" tabindex="-1">
       <div class="tl-scene" aria-hidden="true">${runway()}</div>
       <div class="tl-head">
-        <div class="tl-cats" id="tl-cats" role="group" aria-label="What to get ready">${[{ id: 'outfit', label: 'Outfit' }, ...GEAR_CATS].map(c => `<button type="button" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}</div>
+        <div class="tl-cats" id="tl-cats" role="group" aria-label="What to get ready">${GEAR_CATS.map(c => `<button type="button" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}</div>
         <h1 id="tl-title">Dress for the show</h1>
         <p id="tl-lede">Looks for each kind of show, put together from Zalora and Blibli and worn by real people. Scroll to bring the next one forward, tap one to see every piece.</p>
         <div class="tl-filters" id="tl-filters">
@@ -144,6 +144,7 @@ function paintFilters() {
   const c = gearCat(ui.cat);
   el('tl-cats').querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === ui.cat)));
   el('tl-filters').hidden = !!c;
+  el('tl-cats').hidden = !c;
   el('tl-title').textContent = c ? c.title : 'Dress for the show';
   el('tl-lede').textContent = c ? c.lede : 'Looks for each kind of show, put together from Zalora and Blibli and worn by real people. Scroll to bring the next one forward, tap one to see every piece.';
   el('tl-root').classList.toggle('is-gear', !!c);

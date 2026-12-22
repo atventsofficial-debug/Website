@@ -145,6 +145,10 @@ function parse(hash) {
   if (PARTNER_ANCHORS.has(h)) return { view: 'partners', anchor: h };
   if (PAGES.has(h)) return { view: h };
   // #tryon-<style>: the outfit page on one kind of show (the concert pages link there).
+  // #gear, #gear-<kind>: the shop for the other things to bring (js/gear.js), a page of its own
+  // on the same runway. The old #tryon-<kind> addresses still land there.
+  if (h === 'gear') return { view: 'tryon', style: 'gadget', nav: 'gear' };
+  if (/^(gear|tryon)-(gadget|comfort|merch)$/.test(h)) return { view: 'tryon', style: h.split('-')[1], nav: 'gear' };
   if (/^tryon-[a-z]{2,12}$/.test(h)) return { view: 'tryon', style: h.slice(6) };
   // #unlock: the price list. #unlock-<id>: the price list for that concert (the concert page's
   // Unlock button). Choose on it: #unlock-seat / #unlock-plus, the concerts for that pass, or
@@ -234,7 +238,7 @@ async function route() {
   $('#nav').hidden = inApp;
   $('#footer').hidden = inApp;
   document.body.style.overflow = inApp ? 'hidden' : '';
-  const key = r.view === 'event' ? 'concerts' : r.anchor || r.view;
+  const key = r.view === 'event' ? 'concerts' : r.nav || r.anchor || r.view;
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 
   if (r.view !== 'home') stopHero();

@@ -1338,6 +1338,7 @@ export const EXACT = {
 "The songs a recent show of this tour played, each with a short preview to play from your seat.": "Daftar lagu dari konser terakhir tur ini, masing-masing dengan cuplikan yang bisa kamu putar dari kursimu.",
 "Directions comes with 3D Pass Plus.": "Rute tersedia di 3D Pass Plus.",
 "Check your outfit": "Cek outfit-mu",
+"Show essentials": "Perintilan Nonton",
 "Get show-ready": "Siap Nonton",
 "What to get ready": "Yang perlu disiapkan",
 "Electronics": "Elektronik",
