@@ -4173,7 +4173,7 @@ html.has-buy { overflow: hidden; }
 .gs-head { max-width: 760px; margin-bottom: var(--s6); }
 .gs-head h1 { margin: var(--s3) 0; font: 600 clamp(32px, 4.4vw, 56px)/1.02 var(--display); letter-spacing: -.02em; }
 .gs-lede { color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 620px; }
-.gs-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 28px 0 var(--s4); margin: -16px 0 var(--s3); background: var(--frame); box-shadow: 0 0 0 100vmax var(--frame); clip-path: inset(0 -100vmax); }
+.gs-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 44px 0 var(--s4); margin: -32px 0 var(--s3); background: var(--frame); box-shadow: 0 0 0 100vmax var(--frame); clip-path: inset(0 -100vmax); }
 .gs-cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .gs-cats button { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 15px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; font: 500 13px/1 var(--font); color: var(--muted); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .gs-cats button b { font-weight: 500; color: var(--dim); }
