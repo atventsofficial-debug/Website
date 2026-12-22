@@ -83,7 +83,7 @@ export function placesFor(city, key) {
     return w ? { ...w, pts: [...w.pts].reverse() } : null;
   };
   const fixed = (AREA[key] || []).map(([id, kind, name, short, x, y, lat, lon, note]) => ({ id, kind, name, short, x, y, lat, lon, note, walk: out(x, y) }));
-  const ev = (EVENT_SPOTS[key] || []).map(([id, kind, name, short, x, y, ex]) => { const [lat, lon] = toLatLon(A, x, y); return { id, kind, name, short, x, y, lat, lon, sample: ex === 'example', note: '', walk: null }; });
+  const ev = (EVENT_SPOTS[key] || []).map(([id, kind, name, short, x, y, ex]) => { const [lat, lon] = toLatLon(A, x, y); return { id, kind, name, short, x, y, lat, lon, sample: ex === 'example', note: '', walk: out(x, y) }; });
   const stops = [];
   for (const [k] of KINDS) {
     city.walks.filter(s => s.kind === k).slice(0, STOPS_OF[k] || 2).forEach(s => {
