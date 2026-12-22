@@ -4175,12 +4175,11 @@ html.has-buy { overflow: hidden; }
 .gs-lede { color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 620px; }
 .gs-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 28px 0 var(--s4); margin: -16px 0 var(--s3); background: var(--frame); box-shadow: 0 0 0 100vmax var(--frame); clip-path: inset(0 -100vmax); }
 .gs-cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.gs-cats button, .gs-todo { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 15px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; font: 500 13px/1 var(--font); color: var(--muted); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.gs-cats button { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 15px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; font: 500 13px/1 var(--font); color: var(--muted); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .gs-cats button b { font-weight: 500; color: var(--dim); }
-.gs-cats button:hover, .gs-todo:hover { color: var(--text); border-color: rgba(255, 255, 255, .35); }
+.gs-cats button:hover { color: var(--text); border-color: rgba(255, 255, 255, .35); }
 .gs-cats button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #111; }
 .gs-cats button[aria-pressed="true"] b { color: #777; }
-.gs-todo[aria-pressed="true"] { border-color: var(--coral); color: var(--text); background: rgba(240, 74, 44, .12); }
 .gs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s4); list-style: none; margin: 0; padding: 0; }
 .gs-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2); overflow: hidden; transition: border-color .2s, transform .2s; }
 .gs-card:hover { border-color: var(--line-2); transform: translateY(-2px); }
