@@ -215,7 +215,10 @@ export function closeAccess() {
   state.scene?.setRoute(null);
   closeMap();
   placesReset();
+  if (fullByUs && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  fullByUs = false;
 }
+let fullByUs = false;
 
 
 // Every place round the venue, on the map and in a list (js/harih.js).
@@ -311,6 +314,9 @@ export function bindAccess(opts = {}) {
     if (!box.hidden) { closeAccess(); return; }
     if (!mapOpen() && toUpgrade()) return;
     box.hidden = false;
+    // Directions opens on the whole screen, the map edge to edge; closing it gives the page back.
+    const stage = $('#stage');
+    if (stage?.requestFullscreen && !document.fullscreenElement) { stage.requestFullscreen().then(() => { fullByUs = true; }).catch(() => {}); }
     btn.setAttribute('aria-pressed', 'true');
     btn.classList.add('is-on');
     $('#stage')?.classList.add('access-open');
