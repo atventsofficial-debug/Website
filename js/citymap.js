@@ -103,26 +103,15 @@ const SAT = {
 export const SAT_URL = SAT.url;
 const R_EARTH = 6378137, D2R = Math.PI / 180;
 const tiles = new Map();
-// Brighter and a touch richer than the raw photo, once per tile as it arrives: the map opens
-// in daylight. Where the browser cannot filter a canvas, the photo as it is.
-function bright(img) {
-  try {
-    const cv = document.createElement('canvas');
-    cv.width = img.naturalWidth || 256; cv.height = img.naturalHeight || 256;
-    const g = cv.getContext('2d');
-    g.filter = 'brightness(1.18) contrast(1.06) saturate(1.12)';
-    g.drawImage(img, 0, 0);
-    return cv;
-  } catch { return img; }
-}
-function tileOf(z, x, y, onload) {
+function tileOf(z, x, y, onload, ask = true) {
   const key = `${z}/${x}/${y}`;
   let t = tiles.get(key);
+  if (!t && !ask) return { ok: false };
   if (!t) {
     const img = new Image();
     t = { img, ok: false };
     img.decoding = 'async';
-    img.onload = () => { t.img = bright(img); t.ok = true; t.onload?.(); };
+    img.onload = () => { t.ok = true; t.onload?.(); };
     img.onerror = () => { t.bad = true; };
     img.src = SAT.url(z, x, y);
     tiles.set(key, t);
@@ -408,6 +397,9 @@ export class CityMap {
       this.dirty = true;
       if (u >= 1) this.anim = null;
     }
+    // Between moves only the glow and the spark change: 30 frames a second is plenty for them.
+    if (!this.dirty && now - (this._last || 0) < 32) { this.raf = requestAnimationFrame(this._frame); return; }
+    this._last = now;
     if (this.dirty) { this._drawBase(); this._pinsPlace(); this.dirty = false; }
     const c = this.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -467,17 +459,20 @@ export class CityMap {
     const [wx0, wy0] = this.toWorld(0, 0), [wx1, wy1] = this.toWorld(this.W, this.H);
     const [la0, lo0] = toLatLon(A, wx0, wy0), [la1, lo1] = toLatLon(A, wx1, wy1);
     const [tx0, ty0] = tileXY(la0, lo0, z), [tx1, ty1] = tileXY(la1, lo1, z);
-    const redraw = () => { this.dirty = true; };
+    // In flight the photo is drawn from the tiles already here; the ones it lands on are asked
+    // for once it stops, so a jump across the city doesn't fetch every zoom on the way.
+    const ask = !this.anim;
+    const redraw = () => { if (!this.anim) this.dirty = true; };
     c.imageSmoothingQuality = 'high';
     const seam = 0.6 / v.s;
     for (let ty = Math.floor(ty0); ty <= Math.floor(ty1); ty++) {
       for (let tx = Math.floor(tx0); tx <= Math.floor(tx1); tx++) {
         const [ax, ay] = toXY(A, tileLat(ty, z), tileLon(tx, z)), [bx, by] = toXY(A, tileLat(ty + 1, z), tileLon(tx + 1, z));
         const w = bx - ax + seam, h = by - ay + seam;
-        const t = tileOf(z, tx, ty, redraw);
+        const t = tileOf(z, tx, ty, redraw, ask);
         if (t.ok) { c.drawImage(t.img, ax, ay, w, h); continue; }
         for (let k = 1; k <= 5 && z - k >= SAT.min; k++) {
-          const pt = tileOf(z - k, tx >> k, ty >> k, redraw);
+          const pt = tileOf(z - k, tx >> k, ty >> k, redraw, ask && k === 5);
           if (!pt.ok) continue;
           const n = 2 ** k, size = 256 / n;
           c.drawImage(pt.img, (tx - ((tx >> k) << k)) * size, (ty - ((ty >> k) << k)) * size, size, size, ax, ay, w, h);
@@ -492,13 +487,16 @@ export class CityMap {
   _drawVeil(c) {
     const px = 1 / this.view.s, q = 4, v = this.view, d = this.dpr / q;
     const veil = this._veil ||= document.createElement('canvas');
-    veil.width = Math.ceil(this.base.width / q); veil.height = Math.ceil(this.base.height / q);
+    const vw = Math.ceil(this.base.width / q), vh = Math.ceil(this.base.height / q);
+    if (veil.width !== vw || veil.height !== vh) { veil.width = vw; veil.height = vh; }
     const g = veil.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, vw, vh);
     g.fillStyle = this.sat ? 'rgba(8, 6, 6, 0.52)' : 'rgba(6, 4, 4, 0.6)'; g.fillRect(0, 0, veil.width, veil.height);
     g.globalCompositeOperation = 'destination-out';
     g.setTransform(v.s * d, 0, 0, v.s * d, (this.W / 2 - v.x * v.s) * d, (this.H / 2 - v.y * v.s) * d);
-    g.filter = `blur(${Math.max(2, Math.round(26 * d))}px)`;
+    // The soft edge once the map has landed; in flight the small canvas stretched is soft enough.
+    g.filter = this.anim ? 'none' : `blur(${Math.max(2, Math.round(26 * d))}px)`;
     g.lineCap = 'round'; g.lineJoin = 'round';
     g.strokeStyle = '#000'; g.lineWidth = Math.max(90, 80 * px);
     g.stroke(this._routePath());
@@ -527,8 +525,11 @@ export class CityMap {
     const L = r.len;
     c.setLineDash([L * grow, L]);
     const [glow, core] = this.sat ? ['rgba(255, 128, 32, 0.95)', '#ffa24a'] : ['rgba(236, 84, 70, 0.9)', C.coral2];
-    c.save(); c.shadowColor = glow; c.shadowBlur = (this.sat ? 28 : 22) * this.dpr;
-    c.strokeStyle = this.sat ? 'rgba(255, 128, 32, 0.6)' : 'rgba(236, 84, 70, 0.55)'; c.lineWidth = (this.sat ? 13 : 11) * px; c.stroke(path); c.restore();
+    // The glow as wide strokes fading out, cheap to draw every frame (no shadow blur).
+    c.save(); c.strokeStyle = glow;
+    for (const [w, a] of [[34, 0.1], [24, 0.16], [16, 0.28]]) { c.globalAlpha = a; c.lineWidth = w * px; c.stroke(path); }
+    c.restore();
+    c.strokeStyle = this.sat ? 'rgba(255, 128, 32, 0.6)' : 'rgba(236, 84, 70, 0.55)'; c.lineWidth = (this.sat ? 10 : 9) * px; c.stroke(path);
     c.strokeStyle = core; c.lineWidth = 4.5 * px; c.stroke(path);
     c.strokeStyle = 'rgba(255, 255, 255, 0.9)'; c.lineWidth = 1.4 * px; c.stroke(path);
     c.setLineDash([]);
@@ -536,8 +537,8 @@ export class CityMap {
     if (grow >= 1) {
       const t = ((now - r.t0 - 900) / 1000 / Math.max(2.4, Math.min(6, L / 140))) % 1;
       const at = this._along(t * L);
-      c.save(); c.shadowColor = '#fff'; c.shadowBlur = 16 * this.dpr;
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(at[0], at[1], 4.2 * px, 0, Math.PI * 2); c.fill(); c.restore();
+      c.fillStyle = 'rgba(255, 255, 255, 0.25)'; c.beginPath(); c.arc(at[0], at[1], 10 * px, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(at[0], at[1], 4.2 * px, 0, Math.PI * 2); c.fill();
     }
     // Out of the station by its nearest exit: a dotted line from the platform to it.
     if (Math.hypot(r.stop.x - r.pts[0][0], r.stop.y - r.pts[0][1]) > 8) {

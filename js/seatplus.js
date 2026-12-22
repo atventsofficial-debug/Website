@@ -178,7 +178,9 @@ async function openMap(opts) {
   if (!key) return;
   city ||= new CityMap($('#stage'), { mode: 'spots', onSpot: id => { placesPick(id, city, plusOpen(state.venue)); paintAccess(opts); } });
   mapView = true; mapReady = false;
+  state.scene?.setPaused(true); // the 3D is hidden under the map: let the map have the frame
   $('#stage')?.classList.add('map-open');
+  goFull();
   paintAccess(opts);
   city.setInset(mapInset());
   try {
@@ -189,15 +191,32 @@ async function openMap(opts) {
     placesShow(city, plusOpen(state.venue), false);
     setTimeout(() => { if (mapView) placesShow(city, plusOpen(state.venue)); }, 1800);
   } catch {
-    mapFailed = true; mapView = false;
+    mapFailed = true; mapView = false; leaveFull();
+    state.scene?.setPaused(false);
     $('#stage')?.classList.remove('map-open');
   }
   paintAccess(opts);
 }
 
+// Around the venue fills the whole screen, browser bars gone, as soon as it opens (it opens
+// on a tap, which the browser asks for). Where a browser has no full screen (iPhone Safari)
+// it already fills the window. Closing the map leaves full screen only if the map entered it.
+let fullByMap = false;
+function goFull() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || !document.fullscreenEnabled || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' }).then(() => { fullByMap = true; }).catch(() => {});
+}
+function leaveFull() {
+  if (fullByMap && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  fullByMap = false;
+}
+
 function closeMap() {
   mapView = false; mapReady = false;
+  leaveFull();
   city?.close();
+  state.scene?.setPaused(false);
   $('#stage')?.classList.remove('map-open');
 }
 
@@ -293,9 +312,8 @@ export function paintAccess(opts = {}) {
       <p class="cmp-note mono">Toilet spots are approximate: the venue's signs on the day come first.</p></div>`;
   }
   const hasMap = !!mapArea() && !mapFailed;
-  const tabs = hasMap ? `<div class="show-seg acc-views"><button type="button" data-acc="view" data-val="map" aria-pressed="${mapView}">Around the venue</button><button type="button" data-acc="view" data-val="3d" aria-pressed="${!mapView}">The venue in 3D</button></div>` : '';
+  // Around the venue only: the 3D view sits behind the panel, closing it brings it back.
   box.innerHTML = `${head}
-    ${tabs}
     ${mapView ? mapHtml(open) : ''}
     ${way}
     ${rows}
