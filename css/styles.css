@@ -3452,7 +3452,8 @@ html.lang-swap body { opacity: .35; }
 .citymap.is-in { opacity: 1; transform: none; }
 .citymap:active { cursor: grabbing; }
 .cm-canvas { position: absolute; inset: 0; display: block; }
-.cm-base { transform-origin: 0 0; will-change: transform; }
+.cm-base, .cm-far { transform-origin: 0 0; will-change: transform; }
+.cm-far { visibility: hidden; }
 .citymap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 40% 45%, transparent 55%, rgba(0, 0, 0, 0.55)); }
 .cm-pins { position: absolute; inset: 0; pointer-events: none; }
 .cm-pin, .cm-venue { position: absolute; left: 0; top: 0; will-change: transform; }
@@ -4233,7 +4234,7 @@ html.has-buy { overflow: hidden; }
 /* ---------- Directions on the satellite map (js/citymap.js 'spots', js/harih.js) ---------- */
 .citymap.is-sat { background: #1d211c; }
 /* The photo in daylight: brighter and a touch richer, done once on the GPU for the whole map. */
-.citymap.is-sat .cm-base { filter: brightness(1.18) contrast(1.06) saturate(1.12); }
+.citymap.is-sat :is(.cm-base, .cm-far) { filter: brightness(1.18) contrast(1.06) saturate(1.12); }
 .citymap.is-sat::after { background: radial-gradient(130% 100% at 40% 45%, transparent 65%, rgba(0, 0, 0, 0.32)); }
 .citymap.is-sat .cm-pin { background: rgba(18, 15, 14, 0.94); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 4px 14px rgba(0, 0, 0, 0.55); }
 .citymap.is-sat .cm-pin.is-on { background: #ff8a2a; color: #1b0e04; box-shadow: 0 0 0 2px #fff, 0 0 26px rgba(255, 138, 42, 0.9); }
