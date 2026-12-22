@@ -27,7 +27,7 @@ export const CONFIG = {
     zalora: '',
     lazada: '',
     tokopedia: '',
-    shopee: '',
+    shopee: 'https://invl.io/clofndd?aff_sub={sub}&aff_sub2={src}&aff_sub3={event}&aff_sub4={item}&url={url}',
     blibli: 'https://invl.me/clobvxe?aff_sub={sub}&aff_sub2={src}&aff_sub3={event}&aff_sub4={item}&url={url}',
   },
 };
