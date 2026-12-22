@@ -113,7 +113,7 @@
   /* ---------- More: the menu as a sheet above the tab bar ---------- */
   /* The More menu: a frosted sheet that rises from the bottom edge, with the tab bar floating
      over its lower part, so nothing is cut off between the two. */
-  .menu { position: fixed; z-index: 45; inset: auto 0 0; max-height: 88svh; overflow-y: auto; overscroll-behavior: contain;
+  .menu { position: fixed; z-index: 45; inset: auto 0 0; min-height: 0; max-height: 88svh; overflow-y: auto; overscroll-behavior: contain;
     padding: 12px var(--gut) calc(var(--tab-h) + 14px); border: 1px solid rgba(255, 255, 255, 0.12); border-bottom: 0; border-radius: 30px 30px 0 0; background: rgba(30, 27, 27, 0.94); translate: 0 18px;
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0); transition: opacity .2s ease, translate .25s ease, box-shadow .25s, visibility 0s linear .25s; }
   @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
@@ -121,13 +121,30 @@
   }
   .menu.is-open { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); translate: none; }
   .menu::before { content: ""; display: block; width: 40px; height: 5px; margin: 0 auto 16px; border-radius: 5px; background: rgba(255, 255, 255, 0.25); }
-  .menu-in { gap: 14px; align-items: stretch; }
-  .menu .mode-lg { display: flex; width: 100%; }
+  .menu-in { gap: 12px; align-items: stretch; }
+  /* On a phone the switch sits on top, the language beside the page name; My 3D passes is
+     already in the tab bar. */
+  .menu-foot, .menu-corner { display: contents; }
+  .menu .mode-lg { order: -2; display: flex; width: 100%; }
   .menu .mode-lg a { flex: 1; justify-content: center; height: 40px; font-size: 14px; }
-  .menu-links { gap: 0; }
-  .menu-links a { display: flex; align-items: center; justify-content: space-between; padding: 14px 2px; border-bottom: 1px solid var(--line); font: 600 17px/1.2 var(--font); font-stretch: 100%; letter-spacing: -0.01em; text-transform: none; color: var(--text); -webkit-text-stroke: 0; }
-  .menu-links a[aria-current="page"] { color: var(--coral-2); }
-  .menu-links .badge { vertical-align: 0; }
+  .menu-head { order: -1; }
+  .menu-passes { display: none; }
+  .menu-corner .btn { height: 46px; justify-content: center; }
+  .bento, .bento-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 150px 152px 152px 62px; gap: 8px; }
+  .bento-4 { grid-template-rows: 150px 152px 152px; }
+  .bt { padding: 12px 13px 13px; border-radius: 18px; }
+  .bt-t, .bt-ge .bt-t, .bt-fo .bt-t { font-size: 20px; }
+  .bt-ev .bt-t { font-size: 26px; }
+  .bt-foot { gap: 4px; padding-right: 0; }
+  .bt-foot small { font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .bt-go { display: none; }
+  .bt-head { min-height: 22px; }
+  .bt-meta { padding: 5px 7px; font-size: 9.5px; }
+  .bt-here { height: 22px; padding: 0 8px; font-size: 10px; }
+  .bt-posters { right: 7%; top: 24%; width: 40%; }
+  .bt-art > img.is-cut { top: 14%; right: 6%; width: 44%; height: 44%; }
+  .bt-tr .bt-art > img.is-cut { top: 8%; right: 0; width: 100%; height: 60%; }
+  .menu.is-open .bento .bt:hover { translate: none; }
   .menu-sub { gap: 6px; }
 
   /* ---------- sections, tighter ---------- */

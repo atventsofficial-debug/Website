@@ -171,21 +171,79 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
 
 <div class="menu" id="menu" hidden>
   <div class="menu-in">
-    <div class="menu-top"><div class="lang lang-lg" role="group" aria-label="Language" data-no-i18n><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="id" aria-label="Bahasa Indonesia">IN</button></div></div>
-    <nav class="mode mode-lg" aria-label="Choose your side">
-      <a href="#home" data-mode="fans">For fans</a>
-      <a href="#partners" data-mode="partners">For partners</a>
+    <div class="menu-head">
+      <p class="menu-now"><span>Now on</span> <b id="menu-now">Home</b></p>
+      <div class="lang lang-lg menu-lang" role="group" aria-label="Language" data-no-i18n><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="id" aria-label="Bahasa Indonesia">IN</button></div>
+    </div>
+    <nav class="bento" aria-label="Main" data-for="fans">
+      <a class="bt bt-ev" href="#concerts" data-nav="concerts">
+        <span class="bt-art" aria-hidden="true"><span class="bt-posters" data-menu-poster></span></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-count="events"></em></span>
+        <span class="bt-foot"><b class="bt-t">Events</b><small>Concerts, matches and films on sale, with dates and prices.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-un" href="#unlock" data-nav="unlock">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/seat-640.webp" srcset="assets/tour/seat-640.webp 640w, assets/tour/seat.webp 1200w" sizes="(max-width: 760px) 50vw, 30vw" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-fee>From Rp25.000</em></span>
+        <span class="bt-foot"><b class="bt-t">Unlock a 3D view</b><small>See the stage from your own seat before you buy a ticket.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-tr" href="#tryon" data-nav="tryon">
+        <span class="bt-art" aria-hidden="true"><img class="is-cut" src="assets/looks/front-row.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-count="looks"></em></span>
+        <span class="bt-foot"><b class="bt-t">Check your outfit</b><small>Looks for each kind of show, and where to buy each piece.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-ge" href="#gear" data-nav="gear">
+        <span class="bt-art" aria-hidden="true"><img class="is-cut" src="assets/packing/power.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta" data-menu-count="gear"></em></span>
+        <span class="bt-foot"><b class="bt-t">Show essentials</b><small>Power banks, rain gear and merch for a long day in the stands.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-fo" href="#footage" data-nav="footage">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/venue-640.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta is-soon">Soon</em></span>
+        <span class="bt-foot"><b class="bt-t">Footage</b><small>Fan videos from each show, sorted by where they sat.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
     </nav>
-    <nav class="menu-links" aria-label="Main" data-for="fans">
-      <a href="#concerts" data-nav="concerts">Events</a><a href="#unlock" data-nav="unlock">Unlock a 3D view</a><a href="#tryon" data-nav="tryon">Check your outfit</a><a href="#gear" data-nav="gear">Show essentials</a><a href="#footage" data-nav="footage">Footage <span class="soon-tag soon-sm">Soon</span></a><a href="#passes" data-nav="passes">My 3D passes<span class="badge" data-count="passes" hidden></span></a>
+    <nav class="bento bento-4" aria-label="Main" data-for="partners">
+      <a class="bt bt-ev" href="#partners" data-nav="partners">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/venue-640.webp" srcset="assets/tour/venue-640.webp 640w, assets/tour/venue.webp 1200w" sizes="(max-width: 760px) 50vw, 30vw" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">Your brand</em></span>
+        <span class="bt-foot"><b class="bt-t">Overview</b><small>Give your buyers the view from their seat, under your own brand.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-un" href="#partner-uses" data-nav="partner-uses">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/category-640.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">Sellers · venues</em></span>
+        <span class="bt-foot"><b class="bt-t">Who it’s for</b><small>Anyone who sells, packages or hosts seats for a live event.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-wide2" href="#partner-demo" data-nav="partner-demo">
+        <span class="bt-art" aria-hidden="true"><img src="assets/tour/seat-640.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">Live demo</em></span>
+        <span class="bt-foot"><b class="bt-t">Try a venue</b><small>Live demos of the layouts we build. Click any seat and sit down.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
+      <a class="bt bt-tr bt-plain" href="#partner-pricing" data-nav="partner-pricing">
+        <span class="bt-art" aria-hidden="true"></span>
+        <span class="bt-head"><span class="bt-here" aria-hidden="true">You are here</span><em class="bt-meta">3 ways</em></span>
+        <span class="bt-foot"><b class="bt-t">Pricing</b><small>Start small on one show, or license the venue for every event.</small></span>
+        <span class="bt-go" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span>
+      </a>
     </nav>
-    <nav class="menu-sub" aria-label="Help" data-for="fans">
-      <a class="pill" href="#faq">Questions</a><a class="pill" href="#contact">Contact</a>
-    </nav>
-    <nav class="menu-links" aria-label="Main" data-for="partners">
-      <a href="#partners" data-nav="partners">Overview</a><a href="#partner-uses" data-nav="partner-uses">Who it’s for</a><a href="#partner-demo" data-nav="partner-demo">Try a venue</a><a href="#partner-pricing" data-nav="partner-pricing">Pricing</a>
-    </nav>
-    <div class="menu-sub" data-for="partners"><a class="btn btn-coral" href="#partner-contact">Book a demo <svg><use href="#i-arrow"/></svg></a></div>
+    <div class="menu-foot">
+      <nav class="menu-sub" aria-label="Help" data-for="fans"><a class="pill" href="#faq">Questions</a><a class="pill" href="#contact">Contact</a></nav>
+      <div class="menu-corner">
+        <nav class="mode mode-lg" aria-label="Choose your side">
+          <a href="#home" data-mode="fans">For fans</a>
+          <a href="#partners" data-mode="partners">For partners</a>
+        </nav>
+        <a class="menu-passes" href="#passes" data-nav="passes" data-for="fans"><svg aria-hidden="true"><use href="#i-tix"/></svg>My 3D passes<span class="badge" data-count="passes" hidden></span></a>
+        <a class="btn btn-coral" href="#partner-contact" data-for="partners">Book a demo <svg><use href="#i-arrow"/></svg></a>
+      </div>
+    </div>
   </div>
 </div>
 
