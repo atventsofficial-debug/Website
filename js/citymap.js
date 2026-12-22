@@ -182,6 +182,8 @@ export class CityMap {
     // arrive, and above it what moves every frame (the walk's glow, the pulse).
     this.canvas = this.el.querySelector('.cm-top');
     this.ctx = this.canvas.getContext('2d');
+    // Browsers whose canvas has no filter (older Safari) brighten the photo with CSS instead.
+    this.el.classList.toggle('cm-cssfilter', !('filter' in this.ctx));
     this.pins = this.el.querySelector('.cm-pins');
     this.base = this.el.querySelector('.cm-base');
     // Under a flight: one wide picture of everything the flight passes over, so pulling back
@@ -475,6 +477,7 @@ export class CityMap {
       if (u >= 1) { this.view = { ...to }; this.anim = null; if (a.farView) this._landed(a, now); }
     }
     const moving = this._moving(now);
+    if (moving !== this._movingCls) { this._movingCls = moving; this.el.classList.toggle('is-moving', moving); }
     // Tiles that came in: one redraw for all that arrived in the last moment, not one each.
     if (this._tileDue && !moving && now - (this._tileAt || 0) > 160) { this._tileDue = false; this._tileAt = now; this.dirty = true; }
     if (this._shifted && !moving) this.dirty = true;
@@ -567,6 +570,14 @@ export class CityMap {
       c.strokeStyle = me ? C.coral : 'rgba(236, 84, 70, 0.35)'; c.lineWidth = (me ? 2.2 : 1.2) * px; c.stroke(ven.path);
     }
     if (this.route) this._drawVeil(c);
+    // The photo brightened once, here, where it is drawn: as a CSS filter on the layer the
+    // graphics card redid it every frame the picture slid during a flight.
+    if (this.sat && 'filter' in c) {
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+      c.filter = 'brightness(1.18) contrast(1.06) saturate(1.12)'; c.globalCompositeOperation = 'copy';
+      c.drawImage(cv, 0, 0);
+      c.restore();
+    }
   }
 
   _drawStreets(c) {

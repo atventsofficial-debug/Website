@@ -4234,7 +4234,11 @@ html.has-buy { overflow: hidden; }
 /* ---------- Directions on the satellite map (js/citymap.js 'spots', js/harih.js) ---------- */
 .citymap.is-sat { background: #1d211c; }
 /* The photo in daylight: brighter and a touch richer, done once on the GPU for the whole map. */
-.citymap.is-sat :is(.cm-base, .cm-far) { filter: brightness(1.18) contrast(1.06) saturate(1.12); }
+/* The photo's brightening is drawn into it (js/citymap.js), not a filter redone every frame. */
+.citymap.is-sat.cm-cssfilter :is(.cm-base, .cm-far) { filter: brightness(1.18) contrast(1.06) saturate(1.12); }
+/* While the map flies or is dragged the pins move every frame: no soft shadows to redraw then. */
+.citymap.is-moving .cm-pin, .citymap.is-moving .cm-pin.is-on { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.citymap.is-moving .cm-pin.is-on { box-shadow: 0 0 0 2px #fff; }
 .citymap.is-sat::after { background: radial-gradient(130% 100% at 40% 45%, transparent 65%, rgba(0, 0, 0, 0.32)); }
 .citymap.is-sat .cm-pin { background: rgba(18, 15, 14, 0.94); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 4px 14px rgba(0, 0, 0, 0.55); }
 .citymap.is-sat .cm-pin.is-on { background: #ff8a2a; color: #1b0e04; box-shadow: 0 0 0 2px #fff, 0 0 26px rgba(255, 138, 42, 0.9); }
