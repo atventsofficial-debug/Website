@@ -2295,6 +2295,9 @@ function finishWait(check) {
 
 export function renderPasses({ check = false, after = false } = {}) {
   const m = accountOn() ? me() : null;
+  // Who is signed in, with the way out, under the note; shown only with the passes drawn.
+  const meCard = $('#passes-me');
+  if (meCard) meCard.hidden = true;
   if (accountOn()) {
     bindSignIn();
     if (!m && meNews.signing) { drawWait(null); return; }
@@ -2315,7 +2318,10 @@ export function renderPasses({ check = false, after = false } = {}) {
   $('#passes-note').textContent = list.length
     ? `${plural(list.length, 'pass', 'passes')} on this device${open < list.length ? `, ${open} open` : ''}. Each opens the seat views of its concert.`
     : m ? (freeOn() ? 'Free access is on for this email.' : 'No paid 3D pass for this email yet.') : 'Passes you unlock appear here, on the device you unlocked them on.';
-  if (m) $('#passes-note').insertAdjacentHTML('beforeend', ` <span class="me-line">Signed in as <b>${esc(m.email)}</b> · <button class="link" type="button" id="me-out">Sign out</button></span>`);
+  if (m && meCard) {
+    meCard.innerHTML = `<span class="me-av" aria-hidden="true">${esc(m.email.trim().charAt(0))}</span><span class="me-id"><small>Signed in as</small><b title="${esc(m.email)}">${esc(m.email)}</b></span><button class="btn btn-line btn-sm me-out" type="button" id="me-out">${icon('i-logout')}<span>Sign out</span></button>`;
+    meCard.hidden = false;
+  }
   $('#passes-body').innerHTML = list.length
     ? `<div class="pass-grid${after ? ' is-arriving' : ''}">${list.map(p => passCard(p)).join('')}</div>`
     : m && freeOn() ? freePick()
