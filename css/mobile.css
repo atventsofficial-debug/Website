@@ -158,6 +158,8 @@
   .bt-pop { right: 4%; top: 6%; height: 92%; }
   .bt-tr .bt-foot { max-width: 70%; }
   .bt-tr .bt-meta { margin-left: 0; }   /* the count on the left, clear of the model's head */
+  .fd { top: 3%; right: -3%; width: 62%; height: auto; max-width: none; }
+  .bt-fo .bt-foot { max-width: none; }
   .menu.is-open .bento .bt:hover { translate: none; }
   /* Questions and Contact are in the footer's last line on a phone, not in the sheet. */
   .menu .menu-sub { display: none; }

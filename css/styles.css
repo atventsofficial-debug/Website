@@ -264,8 +264,17 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
 .bt-paper:hover .bt-go { color: #fff; }
 /* Footage is not out yet: a dashed edge, the picture greyed. */
 .bt-soon { border-style: dashed; border-color: rgba(255, 255, 255, 0.2); }
-.bt-soon .bt-art > img { filter: grayscale(1); opacity: .35; }
-.bt-soon:hover .bt-art > img { opacity: .5; }
+/* Its picture: a folder of fans' clips from a show, drawn in place (index.html), the clips
+   sliding up out of it on hover. */
+.bt-fo .bt-art { background: radial-gradient(70% 80% at 78% 40%, rgba(236, 84, 70, 0.18), transparent 70%), #1b1817; }
+.bt-fo .bt-art::after { background: linear-gradient(180deg, rgba(20, 18, 18, 0) 50%, rgba(20, 18, 18, 0.85) 100%); }
+.fd { position: absolute; top: 9%; right: 4%; height: 58%; width: auto; max-width: 52%; overflow: visible; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.45)); }
+.fd-clip { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.bt-fo:hover .fd-clip { transform: translateY(-7px); }
+.bt-fo:hover g:nth-of-type(3) > .fd-clip { transition-delay: .05s; }
+.bt-fo:hover g:nth-of-type(4) > .fd-clip { transition-delay: .1s; }
+.bt-fo .bt-meta { margin-left: 0; }
+.bt-fo .bt-foot { max-width: 50%; padding-right: 0; }
 .bt-art > img.is-cut { inset: auto; top: 10%; right: 8%; width: 48%; height: 50%; object-fit: contain; object-position: 50% 0; opacity: .95; }
 .bt-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .bt-here { display: none; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--coral); color: #fff; font: 700 11px/1 var(--font); letter-spacing: .02em; white-space: nowrap; }
