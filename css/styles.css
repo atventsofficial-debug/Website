@@ -1055,7 +1055,7 @@ body[data-mode="style"] [data-for="fans"], body[data-mode="style"] [data-for="pa
   .stage :is(.event-card, .compare, .pov-hint) { top: calc(var(--bar-b) + 14px); }
   #stage.drop-over .app-side { opacity: 0; pointer-events: none; transform: translateY(8px); }
   /* With the street map open the other buttons stay where they are, dimmed. */
-  .stage.map-open .tools :is(.sq:not(#t-access):not(#t-reset):not([hidden]), .zoom:not([hidden])), body:not(.in-tour) .stage.map-open .tools #t-reset { display: flex; opacity: 0.3; pointer-events: none; }
+  .stage.map-open .tools :is(.sq:not(#t-access):not(#day-btn):not(#t-reset):not([hidden]), .zoom:not([hidden])), body:not(.in-tour) .stage.map-open .tools #t-reset { display: flex; opacity: 0.3; pointer-events: none; }
 }
 /* A narrower computer: the zoom loses its word. js/viewer.js moves the tour's name into the
    room between the buttons, cut short if it must be; only when even that does not fit do the
@@ -3467,7 +3467,9 @@ html.lang-swap body { opacity: .35; }
 .cm-attr a { color: inherit; }
 .stage.map-open .tools, .stage.map-open .sections, .stage.map-open .app-side, .stage.map-open .seatcard, .stage.map-open .event-card, .stage.map-open .pov-hint { opacity: 0; pointer-events: none; }
 .stage.map-open .tools { opacity: 1; }
-.stage.map-open .tools :is(.sq:not(#t-access), .zoom) { display: none; }
+.stage.map-open .tools :is(.sq:not(#t-access):not(#day-btn), .zoom) { display: none; }
+.stage.day-map .tools #t-access { display: none; }
+.stage.map-open:not(.day-map) .tools #day-btn { display: none; }
 .acc-views { margin-top: -4px; }
 .acc-map { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
 .acc-map.is-loading { background: transparent; border: 1.5px dashed var(--line-2); }
@@ -4116,3 +4118,32 @@ html.has-buy { overflow: hidden; }
 .acc-break-miss li.is-hit { color: var(--coral-2); }
 .acc-break-back { font-size: 14px; }
 .acc-break-back b { color: var(--text); }
+
+/* ---------- On the day (js/harih.js): the area round the venue, on the street map ---------- */
+.day-tabs { flex-wrap: wrap; border-radius: 18px; }
+.day-tabs button { flex: 1 0 auto; }
+.day-note { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 196, 64, 0.1); font-size: 12px; line-height: 1.4; color: #f3d48a; }
+.day-note svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.day-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.day-it { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; border-radius: 12px; transition: background .2s; }
+.day-it:hover { background: rgba(255, 255, 255, 0.05); }
+.day-it.is-on { background: rgba(236, 84, 70, 0.14); box-shadow: inset 0 0 0 1.5px var(--coral); }
+.day-it > button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 9px 4px 9px 8px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.day-tx { display: grid; gap: 3px; min-width: 0; }
+.day-tx b { font: 600 13.5px/1.25 var(--font); }
+.day-tx small { font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.day-it.is-sample .day-tx b { color: rgba(244, 240, 238, 0.75); }
+.day-gm { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); font: 600 11px/1 var(--font); color: var(--text); text-decoration: none; white-space: nowrap; }
+.day-gm svg { width: 11px; height: 11px; }
+.day-gm:hover { background: rgba(255, 255, 255, 0.16); }
+.day-go { justify-content: center; }
+.day-badge[data-kind="wc"], .cm-spot[data-kind="wc"] b { background: #4fb3e8; color: #08202c; }
+.day-badge[data-kind="pray"], .cm-spot[data-kind="pray"] b { background: #3ecf7a; color: #0b2616; }
+.day-badge[data-kind="atm"], .cm-spot[data-kind="atm"] b { background: #f2c14e; color: #2a1f05; }
+.day-badge[data-kind="gate"], .cm-spot[data-kind="gate"] b { background: var(--coral); color: #fff; }
+.day-badge[data-kind="booth"], .cm-spot[data-kind="booth"] b, .day-badge[data-kind="freebie"], .cm-spot[data-kind="freebie"] b { background: #fff; color: var(--ink); }
+.cm-spot.is-sample { opacity: .78; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3) inset, 0 6px 18px rgba(0, 0, 0, 0.5); border: 1px dashed rgba(255, 255, 255, 0.45); }
+.cm-pins.has-route .cm-spot:not(.is-on) { opacity: .55; }
+@media (max-width: 960px) {
+  .stage.map-open .day-panel { top: auto; bottom: max(12px, env(safe-area-inset-bottom, 0px)); max-height: 50%; }
+}

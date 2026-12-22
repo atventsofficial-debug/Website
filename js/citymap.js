@@ -88,9 +88,14 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 export class CityMap {
-  constructor(host, { onPick } = {}) {
+  // mode 'spots': On the day (js/harih.js) — the places round the venue (toilets, prayer
+  // rooms, gates, booths) as pins instead of the stops, set with setSpots.
+  constructor(host, { onPick, onSpot, mode = 'stops' } = {}) {
     this.host = host;
     this.onPick = onPick;
+    this.onSpot = onSpot;
+    this.mode = mode;
+    this.spots = [];
     this.el = document.createElement('div');
     this.el.className = 'citymap';
     this.el.hidden = true;
@@ -125,7 +130,7 @@ export class CityMap {
     const span = this.venue ? this._span(this.venue.ring) : 200;
     const { w: rw, h: rh } = this._room(), room = Math.min(rw, rh);
     const from = { x: c[0], y: c[1], s: (room * 0.95) / span };
-    const to = this._fitAround(c, Math.max(420, ...this.walks.slice(0, 6).map(s => Math.hypot(s.x - c[0], s.y - c[1]) * 1.3)));
+    const to = this.mode === 'spots' ? this._fitAround(c, 520) : this._fitAround(c, Math.max(420, ...this.walks.slice(0, 6).map(s => Math.hypot(s.x - c[0], s.y - c[1]) * 1.3)));
     this.view = { ...from };
     this._pinsBuild();
     this.el.classList.remove('is-in');
@@ -157,6 +162,23 @@ export class CityMap {
       if (this.venue) this.venue.ring.forEach((v, i) => (i % 2 ? ys : xs).push(v));
       this.flyTo(this._fitBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)), still() ? 0 : 900);
     }
+  }
+
+  // On the day: the places shown, and the one picked (by id) or none.
+  setSpots(list, on = null) {
+    this.spots = list;
+    this.spotOn = on;
+    if (this.area) this._pinsBuild();
+    this.dirty = true;
+  }
+  // The places of one tab in view, or the one picked brought to the middle.
+  focusSpots(on = null) {
+    const list = on != null ? this.spots.filter(p => p.id === on) : this.spots;
+    if (!list.length || !this.area) return;
+    if (list.length === 1) { const [p] = list; this.flyTo(this._centreFor(p.x, p.y, Math.max(this.view.s, 1.1)), still() ? 0 : 700); return; }
+    const xs = list.map(p => p.x), ys = list.map(p => p.y);
+    if (this.venue) this.venue.ring.forEach((v, i) => (i % 2 ? ys : xs).push(v));
+    this.flyTo(this._fitBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)), still() ? 0 : 800);
   }
 
   flyTo(to, ms) {
@@ -238,6 +260,8 @@ export class CityMap {
       if (z) { const r = this.el.getBoundingClientRect(), i = this.inset, room = this._room(); this._zoomAt(r.left + i.left + room.w / 2, r.top + i.top + room.h / 2, z === 'in' ? 1.6 : 1 / 1.6, true); return; }
       const pin = e.target.closest('[data-stop]');
       if (pin) this.onPick?.(+pin.dataset.stop);
+      const spot = e.target.closest('[data-spot]');
+      if (spot) this.onSpot?.(spot.dataset.spot);
     });
   }
   _zoomAt(clientX, clientY, k, animate = false) {
@@ -251,6 +275,14 @@ export class CityMap {
   // ---------- pins
 
   _pinsBuild() {
+    if (this.mode === 'spots') {
+      const others = Object.entries(this.area.venues).filter(([p]) => p !== this.place);
+      this.pins.innerHTML = this.spots.map(p => `<button class="cm-pin cm-spot${p.id === this.spotOn ? ' is-on' : ''}${p.sample ? ' is-sample' : ''}" type="button" data-spot="${esc(p.id)}" data-kind="${esc(p.kind)}" aria-pressed="${p.id === this.spotOn}"><b>${esc(p.badge)}</b><span>${esc(p.short || p.name)}</span></button>`).join('')
+        + (this.venue ? `<span class="cm-venue is-main"><i></i><span>${esc(this.place)}</span></span>` : '')
+        + others.map(([p]) => `<span class="cm-venue" data-place="${esc(p)}"><span>${esc(p)}</span></span>`).join('');
+      this.pins.classList.toggle('has-route', this.spotOn != null);
+      return;
+    }
     const near = new Set();
     // The nearest few of each kind; the rest stay off the map to keep it calm.
     for (const [k] of KINDS) this.walks.filter(s => s.kind === k).slice(0, k === 'tj' || k === 'bus' ? 3 : 2).forEach(s => near.add(s.id));
@@ -262,12 +294,19 @@ export class CityMap {
     this._pinsPaint();
   }
   _pinsPaint() {
+    if (this.mode === 'spots') return;
     const id = this.route?.stop.id;
     this.pins.classList.toggle('has-route', id != null);
     this.pins.querySelectorAll('.cm-pin').forEach(b => { const on = +b.dataset.stop === id; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
   }
   _pinsPlace() {
-    for (const b of this.pins.querySelectorAll('.cm-pin')) {
+    for (const b of this.pins.querySelectorAll('.cm-spot')) {
+      const p = this.spots.find(q => q.id === b.dataset.spot);
+      if (!p) continue;
+      const [x, y] = this.toScreen(p.x, p.y);
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    }
+    for (const b of this.pins.querySelectorAll('.cm-pin:not(.cm-spot)')) {
       const s = this.walks.find(w => w.id === +b.dataset.stop);
       const [x, y] = this.toScreen(s.x, s.y);
       b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
