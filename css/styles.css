@@ -4164,9 +4164,11 @@ html.has-buy { overflow: hidden; }
 .day-gm:hover { background: rgba(255, 255, 255, 0.16); }
 .day-go { justify-content: center; }
 .kind-ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.acc-badge:has(> .kind-ic) { width: 28px; min-width: 28px; height: 28px; padding: 0; }
-.cm-pin b:has(> .kind-ic) { width: 22px; min-width: 22px; padding: 0; }
-.cm-pin b .kind-ic { width: 13px; height: 13px; }
+/* The icons white on a dark round, every kind alike (no coloured badges). */
+.acc-badge.day-badge:has(> .kind-ic) { width: 28px; min-width: 28px; height: 28px; padding: 0; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); color: #fff; }
+.citymap .cm-pin b:has(> .kind-ic) { width: 22px; min-width: 22px; padding: 0; background: transparent; color: #fff; }
+.citymap .cm-pin.is-on b:has(> .kind-ic) { color: inherit; }
+.cm-pin b .kind-ic { width: 14px; height: 14px; }
 .day-badge[data-kind="wc"], .cm-spot[data-kind="wc"] b { background: #4fb3e8; color: #08202c; }
 .day-badge[data-kind="pray"], .cm-spot[data-kind="pray"] b { background: #3ecf7a; color: #0b2616; }
 .day-badge[data-kind="atm"], .cm-spot[data-kind="atm"] b { background: #f2c14e; color: #2a1f05; }
