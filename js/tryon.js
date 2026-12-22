@@ -96,7 +96,7 @@ function shell() {
       <button type="button" class="tl-x" id="tl-close" aria-label="Back to the runway">${icon('i-x')}</button>
       <ul class="tl-run" id="tl-run"></ul>
       <div class="tl-openbar"><p class="tl-tap">Tap a dot to see the piece</p></div>
-      <a class="tl-bag" id="tl-bag" href="#passes" hidden></a>
+      <div class="tl-bag" id="tl-bag" hidden></div>
       <div class="tl-prog" id="tl-prog">
         <button type="button" class="tl-prev" id="tl-prev" aria-label="Previous look">${icon('i-back')}</button>
         <div class="tl-segs" id="tl-segs" role="group" aria-label="Looks"></div>
@@ -279,7 +279,13 @@ function paintBag() {
   const done = all.filter(g => have.has(g.pack)).length;
   bag.hidden = ui.cat === 'outfit' || ui.open;
   bag.innerHTML = `<span class="tl-bag-ic">${icon('i-bag')}</span><span class="tl-bag-tx"><b>Your bag</b><small>${have.size ? `${done} of ${all.length} packed` : 'Tick it off in your 3D Pass checklist'}</small></span>
-    <span class="tl-bag-dots">${all.map(g => `<img src="assets/packing/${g.pic}.webp" alt="${esc(g.name)}" title="${esc(g.name)}" width="240" height="240" class="${have.has(g.pack) ? 'is-in' : ''}" loading="lazy">`).join('')}</span>`;
+    <span class="tl-bag-dots">${all.map(g => {
+      const pic = `<img src="assets/packing/${g.pic}.webp" alt="${esc(g.name)}" width="240" height="240" loading="lazy">`;
+      // Packed: green. Not yet: a tap finds it on the shop.
+      return have.has(g.pack) ? `<span class="tl-bag-it is-in" title="${esc(g.name)}: packed">${pic}</span>`
+        : `<a class="tl-bag-it" href="${esc(shopeeHref(g))}" target="_blank" rel="sponsored noopener" data-shop="${esc(g.id)}" title="${esc(g.name)}: find it on ${esc(shopOf(g))}">${pic}<em>Shopee</em></a>`;
+    }).join('')}</span>
+    <a class="tl-bag-go" href="#passes">Checklist ${icon('i-arrow')}</a>`;
 }
 
 // The size the fan's height and weight give for this piece, once they have told us.

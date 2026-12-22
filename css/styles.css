@@ -3840,10 +3840,10 @@ html.lang-swap body { opacity: .35; }
 /* An item on the runway stands on a lit stand, smaller than a person. */
 .tl-look.is-gear { height: 32%; aspect-ratio: 1 / 1; bottom: 14%; }
 .tl-look.is-gear .tl-fig img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .55)); }
-.tl-look.is-gear .tl-fig { animation: tl-gear-turn 6s ease-in-out infinite; }
+.tl-look.is-gear .tl-fig { animation: tl-gear-turn 8s ease-in-out infinite; }
 .tl-look.is-gear .tl-mirror { top: calc(100% + 14px); }
 .tl-stand { position: absolute; left: 6%; right: 6%; top: calc(100% - 4px); height: 18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(232, 238, 255, .55), rgba(232, 238, 255, .08) 70%, transparent); box-shadow: 0 0 40px rgba(232, 238, 255, .18); pointer-events: none; }
-@keyframes tl-gear-turn { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3%) rotate(2deg); } }
+@keyframes tl-gear-turn { 0%, 100% { transform: perspective(900px) translateY(0) rotateY(-28deg); } 50% { transform: perspective(900px) translateY(-3%) rotateY(28deg); } }
 @media (prefers-reduced-motion: reduce) { .tl-look.is-gear .tl-fig { animation: none; } }
 .tl-gear .tl-tx small { white-space: normal; }
 /* Your bag: what is packed, from the checklist in the 3D Pass. */
@@ -3855,8 +3855,13 @@ html.lang-swap body { opacity: .35; }
 .tl-bag-tx b { font: 600 13px/1.1 var(--font); }
 .tl-bag-tx small { font: 400 12px/1.2 var(--font); color: var(--tl-soft); white-space: nowrap; }
 .tl-bag-dots { display: flex; gap: 4px; }
-.tl-bag-dots img { width: 26px; height: 26px; object-fit: contain; padding: 2px; border-radius: 8px; background: rgba(255, 255, 255, .06); opacity: .38; filter: grayscale(1); }
-.tl-bag-dots img.is-in { opacity: 1; filter: none; box-shadow: inset 0 0 0 1.5px #3ecf8e; }
+.tl-bag-it { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #f1eeeb; box-shadow: inset 0 0 0 2px rgba(236, 84, 70, .9); overflow: hidden; transition: transform .15s; }
+.tl-bag-it img { width: 80%; height: 80%; object-fit: contain; mix-blend-mode: multiply; }
+.tl-bag-it em { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; background: rgba(236, 84, 70, .92); font: 600 7.5px/1 var(--font); font-style: normal; color: #fff; text-align: center; }
+a.tl-bag-it:hover { transform: translateY(-2px); }
+.tl-bag-it.is-in { background: #dff5e7; box-shadow: inset 0 0 0 2px #3ecf8e; }
+.tl-bag-go { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, .08); font: 500 12px/1 var(--font); color: var(--text); text-decoration: none; white-space: nowrap; }
+.tl-bag-go svg { width: 12px; height: 12px; }
 .tl-prev { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; transition: background .15s; }
 .tl-prev:hover { background: rgba(255, 255, 255, .08); }
 .tl-prev:disabled { opacity: .3; cursor: default; background: none; }
@@ -3948,7 +3953,9 @@ html.lang-swap body { opacity: .35; }
   .tl-bag { left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); max-width: none; padding: 6px 10px 6px 6px; }
   .tl-bag-ic { width: 30px; height: 30px; }
   .is-gear .tl-prog { bottom: 140px; }
-  .tl-bag-dots img { width: 22px; height: 22px; }
+  .tl-bag-it { width: 34px; height: 34px; }
+  .tl-bag-go { display: none; }
+  .tl-bag-dots { overflow-x: auto; scrollbar-width: none; }
   .tl-seg { width: 24px; }
   .tl-seg.is-at { width: 116px; }
   .tl-openbar { bottom: 16px; }

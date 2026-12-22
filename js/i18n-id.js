@@ -1426,6 +1426,8 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^(.+): find it on (.+)$/, '$1: cari di $2'],
+  [/^(.+): packed$/, '$1: sudah di tas'],
   [/^([\d.,]+ k?m) from the stadium$/, '$1 dari stadion'],
   [/^Directions to (.+) in Google Maps$/, 'Rute ke $1 di Google Maps'],
   [/^Drawing the area round (.+)…$/, 'Menggambar kawasan sekitar $1…'],
