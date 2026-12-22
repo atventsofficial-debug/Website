@@ -179,6 +179,7 @@ async function openMap(opts) {
   city ||= new CityMap($('#stage'), { mode: 'spots', onSpot: id => { placesPick(id, city, plusOpen(state.venue)); paintAccess(opts); } });
   mapView = true; mapReady = false;
   $('#stage')?.classList.add('map-open');
+  goFull();
   paintAccess(opts);
   city.setInset(mapInset());
   try {
@@ -189,14 +190,29 @@ async function openMap(opts) {
     placesShow(city, plusOpen(state.venue), false);
     setTimeout(() => { if (mapView) placesShow(city, plusOpen(state.venue)); }, 1800);
   } catch {
-    mapFailed = true; mapView = false;
+    mapFailed = true; mapView = false; leaveFull();
     $('#stage')?.classList.remove('map-open');
   }
   paintAccess(opts);
 }
 
+// Around the venue fills the whole screen, browser bars gone, as soon as it opens (it opens
+// on a tap, which the browser asks for). Where a browser has no full screen (iPhone Safari)
+// it already fills the window. Closing the map leaves full screen only if the map entered it.
+let fullByMap = false;
+function goFull() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || !document.fullscreenEnabled || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' }).then(() => { fullByMap = true; }).catch(() => {});
+}
+function leaveFull() {
+  if (fullByMap && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  fullByMap = false;
+}
+
 function closeMap() {
   mapView = false; mapReady = false;
+  leaveFull();
   city?.close();
   $('#stage')?.classList.remove('map-open');
 }
