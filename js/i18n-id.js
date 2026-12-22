@@ -1435,6 +1435,7 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^Shopee price on (\d+) Dec (\d{4})$/, 'Harga Shopee per $1 Des $2'],
   [/^Buy on (.+)$/, 'Beli di $1'],
   [/^(.+): find it on (.+)$/, '$1: cari di $2'],
   [/^(.+): packed$/, '$1: sudah di tas'],

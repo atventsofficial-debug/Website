@@ -11,6 +11,8 @@ import { GEAR, GEAR_CATS, gearCat, shopeeHref, shopOf, packedKeys } from './gear
 
 const LINKS = () => state.cfg?.shopLinks || {};
 const el = id => document.getElementById(id);
+// When the prices in js/gear.js were read off Shopee. The shop's own price is the one that counts.
+const PRICED = '22 Dec 2026';
 const rp = n => `Rp${Number(n).toLocaleString('id-ID')}`;
 const clickId = () => [...crypto.getRandomValues(new Uint8Array(9))].map(b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 const ui = { cat: 'all', todo: false, bound: false };
@@ -68,9 +70,10 @@ function card(g, packed) {
       <div class="gs-body">
         <p class="gs-kind">${esc(gearCat(g.cat)?.label || '')}</p>
         <h3>${esc(g.name)}</h3>
+        ${g.pick ? `<p class="gs-pick">${esc(g.pick.replace(/, Mall$/, ''))}${/, Mall$/.test(g.pick) ? ' · Shopee Mall' : ''}</p>` : ''}
         <p class="gs-why">${esc(g.why)}</p>
         <div class="gs-foot">
-          <span class="gs-price${g.price ? '' : ' is-none'}">${g.price ? rp(g.price) : 'See price on the shop'}</span>
+          <span class="gs-price${g.price ? '' : ' is-none'}">${g.price ? `${rp(g.price)}<small>Shopee price on ${PRICED}</small>` : 'See price on the shop'}</span>
           <a class="gs-buy" href="${esc(href)}" target="_blank" rel="sponsored noopener" data-shop="${esc(g.id)}">Buy on ${esc(shop)}${icon('i-out')}</a>
         </div>
       </div>

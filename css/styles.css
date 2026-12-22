@@ -4214,9 +4214,11 @@ html.has-buy { overflow: hidden; }
 .gs-body { display: flex; flex: 1; flex-direction: column; padding: var(--s4); }
 .gs-kind { margin: 0 0 6px; font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
 .gs-body h3 { margin: 0 0 6px; font: 600 16px/1.25 var(--font); }
+.gs-pick { margin: -2px 0 8px; font: 500 12px/1.3 var(--font); color: var(--coral-2); }
 .gs-why { margin: 0 0 var(--s4); font-size: 13px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gs-foot { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
 .gs-price { font: 600 15px/1 var(--font); }
+.gs-price small { display: block; margin-top: 4px; font: 400 11px/1.2 var(--font); color: var(--dim); }
 .gs-price.is-none { font: 500 12px/1.2 var(--font); color: var(--muted); }
 .gs-buy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 14px; border-radius: 10px; background: var(--coral); font: 600 13px/1 var(--font); color: #fff; text-decoration: none; transition: background .15s; }
 .gs-buy:hover { background: var(--coral-2); }

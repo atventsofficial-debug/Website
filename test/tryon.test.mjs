@@ -190,7 +190,8 @@ test('the outfit page calls only functions it declares or imports', () => {
 test('a thing to bring goes through the first shop with an Involve Asia link, Shopee first', async () => {
   const { GEAR, shopeeHref, shopOf } = await import('../js/gear.js');
   const g = GEAR[0], opts = { sub: 'g-abc', src: 'ig' };
-  assert.match(shopeeHref(g, {}, opts), /^https:\/\/shopee\.co\.id\/search\?keyword=/);
+  assert.equal(shopeeHref(g, {}, opts), g.url);
+  assert.match(g.url, /^https:\/\/shopee\.co\.id\/product\/\d+\/\d+$/);
   const viaBlibli = new URL(shopeeHref(g, { shopee: '', blibli: 'https://invl.me/x?aff_sub={sub}&aff_sub2={src}&aff_sub4={item}&url={url}' }, opts));
   assert.equal(viaBlibli.host, 'invl.me');
   assert.equal(viaBlibli.searchParams.get('aff_sub'), 'g-abc');
@@ -199,5 +200,5 @@ test('a thing to bring goes through the first shop with an Involve Asia link, Sh
   assert.equal(shopOf(g, { blibli: 'x' }), 'Blibli');
   const viaShopee = new URL(shopeeHref(g, { shopee: 'https://invl.me/s?aff_sub={sub}&url={url}', blibli: 'https://invl.me/x?url={url}' }, opts));
   assert.equal(viaShopee.pathname, '/s');
-  assert.match(viaShopee.searchParams.get('url'), /^https:\/\/shopee\.co\.id\/search/);
+  assert.equal(viaShopee.searchParams.get('url'), g.url);
 });
