@@ -1,6 +1,22 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+  'On the': 'Jadwal',
+  'night': 'hari H',
+  'Wristbands are exchanged at Basket Hall GBK, not at the main stadium: for Day 1 on Mon 21 or Thu 24 December, 10:00 to 21:00, or on the show day, 09:00 to 19:00. Bring the e-voucher, printed or on your phone, and an original ID in the same name (a passport for fans from abroad); up to two order IDs per queue. Someone else can exchange for you with a letter of authority on a Rp10.000 meterai and a copy of your ID. VIP Package holders collect their laminate, lanyard, poster and gift there.': 'Gelang ditukar di Basket Hall GBK, bukan di stadion utama: untuk Day 1 pada Senin 21 atau Kamis 24 Desember, pukul 10.00 sampai 21.00, atau di hari konser, pukul 09.00 sampai 19.00. Bawa e-voucher, dicetak atau di ponsel, dan identitas asli dengan nama yang sama (paspor untuk penggemar dari luar negeri); maksimal dua order ID per antrean. Orang lain bisa menukarkan untukmu dengan surat kuasa bermeterai Rp10.000 dan fotokopi identitasmu. Pemegang VIP Package mengambil laminate, lanyard, poster, dan gift-nya di sana.',
+  'Wristbands are exchanged at Basket Hall GBK, not at the main stadium: for Day 2 on Tue 22 or Fri 25 December, 10:00 to 21:00, or on the show day, 09:00 to 19:00. Bring the e-voucher, printed or on your phone, and an original ID in the same name (a passport for fans from abroad); up to two order IDs per queue. Someone else can exchange for you with a letter of authority on a Rp10.000 meterai and a copy of your ID. VIP Package holders collect their laminate, lanyard, poster and gift there.': 'Gelang ditukar di Basket Hall GBK, bukan di stadion utama: untuk Day 2 pada Selasa 22 atau Jumat 25 Desember, pukul 10.00 sampai 21.00, atau di hari konser, pukul 09.00 sampai 19.00. Bawa e-voucher, dicetak atau di ponsel, dan identitas asli dengan nama yang sama (paspor untuk penggemar dari luar negeri); maksimal dua order ID per antrean. Orang lain bisa menukarkan untukmu dengan surat kuasa bermeterai Rp10.000 dan fotokopi identitasmu. Pemegang VIP Package mengambil laminate, lanyard, poster, dan gift-nya di sana.',
+  'Wristbands are exchanged at Basket Hall GBK, not at the main stadium: for Day 3 on Wed 23 or Mon 28 December, 10:00 to 21:00, or on the show day, 09:00 to 19:00. Bring the e-voucher, printed or on your phone, and an original ID in the same name (a passport for fans from abroad); up to two order IDs per queue. Someone else can exchange for you with a letter of authority on a Rp10.000 meterai and a copy of your ID. VIP Package holders collect their laminate, lanyard, poster and gift there.': 'Gelang ditukar di Basket Hall GBK, bukan di stadion utama: untuk Day 3 pada Rabu 23 atau Senin 28 Desember, pukul 10.00 sampai 21.00, atau di hari konser, pukul 09.00 sampai 19.00. Bawa e-voucher, dicetak atau di ponsel, dan identitas asli dengan nama yang sama (paspor untuk penggemar dari luar negeri); maksimal dua order ID per antrean. Orang lain bisa menukarkan untukmu dengan surat kuasa bermeterai Rp10.000 dan fotokopi identitasmu. Pemegang VIP Package mengambil laminate, lanyard, poster, dan gift-nya di sana.',
+  'Jakarta’s governor has asked TransJakarta, MRT and LRT to keep running until everyone has left the concert area. The nearest MRT station is Istora Mandiri.': 'Gubernur Jakarta meminta TransJakarta, MRT, dan LRT tetap beroperasi sampai semua penonton meninggalkan area konser. Stasiun MRT terdekat adalah Istora Mandiri.',
+  'Gates, ARMY ZONE and merch open': 'Gerbang, ARMY ZONE, dan merch dibuka',
+  'The concert area opens, with the ARMY ZONE until 17:00 and the merchandise booths.': 'Area konser dibuka, dengan ARMY ZONE sampai 17.00 dan booth merchandise.',
+  'VIP door opens': 'Pintu VIP dibuka',
+  'VIP Package holders go in for the soundcheck.': 'Pemegang VIP Package masuk untuk soundcheck.',
+  'Soundcheck': 'Soundcheck',
+  'For VIP Package holders, inside the stadium.': 'Untuk pemegang VIP Package, di dalam stadion.',
+  'General door opens': 'Pintu umum dibuka',
+  'Every other category goes in to its seats.': 'Kategori lainnya masuk ke kursinya.',
+  'BTS on stage': 'BTS naik panggung',
+  'The concert starts.': 'Konser dimulai.',
   'Shows coming up': 'Show yang akan datang',
   "Transport": "Transportasi",
   "Gates": "Pintu masuk",
@@ -1493,6 +1509,7 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^(.+)\. Times in ([A-Z]{2,5})\.$/, '$1. Waktu dalam $2.'],
   [/^([\d.,]+ k?m) on foot$/, '$1 jalan kaki'],
   [/^([\d.,]+ k?m) to the venue$/, '$1 ke venue'],
   [/^([\d.,]+ k?m) from the venue$/, '$1 dari venue'],
