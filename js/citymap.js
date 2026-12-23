@@ -426,8 +426,17 @@ export class CityMap {
         + (this.venue ? `<span class="cm-venue is-main"><i></i><span>${esc(this.place)}</span></span>` : '')
         + others.map(([p]) => `<span class="cm-venue" data-place="${esc(p)}"><span>${esc(p)}</span></span>`).join('');
       this.pins.classList.toggle('has-route', this.spotOn != null);
+      // Each pin with its place and how wide it is with its name (a guess from the name's
+      // length, so nothing is measured): what _pinsPlace and _declutter work from.
+      const byId = new Map(this.spots.map(p => [p.id, p]));
+      this._spotPins = [...this.pins.querySelectorAll('.cm-spot')].map(el => {
+        const p = byId.get(el.dataset.spot);
+        return p && { el, p, w: 44 + 7 * (p.short || p.name || '').length, on: p.id === this.spotOn };
+      }).filter(Boolean);
+      this._declutAt = 0;
       return;
     }
+    this._spotPins = null;
     const near = new Set();
     // The nearest few of each kind; the rest stay off the map to keep it calm.
     for (const [k] of KINDS) this.walks.filter(s => s.kind === k).slice(0, k === 'tj' || k === 'bus' ? 3 : 2).forEach(s => near.add(s.id));
@@ -444,13 +453,52 @@ export class CityMap {
     this.pins.classList.toggle('has-route', id != null);
     this.pins.querySelectorAll('.cm-pin').forEach(b => { const on = +b.dataset.stop === id; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
   }
-  _pinsPlace() {
-    for (const b of this.pins.querySelectorAll('.cm-spot')) {
-      const p = this.spots.find(q => q.id === b.dataset.spot);
-      if (!p) continue;
-      const [x, y] = this.toScreen(p.x, p.y);
-      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  // Every pin keeps its icon; a pin's name shows only where it covers no other pin's icon and
+  // no name already shown, the picked place's first, then in the list's order (nearest first).
+  // Places inside the stadium (a dozen round its ring) stand aside, icon and all, where another
+  // icon already sits: zoomed out the stadium is a few dozen pixels across; zoomed in, or
+  // picked, they show. The list keeps them all.
+  _declutter() {
+    const pins = this._spotPins || [];
+    const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    const placed = [];
+    const seq = pins.map((q, i) => i).sort((a, b) => (pins[b].on - pins[a].on) || (!!pins[a].p.inside - !!pins[b].p.inside));
+    for (const i of seq) {
+      const q = pins[i];
+      const gone = !q.on && !!q.p.inside && placed.some(([x, y]) => Math.hypot(x - q.x, y - q.y) < 24);
+      if (!gone) placed.push([q.x, q.y]);
+      if (q.gone !== gone) { q.gone = gone; q.el.classList.toggle('is-gone', gone); }
+      q.icon = [q.x - 14, q.y - 14, q.x + 14, q.y + 14];
     }
+    const icons = pins.filter(q => !q.gone).map(q => q.icon);
+    const shown = [];
+    const order = pins.map((q, i) => i).sort((a, b) => pins[b].on - pins[a].on);
+    for (const i of order) {
+      const q = pins[i];
+      if (q.gone) continue;
+      const name = [q.x + 14, q.y - 13, q.x - 14 + q.w, q.y + 13];
+      const bare = !q.on && (shown.some(b => hit(name, b)) || icons.some(b => b !== q.icon && hit(name, b)));
+      if (!bare) shown.push(name);
+      if (q.bare !== bare) { q.bare = bare; q.el.classList.toggle('is-bare', bare); }
+    }
+    // The other venues' names (Stadion Madya, Basket Hall...) give way to the pins on them.
+    for (const el of this.pins.querySelectorAll('.cm-venue[data-place]')) {
+      if (el._x == null) continue;
+      const w = (el._w ||= 20 + 7.4 * el.textContent.trim().length) / 2;
+      const box = [el._x - w, el._y - 10, el._x + w, el._y + 10];
+      const hidden = shown.some(b => hit(box, b)) || icons.some(b => hit(box, b));
+      if (el._hit !== hidden) { el._hit = hidden; el.hidden = this.view.s < 0.5 || hidden; }
+    }
+  }
+  _pinsPlace() {
+    for (const q of this._spotPins || []) {
+      const [x, y] = this.toScreen(q.p.x, q.p.y);
+      q.x = x; q.y = y;
+      q.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    }
+    // Names that would sit on other pins go, a few times a second while the map moves.
+    const now = performance.now();
+    if (this._spotPins && (!this._movingCls || now - (this._declutAt || 0) > 120)) { this._declutAt = now; this._declutter(); }
     for (const b of this.pins.querySelectorAll('.cm-pin:not(.cm-spot)')) {
       const s = this.walks.find(w => w.id === +b.dataset.stop);
       const [x, y] = this.toScreen(s.x, s.y);
@@ -461,7 +509,8 @@ export class CityMap {
     for (const el of this.pins.querySelectorAll('.cm-venue[data-place]')) {
       const v = this.area.venues[el.dataset.place], [x, y] = this.toScreen(...v.c);
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      el.hidden = this.view.s < 0.5;
+      el._x = x; el._y = y;
+      el.hidden = this.view.s < 0.5 || !!el._hit;
     }
   }
 
@@ -489,7 +538,7 @@ export class CityMap {
       if (u >= 1) { this.view = { ...to }; this.anim = null; if (a.farView) this._landed(a, now); }
     }
     const moving = this._moving(now);
-    if (moving !== this._movingCls) { this._movingCls = moving; this.el.classList.toggle('is-moving', moving); }
+    if (moving !== this._movingCls) { this._movingCls = moving; this.el.classList.toggle('is-moving', moving); if (!moving && this._spotPins) this._declutter(); }
     // Tiles that came in: one redraw for all that arrived in the last moment, not one each.
     if (this._tileDue && !moving && now - (this._tileAt || 0) > 160) { this._tileDue = false; this._tileAt = now; this.dirty = true; }
     if (this._shifted && !moving) this.dirty = true;

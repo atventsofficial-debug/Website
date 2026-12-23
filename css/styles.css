@@ -4411,6 +4411,21 @@ html.has-buy { overflow: hidden; }
 .day-kind { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: var(--muted); }
 .day-kind > span:not(.acc-badge) + span::before { content: "· "; }
 .day-card-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+/* What the promoter's map brought (iMe for BTS): a pill on its tabs, a tag on its places. */
+.day-tabs:has(.day-new) { row-gap: 10px; padding-top: 9px; }
+.day-tab-l { position: relative; }
+.day-new { position: absolute; bottom: calc(100% + 1px); left: 100%; translate: -55% 0; white-space: nowrap; padding: 2.5px 5px; border-radius: 999px; background: var(--coral); box-shadow: 0 0 0 2px var(--panel); color: #fff; font: 700 8.5px/1 var(--font); font-style: normal; letter-spacing: .02em; pointer-events: none; }
+.day-note.is-new { background: rgba(236, 84, 70, 0.12); color: #ffc2b8; }
+.day-src { display: inline-block; margin-right: 6px; padding: 2px 5px; border-radius: 6px; background: rgba(236, 84, 70, 0.16); color: #ff9d8f; font: 700 9.5px/1.1 var(--font); font-style: normal; vertical-align: 1px; }
+.day-kind .day-src { margin: 0 0 0 2px; padding: 3px 7px; }
+.day-kind > span:not(.acc-badge) + span.day-src::before { content: none; }
+.day-grp > span + span { color: #ff9d8f; }
+/* A pin whose name would sit on another pin shows its icon only (js/citymap.js, _declutter). */
+.cm-spot.is-bare { gap: 0; padding-right: 3px; }
+.cm-spot.is-bare > span { display: none; }
+.cm-pins .cm-spot { z-index: 2; }
+.cm-pins .cm-spot.is-gone, .cm-pins.has-route .cm-spot.is-gone { opacity: 0; pointer-events: none; }
+.cm-pins .cm-spot.is-on { z-index: 3; }
 .day-walk { margin: 2px 0 0; }
 .day-acts { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 2px; }
 .day-acts .btn { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 10px; gap: 5px; font-size: 12px; white-space: nowrap; justify-content: center; }
