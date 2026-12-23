@@ -178,21 +178,34 @@ const SHOW = ({ id, image, theme, title, subtitle, dateISO, time = 'TBA', place,
 
 // Each day has its own page on tiket.com.
 const BTS_URL = { 1: 'bts-jakarta-day1', 2: 'bts-jakarta-day2', 3: 'bts-jakarta-3rdshowday' };
+// iMe Indonesia's plan for each show day and for the wristband exchange (20 and 21 December
+// 2026, as reported by Poskota, Medcom and Journal Arta): two exchange days before each show,
+// at Basket Hall GBK, and the show day itself.
+const BTS_SWAP = { 1: 'Mon 21 or Thu 24 December', 2: 'Tue 22 or Fri 25 December', 3: 'Wed 23 or Mon 28 December' };
+const BTS_RUNS = [
+  ['11:00', 'Gates, ARMY ZONE and merch open', 'The concert area opens, with the ARMY ZONE until 17:00 and the merchandise booths.'],
+  ['15:00', 'VIP door opens', 'VIP Package holders go in for the soundcheck.'],
+  ['16:00', 'Soundcheck', 'For VIP Package holders, inside the stadium.'],
+  ['16:30', 'General door opens', 'Every other category goes in to its seats.'],
+  ['19:00', 'BTS on stage', 'The concert starts.'],
+];
 const BTS_DAY = (n, dateISO, more = {}) => ({
   id: `evt-bts-arirang-${n}`, venue: 'gbk-bts', theme: 'bts', style: 'kpop',
   // Seven members, each with a handheld microphone, round the 360 stage.
   lineup: Array.from({ length: 7 }, () => ({ role: 'vocals' })),
   title: 'BTS', subtitle: `World Tour ARIRANG · Day ${n}`,
-  dateISO, time: 'TBA', doors: 'TBA', ends: '', age: '',
+  dateISO, time: '19:00', doors: '16:30', ends: '', age: '',
   host: 'iME Indonesia', hostNote: 'Promoter, with Live Nation',
   blurb: 'BTS bring the ARIRANG world tour to Gelora Bung Karno Main Stadium, on a 360-degree stage in the middle of the field. Every category is seated.',
   about: [
     'VIP Package Rp 4.5M, Platinum (the floor and the tribune closest to the field) Rp 3.65M, CAT 1 in the lower tribune Rp 2.8M, CAT 2 and CAT 3 in the upper tribune Rp 2.3M and Rp 1.8M.',
     'The promoter does not sell restricted-view seats. Official tickets are sold only through tiket.com, four per account per show.',
+    `Wristbands are exchanged at Basket Hall GBK, not at the main stadium: for Day ${n} on ${BTS_SWAP[n]}, 10:00 to 21:00, or on the show day, 09:00 to 19:00. Bring the e-voucher, printed or on your phone, and an original ID in the same name (a passport for fans from abroad); up to two order IDs per queue. Someone else can exchange for you with a letter of authority on a Rp10.000 meterai and a copy of your ID. VIP Package holders collect their laminate, lanyard, poster and gift there.`,
+    'Jakarta’s governor has asked TransJakarta, MRT and LRT to keep running until everyone has left the concert area. The nearest MRT station is Istora Mandiri.',
     PRICES,
     MODEL,
   ],
-  runs: [],
+  runs: BTS_RUNS,
   branding: { wall: 'BTS', sub: 'WORLD TOUR · ARIRANG', band: ['BTS WORLD TOUR', 'ARIRANG', 'GELORA BUNG KARNO', 'JAKARTA'] },
   place: GBK,
   official: { name: 'tiket.com', url: `https://www.tiket.com/en-id/to-do/${BTS_URL[n]}` },
@@ -257,9 +270,9 @@ export const EVENTS = [
     photo: 'event-jis-mcr-1', image: 'mcr-jakarta',
   },
   // Days 1 and 2 sold out on tiket.com, as checked on 21 November 2026.
-  BTS_DAY(1, '2026-12-26T00:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
-  BTS_DAY(2, '2026-12-27T00:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
-  BTS_DAY(3, '2026-12-29T00:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
+  BTS_DAY(1, '2026-12-26T19:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
+  BTS_DAY(2, '2026-12-27T19:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
+  BTS_DAY(3, '2026-12-29T19:00', { soldOut: ['vip', 'plat', 'cat1', 'cat2', 'cat3'] }),
   {
     id: 'evt-gnr-jakarta', venue: 'madya-end', style: 'rock',
     title: "Guns N' Roses", subtitle: 'World Tour 2026',
