@@ -1022,9 +1022,10 @@ export function groupPlan(n, R, round = null) {
   const sizes = squadSizes(n, round ? 4 : (R.runwayEnd ? 5 : 4));
   const frames = [];
   if (round) {
-    // Out on each runway's tip lift (venues3d.js: 1.4 m round, 0.955 of the way out, 0.1 m
-    // over the deck); together on the big lift in the middle (0.2 m over the deck).
-    const { arm: { tip: [tx, tz] } } = round, L = Math.hypot(tx, tz), k = 0.955;
+    // Out on each runway's tip lift (venues3d.js: 1.4 m round, 0.955 of the way out or in the
+    // middle of the platform across the arm, 0.1 m over the deck); together on the big lift in
+    // the middle (0.2 m over the deck).
+    const { arm: { tip: [tx, tz] } } = round, L = Math.hypot(tx, tz), k = round.end ? round.end.at / L : 0.955;
     const arms = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
     const ringR = n <= 4 ? 1.8 : 2.6;
     for (let c = 0; c < arms.length; c++) {

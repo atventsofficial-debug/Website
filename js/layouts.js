@@ -424,10 +424,10 @@ export const BTS_STAGE = {
   roof: 22.5,
   // Each arm as fans' photos show it: its deck ends in a platform set square across it, `at`
   // metres out from the middle, `across` wide and `deep` along the arm, with steps down to the
-  // floor on its outer face either side of a runway (`runW` wide) that carries on out
-  // to `run` metres, near the floor's barrier, where steps go down to the lane and its red
-  // carpet. The arm's tip lift stands on that runway. The platform keeps clear of the
-  // Platinum Floor wings' first rows (P in A and C), which the plan has.
+  // floor on its outer face either side of a ramp (`runW` wide) that slopes from it down to
+  // the floor at `run` metres, near the floor's barrier, where the lane and its red carpet go
+  // on. The arm's tip lift stands in the middle of the platform. The platform keeps clear of
+  // the Platinum Floor wings' first rows (P in A and C), which the plan has.
   end: { at: 40, across: 12, deep: 6, runW: 4.4, run: 64 },
   foh: [[0, -51], [0, 51]],
   production: [[-73, 0], [73, 0]],
