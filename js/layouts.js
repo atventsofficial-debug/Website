@@ -326,9 +326,16 @@ function stadiumRound() {
 export const GBK = {
   p: 1,
   lower: { rx0: 91, rz0: 60, rows: 46, gap: 0.78, rise: 0.23, baseY: 1.13 },
-  // Its front row over row 38 of the lower tier.
-  upper: { rx0: 91 + 37 * 0.78, rz0: 60 + 37 * 0.78, rows: 27, gap: 0.82, rise: 0.47, baseY: 16 },
-  roof: { inner: [92.7, 67.7], outer: [160, 134], innerY: 35, outerY: 30, ribs: 96 },
+  // Its front edge over row 38 of the lower tier. Along that edge, as fans' photos from CAT 3
+  // show, a low wall with a mesh fence on it, and behind them a walkway `deep` metres wide before
+  // row 1. The tier keeps its depth, so its rows are closer than before; each keeps the seats it
+  // had at 0.82 m apart (`countGap`), so no seat is renumbered. Its rise is fitted to the photo
+  // from CAT 3 row 13: the fence's top 23 degrees under the eye, the field just over it.
+  upper: { rx0: 91 + 37 * 0.78, rz0: 60 + 37 * 0.78, rows: 27, gap: 0.745, rise: 0.36, baseY: 16,
+    walk: { after: 0, deep: 2.0, up: 0 }, countGap: 0.82 },
+  // The roof's sheeting, and (`frame`) how far in its space frame reaches past it, open to the
+  // sky, as fans' photos from the lower and upper tiers show.
+  roof: { inner: [92.7, 67.7], outer: [160, 134], innerY: 35, outerY: 30, ribs: 96, frame: [78, 52] },
   columns: [142, 116],
   track: { half: 42.2, r0: 36.5, r1: 46.26 },
   chair: 0.5, stand: 1.5, floor: 0.5,

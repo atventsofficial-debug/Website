@@ -1601,12 +1601,19 @@ export function buildStadium(ctx, venue) {
   const night = !show && !venue.day;
   // GBK is drawn at its real size, half as big again as the other bowls.
   const big = venue.arch === 'gbk';
-  if (show) ctx.setAtmosphere({ house: '#2a2c33', live: '#040506', fogNear: big ? [420, 360] : [260, 220], fogFar: big ? [1350, 1050] : [900, 700], exposure: [1.0, 1.05] });
+  // GBK's roof is a ring open over the field, so its sky shows: the afternoon fans arrive in
+  // with the house lights up, night once the show's lights come on.
+  if (show) ctx.setAtmosphere({ house: '#2a2c33', live: '#040506', fogNear: big ? [420, 360] : [260, 220], fogFar: big ? [1350, 1050] : [900, 700], exposure: [1.0, 1.05], sky: big });
   else if (night) ctx.setAtmosphere({ house: '#0a101c', live: '#060a12', fogNear: [260, 220], fogFar: [900, 760], exposure: [0.78, 1.1], sky: true });
   else ctx.setAtmosphere({ house: '#c9cdd3', live: '#9aa3b4', fogNear: [220, 200], fogFar: [700, 600], exposure: [1.0, 0.95], sky: true });
 
   if (night) scene.add(nightSky());
   else if (!show) scene.add(daySky());
+  else if (big) {
+    const sky = daySky();
+    ctx.mood(sky.material.uniforms.uNight, 'value', 0, 1);
+    scene.add(sky);
+  }
   const hemi = new THREE.HemisphereLight(night ? '#b9cff5' : '#dfe8ff', night ? '#1d2a22' : '#5b5a4c', 1);
   ctx.mood(hemi, 'intensity', show ? 1.15 : night ? 0.62 : 1.25, show ? 0.05 : night ? 0.62 : 1.0);
   scene.add(hemi);
@@ -1646,9 +1653,9 @@ export function buildStadium(ctx, venue) {
 function daySky() {
   return new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uSun: { value: new THREE.Vector3(-0.55, 0.22, -0.8).normalize() } },
+    uniforms: { uSun: { value: new THREE.Vector3(-0.55, 0.22, -0.8).normalize() }, uNight: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vP; uniform vec3 uSun;
+    fragmentShader: `varying vec3 vP; uniform vec3 uSun; uniform float uNight;
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -1664,6 +1671,9 @@ function daySky() {
         float s = max(dot(d, uSun), 0.0);
         col += vec3(1.0, 0.85, 0.6) * (pow(s, 600.0) * 4.0 + pow(s, 8.0) * 0.25);
         if (d.y < 0.0) col = mix(low, vec3(0.42,0.43,0.45), smoothstep(0.0, -0.1, d.y));
+        // Fading to night (uNight, for a show once its lights come on): the city's glow low down.
+        vec3 dark = mix(vec3(0.12, 0.08, 0.07), vec3(0.016, 0.02, 0.035), smoothstep(0.0, 0.3, y));
+        col = mix(col, dark, uNight);
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
@@ -2430,14 +2440,42 @@ function gbkGates(ctx, gates, { gh, gd, way, clear, out, top, concrete, shade, w
   }
 }
 
+// Jakarta's towers round GBK, over the far roof in fans' photos: most of them on the Sudirman
+// and SCBD side (round +z and -x here, as the photos from zone 10 and CAT 3 face), fewer and
+// lower the other way.
+function citySkyline() {
+  let seed = 23;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const boxes = [], cols = [];
+  const col = new THREE.Color();
+  for (let i = 0; i < 320; i++) {
+    const t = rnd() * Math.PI * 2, dense = Math.max(0, Math.cos((t - 2.3) * 0.9));
+    if (rnd() > 0.2 + 0.8 * dense) continue;
+    const r = 950 + rnd() * 600, h = 20 + rnd() * (30 + 190 * dense * dense), w = 18 + rnd() * 30, d = 18 + rnd() * 30;
+    boxes.push(new THREE.BoxGeometry(w, h, d).rotateY(rnd() * Math.PI).translate(Math.cos(t) * r, h / 2 - 2, Math.sin(t) * r));
+    col.setHSL(0.58 + rnd() * 0.04, 0.06 + rnd() * 0.08, 0.14 + rnd() * 0.16);
+    cols.push(col.clone());
+  }
+  const g = mergeGeometries(boxes.map((b, k) => {
+    const q = b.toNonIndexed(), c = new Float32Array(q.attributes.position.count * 3);
+    for (let j = 0; j < c.length; j += 3) { c[j] = cols[k].r; c[j + 1] = cols[k].g; c[j + 2] = cols[k].b; }
+    q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return q;
+  }));
+  // Clear of the fog, which is the stadium's own haze; the lights still dim them at night.
+  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1, fog: false }));
+}
+
 // GBK from its measured plan (layouts.js GBK, venue.gbk): the red running track round the field
 // and its apron out to the stands; the lower tier rising from a low wall; the upper tier over
 // the back of it, its white front lit with the show's name and the concourse wall under it; the
 // stadium's outer wall; the 96 pairs of columns round the outside; and the ring roof (the "temu
-// gelang") on its 96 ribs, 66 m deep and open over the field. Every ring is an ellipse at a
-// distance out from the lower tier's front row, as the seats are.
+// gelang") on its 96 ribs, 66 m deep and open over the field, its space frame reaching on past
+// the sheeting. Every ring is an ellipse at a distance out from the lower tier's front row, as
+// the seats are.
 function gbkStadium(ctx, venue, brand, show) {
   const { scene } = ctx, G = venue.gbk, { lower, upper, roof, track, p } = G, theme = themeOf(venue);
+  scene.add(citySkyline());
   const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; };
   const ring = off => ({ rx: lower.rx0 + off, rz: lower.rz0 + off, p });
   const band = (off, y0, y1, mat, uRepeat) => add(ribbon({ ...ring(off), y0, y1, ...(uRepeat ? { uRepeat } : {}) }), mat);
@@ -2445,7 +2483,10 @@ function gbkStadium(ctx, venue, brand, show) {
   // Each tier's front and back edges (out from the lower front row) and the height of its last row.
   const up0 = upper.rx0 - lower.rx0;
   const lf = -lower.gap / 2, lb = (lower.rows - 0.5) * lower.gap, lt = lower.baseY + (lower.rows - 1) * lower.rise;
-  const uf = up0 - upper.gap / 2, ub = up0 + (upper.rows - 0.5) * upper.gap, ut = upper.baseY + (upper.rows - 1) * upper.rise;
+  // The upper tier's rows: how far out and how high each stands, with its cross aisle (`walk`).
+  const W = upper.walk, uOff = i => up0 + i * upper.gap + (W && i >= W.after ? W.deep : 0);
+  const uY = i => upper.baseY + i * upper.rise + (W && i >= W.after ? W.up : 0);
+  const uf = up0 - upper.gap / 2, ub = uOff(upper.rows - 1) + upper.gap / 2, ut = uY(upper.rows - 1);
   const soffit = 2.4;
   // The back wall of the open galleries outside, under the upper tier.
   const wall = ub - 7;
@@ -2562,11 +2603,39 @@ function gbkStadium(ctx, venue, brand, show) {
 
   // The upper tier: its raker, the underside seen from the lower tier, its white front with the
   // show's name along it, and the wall behind its last row.
-  slab(uf, upper.baseY - 0.9, ub, ut - 0.9, concrete).castShadow = true;
+  if (W) {
+    // The walkway along the tier's front (`walk`), a step down from row 1, then the rows; at its
+    // front edge a low wall and on it a mesh fence on posts with a rail at top and bottom, as
+    // fans' photos from CAT 3 show.
+    // Row 1's tread is at baseY; the walkway a step under it.
+    const w1 = uOff(0) - upper.gap / 2, floor = upper.baseY - 0.4, wallTop = floor + 0.35, rail = 0.75;
+    slab(uf, floor, w1, floor, concrete).castShadow = true;
+    slab(w1, upper.baseY - 0.9, ub, ut - 0.9, concrete).castShadow = true;
+    slab(uf - 0.15, wallTop, uf + 0.1, wallTop, white);
+    band(uf + 0.1, floor, wallTop, white);
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.55, metalness: 0.5, side: THREE.DoubleSide });
+    const fo = uf - 0.02, mesh = canvasTex(64, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(70,72,78,0.9)'; g.lineWidth = 2;
+      for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 8, 0); g.lineTo(i * 8, h); g.moveTo(0, i * 8); g.lineTo(w, i * 8); g.stroke(); }
+    });
+    mesh.wrapS = mesh.wrapT = THREE.RepeatWrapping;
+    const { rx, rz } = ring(fo), around = Math.PI * (3 * (rx + rz) - Math.sqrt((3 * rx + rz) * (rx + 3 * rz)));
+    mesh.repeat.set(Math.round(around / 0.5), 2);
+    add(ribbon({ ...ring(fo), y0: wallTop + 0.05, y1: wallTop + rail, segs: 360, uRepeat: 1 }), new THREE.MeshStandardMaterial({ map: mesh, color: '#9a9ea6', transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, roughness: 0.8 }));
+    const tube = (y, h) => ribbon({ ...ring(fo), y0: y - h / 2, y1: y + h / 2, segs: 360 });
+    const posts = [], n = Math.round(around / 3);
+    for (let i = 0; i < n; i++) {
+      const t = i / n * Math.PI * 2, [x, z] = superPoint(t, rx, rz, p);
+      posts.push(new THREE.BoxGeometry(0.08, rail, 0.08).translate(x, wallTop + rail / 2, z));
+    }
+    add(mergeGeometries([tube(wallTop + rail, 0.08), tube(wallTop + 0.08, 0.06), ...posts].map(g => g.index ? g.toNonIndexed() : g)), steelMat);
+  } else slab(uf, upper.baseY - 0.9, ub, ut - 0.9, concrete).castShadow = true;
   slab(uf - 0.15, upper.baseY - soffit, ub + 0.1, ut - soffit, shade);
-  band(uf - 0.15, upper.baseY - soffit - 0.05, upper.baseY + 0.85, white);
+  // Its white front (up to the low wall under the fence, where there is one) and the LED band on it.
+  const frontTop = W ? upper.baseY - 0.05 : upper.baseY + 0.85, ledTop = W ? upper.baseY - 0.55 : upper.baseY - 0.95;
+  band(uf - 0.15, upper.baseY - soffit - 0.05, frontTop, white);
   const tex2 = tex.clone(); tex2.repeat.set(16, 1); tex2.needsUpdate = true;
-  band(uf - 0.22, upper.baseY - 1.9, upper.baseY - 0.95, new THREE.MeshBasicMaterial({ map: tex2, toneMapped: false }), 1);
+  band(uf - 0.22, ledTop - 0.95, ledTop, new THREE.MeshBasicMaterial({ map: tex2, toneMapped: false }), 1);
   band(ub + 0.05, ut - 0.9, ut + 2.4, concrete);
   // The outside, after photos: open galleries under the upper tier, each a floor with a white
   // edge and a rail, behind white piers that lean out from the ground to the top of the stand.
@@ -2590,6 +2659,44 @@ function gbkStadium(ctx, venue, brand, show) {
   const top = add(loft({ rx: irx, rz: irz, p, y: roof.innerY }, { rx: orx, rz: orz, p, y: roof.outerY }), roofMat);
   top.castShadow = true;
   const fascia = add(ribbon({ rx: irx, rz: irz, p, y0: roof.innerY - 1.6, y1: roof.innerY + 0.1 }), mats.blackMetal());
+  // Seen from the stands, as in fans' photos: dark sheeting overhead and under it the space frame,
+  // two layers of pale steel in triangles, the lower one set half a bay off, reaching on past the
+  // sheeting (roof.frame) open to the sky, with a girder along its edge.
+  const [frx, frz] = roof.frame || roof.inner, DEPTH = 2.6;
+  const frameParts = [];
+  // Dark sheeting over the frame's outer part too, which leaves its last bays open.
+  frameParts.push(add(loft({ rx: frx + 5, rz: frz + 5, p, y: roof.innerY - 0.2 }, { rx: orx, rz: orz, p, y: roof.outerY - 0.2 }), new THREE.MeshStandardMaterial({ color: '#3a3d42', roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide })));
+  const frame = canvasTex(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 9;
+    g.strokeRect(0, 0, w, h);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+  });
+  frame.wrapS = frame.wrapT = THREE.RepeatWrapping;
+  frame.repeat.set(6, 24);
+  for (const [dy, off] of [[0.5, 0], [DEPTH, 0.5]]) {
+    const t = frame.clone(); t.offset.set(off, off); t.needsUpdate = true;
+    frameParts.push(add(loft({ rx: frx, rz: frz, p, y: roof.innerY - dy }, { rx: orx, rz: orz, p, y: roof.outerY - dy }), new THREE.MeshStandardMaterial({ map: t, color: '#8f9399', alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.4 })));
+  }
+  const girder = new THREE.MeshStandardMaterial({ color: '#b9bcc1', roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide });
+  frameParts.push(add(ribbon({ rx: frx, rz: frz, p, y0: roof.innerY - DEPTH - 0.3, y1: roof.innerY - 0.3, segs: 360, uRepeat: 1 }), girder));
+  // At a concert, the show's truss hung from the frame's edge all round, its lamps under it, and
+  // clusters of delay speakers.
+  if (show) {
+    const ty = roof.innerY - DEPTH - 3.2, tr = { rx: frx + 1.2, rz: frz + 1.2, p, segs: 360, uRepeat: 1 }, parts = [];
+    for (const d of [-0.3, 0.3]) parts.push(ribbon({ ...tr, rx: tr.rx + d, rz: tr.rz + d, y0: ty, y1: ty + 0.55 }));
+    const around = Math.PI * (3 * (tr.rx + tr.rz) - Math.sqrt((3 * tr.rx + tr.rz) * (tr.rx + 3 * tr.rz)));
+    for (let i = 0, n = Math.round(around / 3.5); i < n; i++) {
+      const [x, z] = superPoint(i / n * Math.PI * 2, tr.rx, tr.rz, p);
+      parts.push(new THREE.BoxGeometry(0.35, 0.45, 0.35).translate(x, ty - 0.25, z));
+      if (i % 12 === 0) parts.push(new THREE.BoxGeometry(0.05, roof.innerY - DEPTH - ty, 0.05).translate(x, (ty + roof.innerY - DEPTH) / 2, z));
+    }
+    for (let i = 0; i < 12; i++) {
+      const t = (i + 0.5) / 12 * Math.PI * 2, [x, z] = superPoint(t, tr.rx - 2, tr.rz - 2, p);
+      parts.push(new THREE.BoxGeometry(0.8, 3, 0.8).rotateY(-t).translate(x, ty - 2.6, z));
+      parts.push(new THREE.BoxGeometry(0.05, 1.1, 0.05).translate(x, ty - 0.55, z));
+    }
+    frameParts.push(add(mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g)), mats.blackMetal()));
+  }
   const ribMat = mats.steel();
   const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.6, 1), ribMat, roof.ribs);
   const o3 = new THREE.Object3D();
@@ -2644,7 +2751,7 @@ function gbkStadium(ctx, venue, brand, show) {
   piers.castShadow = true;
   scene.add(piers);
   // Hidden on the map, so the stands show from above.
-  [top, fascia, ribs].forEach(m => ctx.cutaway(m));
+  [top, fascia, ribs, ...frameParts].forEach(m => ctx.cutaway(m));
 
   // The Royal Box in the middle of the west stand (-z, by zones 12 and 1): two floors of lit
   // rooms behind glass on the wall between the tiers, under a white canopy that stands out over
