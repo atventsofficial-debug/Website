@@ -423,11 +423,11 @@ export const BTS_STAGE = {
   roof: 22.5,
   // Each arm as fans' photos show it: its deck ends in a platform set square across it, `at`
   // metres out from the middle, `across` wide and `deep` along the arm, with steps down to the
-  // floor on its outer face either side of a narrower runway (`runW` wide) that carries on out
+  // floor on its outer face either side of a runway (`runW` wide) that carries on out
   // to `run` metres, near the floor's barrier, where steps go down to the lane and its red
   // carpet. The arm's tip lift stands on that runway. The platform keeps clear of the
   // Platinum Floor wings' first rows (P in A and C), which the plan has.
-  end: { at: 40, across: 12, deep: 6, runW: 3, run: 64 },
+  end: { at: 40, across: 12, deep: 6, runW: 4.4, run: 64 },
   foh: [[0, -51], [0, 51]],
   production: [[-73, 0], [73, 0]],
   // The rest of the field sells nothing: the lanes the floor walks in by, from a gate in each
@@ -459,11 +459,13 @@ function btsInside(x, z, margin = 0.5) {
   const cx = ax - (bx - r), cz = az - (bz - r);
   return cx <= 0 || cz <= 0 || Math.hypot(cx, cz) <= r - margin;
 }
-// On (or within `gap` of) the platform across an arm (BTS_STAGE.end).
+// On (or within `gap` of) the platform across an arm (BTS_STAGE.end), or the runway on from it
+// and the steps at its end.
 function btsOnEnd(x, z, gap) {
   const { arm: { tip: [tx, tz] }, end } = BTS_STAGE, L = Math.hypot(tx, tz), ax = Math.abs(x), az = Math.abs(z);
   const along = (ax * tx + az * tz) / L, across = Math.abs(ax * tz - az * tx) / L;
-  return Math.abs(along - end.at) < end.deep / 2 + gap && across < end.across / 2 + gap;
+  if (Math.abs(along - end.at) < end.deep / 2 + gap && across < end.across / 2 + gap) return true;
+  return along > end.at && along < end.run + 1.5 + gap && across < end.runW / 2 + gap;
 }
 // In one of the floor's aisles: `u` is the chair's place along its row, out from the middle.
 const btsAisle = u => { const k = BTS_STAGE.field.aisle; return Math.abs(u - Math.round(u / k) * k) < 0.5; };
@@ -500,7 +502,7 @@ function btsFloor(seats) {
           pushSeat(seats, o, r - 1, k + 1, x, 0, z, fx, fz);
           // Numbered first, so every other chair keeps its number and id: the aisles and the
           // ground round the arms' platforms are taken out after (cutGates).
-          if (seats.length > had && (btsAisle(u) || btsOnEnd(x, z, 1.8))) seats[had].cut = true;
+          if (seats.length > had && (btsAisle(u) || btsOnEnd(x, z, 1.25))) seats[had].cut = true;
         });
       }
     }

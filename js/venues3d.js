@@ -3793,8 +3793,8 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
         fence(a0 - o, k * (A.w / 2 + o), a0 - o, k * (c + o));
         fence(a0 - o, k * (c + o), a1 + o, k * (c + o));
         fence(a1 + o, k * (gapAt + 1.0), a1 + o, k * (c + o));
-        // Along the runway to where the lane's own barriers take over (fieldPlan).
-        fence(a1 + o, k * (r + 0.3), (S.field?.laneFrom ?? aEnd), k * (r + 0.3));
+        // Along the runway to its steps, where the lane's own barriers take over (fieldPlan).
+        fence(a1 + o, k * (r + o), aEnd + 1.6, k * (r + o));
         // Steps down to the floor from the platform's outer face, either side of the runway.
         for (let s2 = 0; s2 < 3; s2++) {
           const h = TOP * (3 - s2) / 4, d = a1 + 0.25 + s2 * 0.5, w = 1.6;
@@ -4203,7 +4203,9 @@ function fieldPlan(ctx, S, steel) {
     scene.add(gate);
     // Barriers down both sides of the lane, from the foot of the arm's steps to the gate: the
     // artists' way to the stage, kept clear of the blocks either side (layouts.js btsClear).
-    const [ax, az] = L.a, len = Math.hypot(x - ax, z - az) - 1.2, ry = Math.atan2(L.dx, L.dz) + Math.PI / 2;
+    // Where a runway carries on past the arm's tip (S.end), from the foot of its steps.
+    const from = S.end ? Math.max(0, S.end.run + 1.6 - (F.laneFrom || 0)) : 0;
+    const ax = L.a[0] + L.dx * from, az = L.a[1] + L.dz * from, len = Math.hypot(x - ax, z - az) - 1.2, ry = Math.atan2(L.dx, L.dz) + Math.PI / 2;
     const mx = ax + L.dx * len / 2, mz = az + L.dz * len / 2, off = F.lane / 2 + 0.3;
     for (const side of [1, -1]) {
       const rail = new THREE.Mesh(crowdBarrier(len), steel);
