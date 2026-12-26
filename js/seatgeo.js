@@ -71,22 +71,32 @@ export function gridRows(out, o) {
 export function arcRows(out, o) {
   if (dry) return;
   const { cx = 0, cz = 0, rx0, rz0 = rx0, p = 1, rows, gap = 0.9, t0, t1, spacing = 0.56,
-    baseY = 0, rise = 0, rowStart = 0, trim = 0, reverse = false } = o;
+    baseY = 0, rise = 0, rowStart = 0, trim = 0, reverse = false, walk, countGap } = o;
   const N = 240;
+  // A cross aisle (`walk`): the rows from `after` on stand `deep` further out and `up` higher.
+  // `countGap`: each row keeps the seats it had with its rows that far apart and no aisle,
+  // spaced to fit, so moving rows never renumbers a seat.
+  const at = i => i * gap + (walk && i >= walk.after ? walk.deep : 0);
+  const length = off => {
+    let len = 0, [px, pz] = superPoint(t0, rx0 + off, rz0 + off, p);
+    for (let k = 1; k <= N; k++) { const [x, z] = superPoint(t0 + (t1 - t0) * k / N, rx0 + off, rz0 + off, p); len += Math.hypot(x - px, z - pz); px = x; pz = z; }
+    return len;
+  };
   for (let i = 0; i < rows; i++) {
-    const rx = rx0 + i * gap, rz = rz0 + i * gap;
+    const rx = rx0 + at(i), rz = rz0 + at(i);
     const pts = [], cum = [0];
     for (let k = 0; k <= N; k++) {
       const [x, z] = superPoint(t0 + (t1 - t0) * k / N, rx, rz, p);
       pts.push([cx + x, cz + z]);
       if (k) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
     }
-    const L = cum[N];
-    const n = Math.floor((L - trim) / spacing);
-    const start = (L - n * spacing) / 2;
+    const L = cum[N], L0 = countGap != null ? length(i * countGap) : L;
+    const n = Math.floor((L0 - trim) / spacing), sp = L0 === L ? spacing : spacing * (L - trim) / (L0 - trim);
+    const start = (L - n * sp) / 2;
+    const y = baseY + i * rise + (walk && i >= walk.after ? walk.up : 0);
     let seg = 0;
     for (let s = 0; s < n; s++) {
-      const d = start + (s + 0.5) * spacing;
+      const d = start + (s + 0.5) * sp;
       while (seg < N - 1 && cum[seg + 1] < d) seg++;
       const a = pts[seg], b = pts[seg + 1];
       const f = (d - cum[seg]) / (cum[seg + 1] - cum[seg] || 1);
@@ -95,7 +105,7 @@ export function arcRows(out, o) {
       const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       let nx = -tz, nz = tx;
       if (nx * (cx - x) + nz * (cz - z) < 0) { nx = -nx; nz = -nz; }
-      pushSeat(out, o, rowStart + i, reverse ? n - s : s + 1, x, baseY + i * rise, z, nx, nz);
+      pushSeat(out, o, rowStart + i, reverse ? n - s : s + 1, x, y, z, nx, nz);
     }
   }
 }
