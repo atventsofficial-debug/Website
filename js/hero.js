@@ -143,11 +143,11 @@ function go(i, dir) {
   if (next === hero.i || !n) return;
   hero.i = next;
   const backs = $$('#hs-backs .hs-back');
-  fillBacks(backs[next]);
+  if (!arenaUp()) fillBacks(backs[next]);
   // The slide after this one gets its backdrop and poster now, while this one shows.
   const after = (next + (dir < 0 ? -1 : 1) + n) % n;
   (window.requestIdleCallback || setTimeout)(() => {
-    fillBacks(backs[after]);
+    if (!arenaUp()) fillBacks(backs[after]);
     if (hero.run?.preloaded) preloadPoster(hero.list[after]);
   });
   // The card and the picture change together: while the arena is up, the slide waits (a
@@ -199,6 +199,14 @@ function hold(reason, on) {
 // The backdrops and the tabs, one a show; drawn again only when the shows on sale change.
 // A backdrop is the poster, sharp where the stage will be, over a blurred copy of itself:
 // it shows until the arena photo is ready, and instead of it for data savers.
+// Once the arena photo is up it covers the backdrops whole, on a phone and on the widest
+// screen alike: from then on they are not fetched. On a phone a backdrop is the poster's
+// full file, beside the 640 px copy the arena's screens draw, so each slide took both.
+const arenaUp = () => !!hero.run?.up;
+const fillSides = () => {
+  const backs = $$('#hs-backs .hs-back'), n = backs.length;
+  if (n) [1, -1].forEach(d => fillBacks(backs[(hero.i + d + n) % n]));
+};
 const fillBacks = root => {
   for (const img of root?.querySelectorAll('img[data-src]') || []) {
     if (img.dataset.srcset) img.srcset = img.dataset.srcset;
@@ -216,8 +224,11 @@ function build() {
     return `<div class="hs-back"><img class="hs-blur" ${files} alt="" decoding="async"><img class="hs-poster" ${files} alt="" decoding="async"${now ? ' fetchpriority="high"' : ''}></div>`;
   }).join('');
   // The backdrops either side once the page has loaded; the others as the slides turn (go).
-  const n = hero.list.length, backs = () => $$('#hs-backs .hs-back');
-  const rest = () => (window.requestIdleCallback || setTimeout)(() => [1, -1].forEach(d => fillBacks(backs()[(hero.i + d + n) % n])));
+  // While the arena photo is on its way they wait for it (showArena), so they never share the
+  // phone's bandwidth with it, and are only fetched if it could not be put up.
+  const rest = () => (window.requestIdleCallback || setTimeout)(() => {
+    if (!hero.run || navigator.connection?.saveData) fillSides();
+  });
   if (document.readyState === 'complete') rest(); else addEventListener('load', rest, { once: true });
   $('#hs-tabs').innerHTML = hero.list.map((e, k) => `<li><button class="hs-tab" type="button" data-hs-go="${k}" aria-label="${esc(e.title)}">
       <span class="hs-tab-t"><b>${String(k + 1).padStart(2, '0')}</b>${esc(e.title)}</span><span class="hs-bar"><i></i></span></button></li>`).join('');
@@ -299,7 +310,10 @@ async function showArena() {
     aim();
     run.ready = Promise.all([run.photo.setPoster(run.poster), run.photo.load()]).then(([, ok]) => ok);
   }
-  if (!await run.ready || hero.run !== run) return;
+  const ok = await run.ready;
+  if (hero.run !== run) return;
+  if (!ok) return fillSides();
+  run.up = true;
   const show = hero.list[hero.i];
   if (run.poster !== show) {
     run.poster = show;
@@ -339,6 +353,9 @@ export function startHero() {
   paint();
   if (!hero.run) {
     hero.run = {};
+    // Back on the home page after the slides turned under a photo now gone: the slide on show
+    // gets its backdrop again, to show while the photo is put back up.
+    fillBacks($$('#hs-backs .hs-back')[hero.i]);
     // The arena photo waits until the page itself has loaded, so the text and the poster
     // are never held up by it.
     const start = () => (window.requestIdleCallback || setTimeout)(showArena, { timeout: 800 });
