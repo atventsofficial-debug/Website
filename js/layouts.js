@@ -412,14 +412,15 @@ export const BTS_STAGE = {
   // round the lift and spokes out to the rim (`ring`), no flag painted on it. Its strips light
   // in Atvents' coral. The whole field is decked in light grey flooring (`cover`).
   ring: true, led: '#ff5a24', cover: '#b4b3ae',
-  // The screens, as fans' photos from CAT 1 on Day 1 show them: a wall of three LED screens
-  // to each side, the four walls meeting in a box round the stage, its corners on the arms
-  // (`out` metres along them), where a truss tower stands over the arm with line arrays either
-  // side of it. `h` high with their middle at `y`; the roof's grid of truss `roof` metres up,
-  // just over their top edge, the corner towers rising past it.
-  // Measured off the photo from zone 2 row 39 (taken from about seat 11), a camera fitted to its
-  // corner towers and the middle of the stage, the model drawn from there over it.
-  screens: { out: 31.5, h: 9.9, y: 16.35 },
+  // The screens round the roof, after photos of the Goyang and London shows and fans' photos
+  // from CAT 1 on Day 1: on each side a flat one `z` (long sides) or `x` (short) out from the
+  // centre, `halfZ`/`halfX` to each side of it, and two that swing out to the corners, `out`
+  // metres along the arms, where a truss tower stands over the arm with line arrays either side
+  // of it. `h` high with their middle at `y`; the roof's grid of truss `roof` metres up, just
+  // over their top edge, the corner towers rising past it. Corners and heights measured off the
+  // photo from zone 2 row 39 (taken from about seat 11), a camera fitted to its corner towers
+  // and the middle of the stage, the model drawn from there over it.
+  screens: { out: 31.5, z: 14.2, x: 19, halfZ: 8, halfX: 6, h: 9.9, y: 16.35 },
   roof: 22.5,
   // Each arm as fans' photos show it: its deck ends in a platform set square across it, `at`
   // metres out from the middle, `across` wide and `deep` along the arm, with steps down to the
