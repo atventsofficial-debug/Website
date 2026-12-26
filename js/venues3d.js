@@ -3765,31 +3765,43 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
       const plat = add(new THREE.Mesh(new THREE.BoxGeometry(E.across, TOP, E.deep), deckMat));
       plat.position.set(ux * E.at, TOP / 2, uz * E.at);
       plat.rotation.y = ry;
-      const run = add(new THREE.Mesh(new THREE.BoxGeometry(E.runW, TOP, aEnd - a1), deckMat));
-      run.position.set(ux * (a1 + aEnd) / 2, TOP / 2, uz * (a1 + aEnd) / 2);
-      run.rotation.y = ry;
+      // On from the platform's outer face the runway is a ramp sloping down to the floor, as
+      // fans' photos show it: a wedge under a ribbed grey walkway, with no steps at its end.
+      const rampLen = aEnd - a1, slope = Math.hypot(rampLen, TOP);
+      const wedge = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, TOP), new THREE.Vector2(rampLen, 0)]);
+      add(new THREE.Mesh(new THREE.ExtrudeGeometry(wedge, { depth: E.runW, bevelEnabled: false })
+        .translate(a1, 0, -E.runW / 2).rotateY(Math.atan2(-uz, ux)), deckMat));
+      const ribs = canvasTex(64, 256, (g, w, h) => {
+        g.fillStyle = '#6b6d74'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#4a4c53';
+        for (let i = 0; i < 8; i++) g.fillRect(0, i * h / 8, w, h / 40);
+      }, { repeat: [1, Math.round(slope / 0.9)] });
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(E.runW, slope), new THREE.MeshStandardMaterial({ map: ribs, roughness: 0.8 }));
+      walk.rotation.order = 'YXZ';
+      walk.rotation.set(-Math.PI / 2 + Math.atan2(TOP, rampLen), ry, 0);
+      walk.position.set(ux * (a1 + aEnd) / 2, TOP / 2 + 0.02, uz * (a1 + aEnd) / 2);
+      walk.receiveShadow = true;
+      scene.add(walk);
       // `na`, `nc`: the way out of the deck there, so the fascia stands just off its face.
       const trim = (A0, C0, A1, C1, na, nc) => {
         const q = seg(U, P, A0 + na * 0.03, C0 + nc * 0.03, A1 + na * 0.03, C1 + nc * 0.03);
         strips.push(new THREE.BoxGeometry(q.len, 0.06, 0.16).rotateY(q.ry).translate(q.x, TOP + 0.02, q.z));
         wall(q.len, 1.5, q.x, TOP - 0.85, q.z, q.ry);
       };
-      // The platform's outline (the arm comes in through its inner face, the runway leaves
-      // through the outer), then the runway's two sides and its end.
+      // The platform's outline: the arm comes in through its inner face, the ramp leaves
+      // through the outer.
       for (const k of [-1, 1]) {
         trim(a0, k * c, a1, k * c, 0, k);
         trim(a0, k * A.w / 2, a0, k * c, -1, 0);
         trim(a1, k * r, a1, k * c, 1, 0);
-        trim(a1, k * r, aEnd, k * r, 0, k);
       }
-      trim(aEnd, -r, aEnd, r, 1, 0);
       const fence = (A0, C0, A1, C1) => { const q = seg(U, P, A0, C0, A1, C1); rail(q.len, q.x, q.z, q.ry); };
       const o = 1.0, gapAt = r + 2.2;
       for (const k of [-1, 1]) {
         fence(a0 - o, k * (A.w / 2 + o), a0 - o, k * (c + o));
         fence(a0 - o, k * (c + o), a1 + o, k * (c + o));
         fence(a1 + o, k * (gapAt + 1.0), a1 + o, k * (c + o));
-        // Along the runway to its steps, where the lane's own barriers take over (fieldPlan).
+        // Along the ramp to its foot, where the lane's own barriers take over (fieldPlan).
         fence(a1 + o, k * (r + o), aEnd + 1.6, k * (r + o));
         // Steps down to the floor from the platform's outer face, either side of the runway.
         for (let s2 = 0; s2 < 3; s2++) {
@@ -3819,30 +3831,31 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
       mark.rotation.set(-Math.PI / 2, ry + Math.PI / 2, 0);
       mark.position.set(mx, TOP + 0.03, mz);
       scene.add(mark);
-    } else {
+    } else if (!E) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(size * 0.4, 0.05, 6, 64), glowMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(mx, TOP + 0.03, mz);
       scene.add(ring);
     }
-    // A small lift near the tip, ringed in light (crowd3d.js groupPlan stands members on it).
+    // A small lift near the tip, or in the middle of the platform across it, ringed in light
+    // (crowd3d.js groupPlan stands members on it).
+    const lk = E ? E.at / L : 0.955;
     const tipLift = add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.12, 40), new THREE.MeshStandardMaterial({ color: '#1b1a24', roughness: 0.3 })));
-    tipLift.position.set(tx * 0.955, TOP + 0.04, tz * 0.955);
+    tipLift.position.set(tx * lk, TOP + 0.04, tz * lk);
     const tipRim = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.05, 6, 48), tint);
     tipRim.rotation.x = Math.PI / 2;
-    tipRim.position.set(tx * 0.955, TOP + 0.11, tz * 0.955);
+    tipRim.position.set(tx * lk, TOP + 0.11, tz * lk);
     scene.add(tipRim);
-    // Steps down at the far end: the runway's, or the arm's own tip.
-    const stepsAt = E ? E.run : L, stepW = E ? E.runW * 0.8 : A.w * 0.6;
-    for (let k = 0; k < 3; k++) {
-      const h = TOP * (3 - k) / 4, d = stepsAt + 0.25 + k * 0.5;
-      const step = add(new THREE.Mesh(new THREE.BoxGeometry(stepW, h, 0.5), deckMat));
+    // Steps down at the arm's own tip, where no ramp carries on from it.
+    if (!E) for (let k = 0; k < 3; k++) {
+      const h = TOP * (3 - k) / 4, d = L + 0.25 + k * 0.5;
+      const step = add(new THREE.Mesh(new THREE.BoxGeometry(A.w * 0.6, h, 0.5), deckMat));
       step.position.set(ux * d, h / 2, uz * d);
       step.rotation.y = ry;
     }
-    // From the steps on, the lane to the floor gate is laid with red carpet.
+    // From the ramp's foot on, the lane to the floor gate is laid with red carpet.
     if (E && S.field?.deck) {
-      const [DX, DZ] = S.field.deck, from = stepsAt + 1.8;
+      const [DX, DZ] = S.field.deck, from = E.run + 0.1;
       const to = L + Math.min((DX - 1.5 - Math.abs(tx)) / Math.abs(ux), (DZ - 1.5 - Math.abs(tz)) / Math.abs(uz));
       if (to > from) {
         const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, to - from), carpetMat);
