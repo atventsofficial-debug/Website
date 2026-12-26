@@ -118,12 +118,13 @@ function matchRow(rows, typed, range) {
 
 // The seat in the row: the number on the ticket. Where a model seat stands for more than one
 // real chair (layout `ticket.seatWidth`, a chair's width in metres), seat n is the one n chairs
-// along the row from its first seat, gaps and all; else the same number, the nearest, or the
-// middle seat.
+// along the row from its first seat, gaps and all; else (a model seat a chair, as on the BTS
+// floor) the same number, the nearest (across an aisle), or the middle seat.
 function matchNum(row, typed, chair) {
   const sorted = [...row].sort((a, b) => natural(a.num, b.num));
   const n = numIn(typed);
   if (!Number.isFinite(n)) return middle(sorted);
+  if (chair && sorted.every(s => s.width && Math.abs(s.width - chair) < 1e-6)) chair = 0;
   if (chair) {
     const want = (n - 0.5) * chair;
     let along = (sorted[0].width || chair) / 2, best = sorted[0], miss = Math.abs(along - want);

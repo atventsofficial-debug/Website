@@ -3646,6 +3646,7 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   const { scene } = ctx, S = venue.stage, H = S.half, A = S.arm, TOP = 1.9;
   const deckMat = new THREE.MeshStandardMaterial({ color: '#111116', roughness: 0.35, metalness: 0.2 });
   const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  const carpetMat = new THREE.MeshStandardMaterial({ color: '#8e1420', roughness: 0.95 });
   // The stage's own light strips: the plan's colour (S.led), else the show's glow.
   const lit = S.led || theme.glow || '#9d7bff';
   const tint = new THREE.MeshBasicMaterial({ color: lit, toneMapped: false });
@@ -3719,7 +3720,8 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   scene.add(liftRim);
 
   // The X's four arms, from the middle of the body out to their tips, with steps down at each
-  // tip, lit edges, light strips along their sides and barriers along both sides.
+  // tip, lit edges, light strips along their sides and barriers along both sides; where the plan
+  // has one (S.end), a platform across each arm and a narrower runway on to the floor's edge.
   const strips = [], studs = [], walls = [], runway = [];
   // A stretch of LED fascia, its texture running in metres along it.
   const wall = (len, h, x, y, z, ry) => {
@@ -3728,18 +3730,26 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
     walls.push(g.rotateY(ry).translate(x, y, z));
   };
   const rail = (len, x, z, ry) => { const b = new THREE.Mesh(crowdBarrier(len), steel); b.position.set(x, 0, z); b.rotation.y = ry; scene.add(b); };
+  // A box, strip, LED wall or barrier between two points given as (along, across) the arm.
+  const seg = (u, p, a0, c0, a1, c1) => {
+    const x0 = u[0] * a0 + p[0] * c0, z0 = u[1] * a0 + p[1] * c0, x1 = u[0] * a1 + p[0] * c1, z1 = u[1] * a1 + p[1] * c1;
+    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, len: Math.hypot(x1 - x0, z1 - z0), ry: Math.atan2(-(z1 - z0), x1 - x0) };
+  };
+  const E = S.end;
   for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const tx = A.tip[0] * sx, tz = A.tip[1] * sz, L = Math.hypot(tx, tz);
-    const ux = tx / L, uz = tz / L, px = uz, pz = -ux, ry = Math.atan2(ux, uz);
-    const arm = add(new THREE.Mesh(new THREE.BoxGeometry(A.w, TOP, L), deckMat));
-    arm.position.set(tx / 2, TOP / 2, tz / 2);
+    const ux = tx / L, uz = tz / L, px = uz, pz = -ux, ry = Math.atan2(ux, uz), U = [ux, uz], P = [px, pz];
+    // The arm's own deck runs out to its platform where the plan has one (S.end), else to the tip.
+    const LA = E ? E.at - E.deep / 2 : L;
+    const arm = add(new THREE.Mesh(new THREE.BoxGeometry(A.w, TOP, LA), deckMat));
+    arm.position.set(ux * LA / 2, TOP / 2, uz * LA / 2);
     arm.rotation.y = ry;
     // LED panels down the arm: chevrons running out to the tip, lit on the night.
-    const led = new THREE.PlaneGeometry(A.w * 0.62, L * 0.5);
-    led.rotateX(-Math.PI / 2).rotateY(ry + Math.PI).translate(tx * 0.62, TOP + 0.012, tz * 0.62);
+    const led = new THREE.PlaneGeometry(A.w * 0.62, LA * 0.5);
+    led.rotateX(-Math.PI / 2).rotateY(ry + Math.PI).translate(ux * LA * 0.62, TOP + 0.012, uz * LA * 0.62);
     runway.push(led);
     // Where the arm leaves the square body: its edges and barriers start there.
-    const t0 = (H + 0.3) / Math.max(Math.abs(ux), Math.abs(uz)) / L, len = L * (1 - t0), mid = (t0 + 1) / 2;
+    const t0 = (H + 0.3) / Math.max(Math.abs(ux), Math.abs(uz)) / L, fEnd = LA / L, len = L * (fEnd - t0), mid = (t0 + fEnd) / 2;
     for (const side of [-1, 1]) {
       const ox = px * side * A.w / 2, oz = pz * side * A.w / 2;
       // A bright strip along the edge, tread lights inside it, and the LED wall below.
@@ -3752,9 +3762,50 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
       const off = A.w / 2 + 1.0;
       rail(len - 1.5, tx * mid + px * side * off, tz * mid + pz * side * off, ry + Math.PI / 2);
     }
-    edge(A.w, tx, tz, ry + Math.PI / 2);
-    // On the arm's last stretch: the flag's trigram for this corner, or a lit ring.
-    const at = 0.86, mx = tx * at, mz = tz * at, size = A.w * 0.8;
+    if (E) {
+      // The platform across the arm and the runway on from it, the same black deck, lit round
+      // their edges, with LED fascia below and barriers a metre off.
+      const a0 = E.at - E.deep / 2, a1 = E.at + E.deep / 2, c = E.across / 2, r = E.runW / 2, aEnd = E.run;
+      const plat = add(new THREE.Mesh(new THREE.BoxGeometry(E.across, TOP, E.deep), deckMat));
+      plat.position.set(ux * E.at, TOP / 2, uz * E.at);
+      plat.rotation.y = ry;
+      const run = add(new THREE.Mesh(new THREE.BoxGeometry(E.runW, TOP, aEnd - a1), deckMat));
+      run.position.set(ux * (a1 + aEnd) / 2, TOP / 2, uz * (a1 + aEnd) / 2);
+      run.rotation.y = ry;
+      // `na`, `nc`: the way out of the deck there, so the fascia stands just off its face.
+      const trim = (A0, C0, A1, C1, na, nc) => {
+        const q = seg(U, P, A0 + na * 0.03, C0 + nc * 0.03, A1 + na * 0.03, C1 + nc * 0.03);
+        strips.push(new THREE.BoxGeometry(q.len, 0.06, 0.16).rotateY(q.ry).translate(q.x, TOP + 0.02, q.z));
+        wall(q.len, 1.5, q.x, TOP - 0.85, q.z, q.ry);
+      };
+      // The platform's outline (the arm comes in through its inner face, the runway leaves
+      // through the outer), then the runway's two sides and its end.
+      for (const k of [-1, 1]) {
+        trim(a0, k * c, a1, k * c, 0, k);
+        trim(a0, k * A.w / 2, a0, k * c, -1, 0);
+        trim(a1, k * r, a1, k * c, 1, 0);
+        trim(a1, k * r, aEnd, k * r, 0, k);
+      }
+      trim(aEnd, -r, aEnd, r, 1, 0);
+      const fence = (A0, C0, A1, C1) => { const q = seg(U, P, A0, C0, A1, C1); rail(q.len, q.x, q.z, q.ry); };
+      const o = 1.0, gapAt = r + 2.2;
+      for (const k of [-1, 1]) {
+        fence(a0 - o, k * (A.w / 2 + o), a0 - o, k * (c + o));
+        fence(a0 - o, k * (c + o), a1 + o, k * (c + o));
+        fence(a1 + o, k * (gapAt + 1.0), a1 + o, k * (c + o));
+        // Along the runway to where the lane's own barriers take over (fieldPlan).
+        fence(a1 + o, k * (r + 0.3), (S.field?.laneFrom ?? aEnd), k * (r + 0.3));
+        // Steps down to the floor from the platform's outer face, either side of the runway.
+        for (let s2 = 0; s2 < 3; s2++) {
+          const h = TOP * (3 - s2) / 4, d = a1 + 0.25 + s2 * 0.5, w = 1.6;
+          const step = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), deckMat));
+          step.position.set(ux * d + px * k * gapAt, h / 2, uz * d + pz * k * gapAt);
+          step.rotation.y = ry;
+        }
+      }
+    } else edge(A.w, tx, tz, ry + Math.PI / 2);
+    // On the platform (or the arm's last stretch): the flag's trigram for this corner, or a lit ring.
+    const at = E ? E.at / L : 0.86, mx = tx * at, mz = tz * at, size = A.w * 0.8;
     if (S.flag) {
       // geon (three whole bars), gon (three broken), gam (broken, whole, broken), ri (whole,
       // broken, whole), each on the corner where the flag carries it.
@@ -3778,18 +3829,33 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
       ring.position.set(mx, TOP + 0.03, mz);
       scene.add(ring);
     }
-    // A small lift at the very tip, ringed in light.
+    // A small lift near the tip, ringed in light (crowd3d.js groupPlan stands members on it).
     const tipLift = add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.12, 40), new THREE.MeshStandardMaterial({ color: '#1b1a24', roughness: 0.3 })));
     tipLift.position.set(tx * 0.955, TOP + 0.04, tz * 0.955);
     const tipRim = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.05, 6, 48), tint);
     tipRim.rotation.x = Math.PI / 2;
     tipRim.position.set(tx * 0.955, TOP + 0.11, tz * 0.955);
     scene.add(tipRim);
+    // Steps down at the far end: the runway's, or the arm's own tip.
+    const stepsAt = E ? E.run : L, stepW = E ? E.runW * 0.8 : A.w * 0.6;
     for (let k = 0; k < 3; k++) {
-      const h = TOP * (3 - k) / 4, d = L + 0.25 + k * 0.5;
-      const step = add(new THREE.Mesh(new THREE.BoxGeometry(A.w * 0.6, h, 0.5), deckMat));
+      const h = TOP * (3 - k) / 4, d = stepsAt + 0.25 + k * 0.5;
+      const step = add(new THREE.Mesh(new THREE.BoxGeometry(stepW, h, 0.5), deckMat));
       step.position.set(ux * d, h / 2, uz * d);
       step.rotation.y = ry;
+    }
+    // From the steps on, the lane to the floor gate is laid with red carpet.
+    if (E && S.field?.deck) {
+      const [DX, DZ] = S.field.deck, from = stepsAt + 1.8;
+      const to = L + Math.min((DX - 1.5 - Math.abs(tx)) / Math.abs(ux), (DZ - 1.5 - Math.abs(tz)) / Math.abs(uz));
+      if (to > from) {
+        const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, to - from), carpetMat);
+        carpet.rotation.order = 'YXZ';
+        carpet.rotation.set(-Math.PI / 2, ry, 0);
+        carpet.position.set(ux * (from + to) / 2, 0.07, uz * (from + to) / 2);
+        carpet.receiveShadow = true;
+        scene.add(carpet);
+      }
     }
   }
   // The body's own four LED walls, and everything lit so far in one draw a material.
