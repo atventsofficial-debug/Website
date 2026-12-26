@@ -406,13 +406,17 @@ export const BTS_STAGE = {
   arm: { tip: [41.6, 28.8], w: 4.4 },
   // Towers holding the roof, clear of the arms: two on each side of the square body.
   posts: [[13.2, 3.6], [13.2, -3.6], [-13.2, 3.6], [-13.2, -3.6], [3.6, 13.2], [-3.6, 13.2], [3.6, -13.2], [-3.6, -13.2]],
-  // The floor takes up the Korean flag, as the tour's does: a taegeuk on the lift, a trigram on
-  // each runway. Its strips light in Atvents' coral.
-  flag: true, led: '#ff5a24',
-  // The screens round the roof, judged from photos of the Goyang and London shows: `h` high with
-  // their middle at `y`; the flat middle ones `z` and `x` out from the centre, `halfZ`/`halfX`
-  // to each side; the corners `out` metres along the arms.
-  screens: { out: 30, z: 14.2, x: 19, halfZ: 8, halfX: 6, h: 8.6, y: 21.2 },
+  // The floor as fans' photos of Day 1 show it: a round grey floor filling the body, rings
+  // round the lift and spokes out to the rim (`ring`), no flag painted on it. Its strips light
+  // in Atvents' coral. The whole field is decked in light grey flooring (`cover`).
+  ring: true, led: '#ff5a24', cover: '#b4b3ae',
+  // The screens, as fans' photos from CAT 1 on Day 1 show them: a wall of three LED screens
+  // to each side, the four walls meeting in a box round the stage, its corners on the arms
+  // (`out` metres along them), where a truss tower stands over the arm with line arrays either
+  // side of it. `h` high with their middle at `y`; the roof's grid of truss `roof` metres up,
+  // just over their top edge, the corner towers rising past it.
+  screens: { out: 30, h: 8, y: 17.4 },
+  roof: 22.6,
   foh: [[0, -51], [0, 51]],
   production: [[-73, 0], [73, 0]],
   // The rest of the field sells nothing: the lanes the floor walks in by, from a gate in each
