@@ -3071,11 +3071,27 @@ function stadiumShow(ctx, venue, brand) {
     cz = Math.max(...floor.map(s => Math.abs(s.z))) + 2;
     if (venue.gbk && venue.show === 'end') cx0 = stageX - 18;   // under the stage too: GBK's field is grass
   }
+  // A plan that covers the whole field (stage.cover, its colour): the deck runs out to the
+  // plan's edge all round, as the light grey flooring does at GBK for BTS.
+  const wall2wall = venue.stage?.cover && venue.stage.field?.deck;
+  if (wall2wall) {
+    [cx1, cz] = venue.stage.field.deck; cx0 = -cx1;
+    deckMat.color.set(venue.stage.cover);
+  }
   const cover = new THREE.Mesh(new THREE.PlaneGeometry(cx1 - cx0, cz * 2), deckMat);
   cover.rotation.x = -Math.PI / 2;
   cover.position.set((cx0 + cx1) / 2, 0.02, 0);
   cover.receiveShadow = true;
   scene.add(cover);
+  // ...and on over the grass and the track, out to the foot of the stands, as fans' photos show.
+  if (wall2wall && venue.gbk?.lower) {
+    const { rx0, rz0 } = venue.gbk.lower, edge = new THREE.Shape();
+    edge.absellipse(0, 0, rx0 - 2, rz0 - 2, 0, Math.PI * 2, false);
+    const all = new THREE.Mesh(new THREE.ShapeGeometry(edge, 96).rotateX(-Math.PI / 2), deckMat);
+    all.position.y = 0.018;
+    all.receiveShadow = true;
+    scene.add(all);
+  }
   // On the map, each floor block in its category's colour with its name on it (zoneColors).
   floorZones(ctx, venue);
   const art = screenArt(brand, venue);
@@ -3532,21 +3548,23 @@ function stageFlames(ctx, spots, y, height = 5) {
 }
 
 // The big screens over a 360 stage, after the tour's own rig as photographed in Goyang and
-// London (2026): on each side a flat panel in the middle and two that swing out to the corner,
-// so from above the outline sweeps to four points like the eaves of a Korean roof. A gantry
-// holds each corner, its legs in the gap between the runway and its barrier, so no chair moves.
-// The sizes are judged from the photos (S.screens).
+// London (2026) and fans' photos of the Jakarta show (Day 1, from CAT 1 zone 2 row 39, zone 10
+// row 42, and square on to a long side): on each side a flat screen in the middle and two that
+// swing out to the corner, so from above the outline sweeps to four points like the eaves of a
+// Korean roof. At each corner a truss tower straddles the runway (S.screens.out metres along
+// it), its legs in the gap between the runway and its barrier so no chair moves, and rises past
+// the roof; two white light bars run down its face.
 function stageScreens(ctx, S, { screen, steel, led, roof }) {
   const { scene } = ctx, { out, z: cz, x: cx, halfZ, halfX, h, y } = S.screens;
   const L = Math.hypot(...S.arm.tip), ux = S.arm.tip[0] / L, uz = S.arm.tip[1] / L;
-  const corner = [ux * out, uz * out];
-  // Every panel as its two ends seen from outside, left to right: wide ones for the long
+  const corner = [ux * out, uz * out], [kx, kz] = corner;
+  // Every screen as its two ends seen from outside, left to right: wide ones for the long
   // sides (z), narrower for the short ones (x).
   const wide = [], tall = [];
   for (const s of [1, -1]) {
     const P = (x, z) => [x * s, z * s];
-    wide.push([P(-corner[0], corner[1]), P(-halfZ, cz)], [P(-halfZ, cz), P(halfZ, cz)], [P(halfZ, cz), P(corner[0], corner[1])]);
-    tall.push([P(corner[0], corner[1]), P(cx, halfX)], [P(cx, halfX), P(cx, -halfX)], [P(cx, -halfX), P(corner[0], -corner[1])]);
+    wide.push([P(-kx, kz), P(-halfZ, cz)], [P(-halfZ, cz), P(halfZ, cz)], [P(halfZ, cz), P(kx, kz)]);
+    tall.push([P(kx, kz), P(cx, halfX)], [P(cx, halfX), P(cx, -halfX)], [P(cx, -halfX), P(kx, -kz)]);
   }
   const backs = [], strips = [], trusses = [], lamps = [];
   const place = (g, a, b, y0, off = 0) => {
@@ -3568,11 +3586,12 @@ function stageScreens(ctx, S, { screen, steel, led, roof }) {
       faces.push(place(face(w), b, a, y, 0.75));
       backs.push(place(new THREE.BoxGeometry(w, h + 0.3, 0.6), a, b, y, -0.32));
       strips.push(place(new THREE.BoxGeometry(w, 0.12, 0.12), a, b, y - h / 2 - 0.25, 0.05));
-      trusses.push(place(trussGeometry(w, 0.7), a, b, y + h / 2 + 0.55, -0.35));
+      // The roof's edge truss along the top of every screen.
+      trusses.push(place(trussGeometry(w, 0.7), a, b, roof, -0.35));
       const n = Math.round(w / 2.4);
       for (let k = 0; k < n; k++) {
         const f = (k + 0.5) / n;
-        lamps.push([a[0] + (b[0] - a[0]) * f, y + h / 2 + 1.15, a[1] + (b[1] - a[1]) * f]);
+        lamps.push([a[0] + (b[0] - a[0]) * f, y + h / 2 + 0.45, a[1] + (b[1] - a[1]) * f]);
       }
     });
     const [a, b] = panels[1];
@@ -3584,25 +3603,31 @@ function stageScreens(ctx, S, { screen, steel, led, roof }) {
     ctx.videoScreens?.push(m.material);
     scene.add(m);
   }
-  // Corner gantries with their pixel strips, and arms of truss from the roof to the screens.
-  const tubes = [], legs = [];
+  // The corner towers over the runways, a head of truss on top, their light bars, and truss
+  // from the roof's middle frame out to each corner and to the ends of each flat screen.
+  const MAST = roof + 2.6, tubes = [], legs = [];
   for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
-    const cxx = corner[0] * sx, czz = corner[1] * sz, px = uz * sz, pz = -ux * sx, off = S.arm.w / 2 + 0.52;
+    const cxx = kx * sx, czz = kz * sz, px = uz * sz, pz = -ux * sx, off = S.arm.w / 2 + 0.52;
+    const tx = cxx + ux * sx * 0.7, tz = czz + uz * sz * 0.7;
     for (const side of [-1, 1]) {
-      const x = cxx + px * side * off + ux * sx * 0.7, z = czz + pz * side * off + uz * sz * 0.7;
-      legs.push(trussGeometry(roof, 0.55).rotateZ(Math.PI / 2).rotateY(Math.atan2(ux * sx, uz * sz)).translate(x, roof / 2, z));
-      for (const k of [-1, 1]) tubes.push(box(0.09, h + 2, 0.09, x + ux * sx * 0.36 + px * k * 0.3, y, z + uz * sz * 0.36 + pz * k * 0.3));
+      const x = tx + px * side * off, z = tz + pz * side * off;
+      legs.push(trussGeometry(MAST, 0.75).rotateZ(Math.PI / 2).rotateY(Math.atan2(ux * sx, uz * sz)).translate(x, MAST / 2, z));
+      // A white bar down the face of each leg, on the side the fans look at it from.
+      tubes.push(box(0.12, h + 3, 0.12, x + ux * sx * 0.5, y - 0.5, z + uz * sz * 0.5));
     }
-    const span = trussGeometry(off * 2 + 1, 0.55).rotateY(Math.atan2(-pz, px));
-    legs.push(span.translate(cxx + ux * sx * 0.7, roof, czz + uz * sz * 0.7));
+    for (const yy of [roof, MAST - 0.4]) legs.push(trussGeometry(off * 2 + 1, 0.75).rotateY(Math.atan2(-pz, px)).translate(tx, yy, tz));
+    legs.push(trussGeometry(2.6, 2.6).rotateY(Math.atan2(-pz, px)).translate(tx, MAST - 1.6, tz));
     const fx = (S.half + 1) * sx, fz = (S.half + 1) * sz;
     const len = Math.hypot(cxx - fx, czz - fz);
     legs.push(trussGeometry(len, 0.6).rotateY(Math.atan2(-(czz - fz), cxx - fx)).translate((cxx + fx) / 2, roof, (czz + fz) / 2));
   }
-  for (const s of [-1, 1]) for (const z of [-halfX, halfX]) legs.push(trussGeometry(cx - S.half - 1, 0.6).translate(s * (cx + S.half + 1) / 2, roof, z));
+  for (const s of [-1, 1]) {
+    for (const z of [-halfX, halfX]) legs.push(trussGeometry(cx - S.half - 1, 0.6).translate(s * (cx + S.half + 1) / 2, roof, z));
+    for (const x of [-halfZ, halfZ]) legs.push(trussGeometry(cz - S.half - 1, 0.6).rotateY(Math.PI / 2).translate(x, roof, s * (cz + S.half + 1) / 2));
+  }
   const rig = new THREE.Mesh(merge([...legs, ...trusses]), steel);
   rig.castShadow = true;
-  scene.add(rig, new THREE.Mesh(merge(backs), mats.matteBlack()), new THREE.Mesh(merge(strips), led.white), new THREE.Mesh(merge(tubes), led.tint));
+  scene.add(rig, new THREE.Mesh(merge(backs), mats.matteBlack()), new THREE.Mesh(merge(strips), led.white), new THREE.Mesh(merge(tubes), led.white));
   // A row of lamps along the top of the screens, white and the show's colour in turn.
   const bulb = new THREE.SphereGeometry(0.2, 8, 6);
   for (const [k, mat] of [[0, led.white], [1, led.tint]]) {
@@ -3617,6 +3642,7 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   const { scene } = ctx, S = venue.stage, H = S.half, A = S.arm, TOP = 1.9;
   const deckMat = new THREE.MeshStandardMaterial({ color: '#111116', roughness: 0.35, metalness: 0.2 });
   const glowMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  const carpetMat = new THREE.MeshStandardMaterial({ color: '#8e1420', roughness: 0.95 });
   // The stage's own light strips: the plan's colour (S.led), else the show's glow.
   const lit = S.led || theme.glow || '#9d7bff';
   const tint = new THREE.MeshBasicMaterial({ color: lit, toneMapped: false });
@@ -3633,6 +3659,19 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
     g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2;
     for (let i = 1; i < H * 2; i++) { g.beginPath(); g.moveTo(i * k, 0); g.lineTo(i * k, h); g.moveTo(0, i * k); g.lineTo(w, i * k); g.stroke(); }
     const arc = (r, a0, a1, width, style) => { g.strokeStyle = style; g.lineWidth = width * k; g.beginPath(); g.arc(c, c, r * k, a0, a1); g.stroke(); };
+    if (S.ring) {
+      // The round floor fans' photos show from the upper tier: a grey disc filling the body,
+      // rings round the lift, a cross through the middle and spokes out to the rim.
+      const R0 = H - 0.6;
+      g.fillStyle = 'rgba(120,122,130,0.55)'; g.beginPath(); g.arc(c, c, R0 * k, 0, Math.PI * 2); g.fill();
+      for (const [r, wd, a] of [[R0, 0.16, 0.9], [R0 - 0.9, 0.06, 0.5], [S.lift + 3.2, 0.1, 0.75], [S.lift + 0.45, 0.12, 0.9]]) arc(r, 0, Math.PI * 2, wd, `rgba(235,235,240,${a})`);
+      g.strokeStyle = 'rgba(235,235,240,0.6)'; g.lineWidth = 0.08 * k;
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2, r0 = i % 4 ? S.lift + 3.2 : 0.6;
+        g.beginPath(); g.moveTo(c + Math.cos(a) * r0 * k, c + Math.sin(a) * r0 * k); g.lineTo(c + Math.cos(a) * R0 * k, c + Math.sin(a) * R0 * k); g.stroke();
+      }
+      return;
+    }
     // Rings out from the lift: a white one, a broken band in the show's colour, a dial of
     // short strokes and a thin outer ring.
     arc(S.lift + 0.45, 0, Math.PI * 2, 0.14, 'rgba(255,255,255,0.95)');
@@ -3677,7 +3716,8 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   scene.add(liftRim);
 
   // The X's four arms, from the middle of the body out to their tips, with steps down at each
-  // tip, lit edges, light strips along their sides and barriers along both sides.
+  // tip, lit edges, light strips along their sides and barriers along both sides; where the plan
+  // has one (S.end), a platform across each arm and a narrower runway on to the floor's edge.
   const strips = [], studs = [], walls = [], runway = [];
   // A stretch of LED fascia, its texture running in metres along it.
   const wall = (len, h, x, y, z, ry) => {
@@ -3686,18 +3726,26 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
     walls.push(g.rotateY(ry).translate(x, y, z));
   };
   const rail = (len, x, z, ry) => { const b = new THREE.Mesh(crowdBarrier(len), steel); b.position.set(x, 0, z); b.rotation.y = ry; scene.add(b); };
+  // A box, strip, LED wall or barrier between two points given as (along, across) the arm.
+  const seg = (u, p, a0, c0, a1, c1) => {
+    const x0 = u[0] * a0 + p[0] * c0, z0 = u[1] * a0 + p[1] * c0, x1 = u[0] * a1 + p[0] * c1, z1 = u[1] * a1 + p[1] * c1;
+    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, len: Math.hypot(x1 - x0, z1 - z0), ry: Math.atan2(-(z1 - z0), x1 - x0) };
+  };
+  const E = S.end;
   for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const tx = A.tip[0] * sx, tz = A.tip[1] * sz, L = Math.hypot(tx, tz);
-    const ux = tx / L, uz = tz / L, px = uz, pz = -ux, ry = Math.atan2(ux, uz);
-    const arm = add(new THREE.Mesh(new THREE.BoxGeometry(A.w, TOP, L), deckMat));
-    arm.position.set(tx / 2, TOP / 2, tz / 2);
+    const ux = tx / L, uz = tz / L, px = uz, pz = -ux, ry = Math.atan2(ux, uz), U = [ux, uz], P = [px, pz];
+    // The arm's own deck runs out to its platform where the plan has one (S.end), else to the tip.
+    const LA = E ? E.at - E.deep / 2 : L;
+    const arm = add(new THREE.Mesh(new THREE.BoxGeometry(A.w, TOP, LA), deckMat));
+    arm.position.set(ux * LA / 2, TOP / 2, uz * LA / 2);
     arm.rotation.y = ry;
     // LED panels down the arm: chevrons running out to the tip, lit on the night.
-    const led = new THREE.PlaneGeometry(A.w * 0.62, L * 0.5);
-    led.rotateX(-Math.PI / 2).rotateY(ry + Math.PI).translate(tx * 0.62, TOP + 0.012, tz * 0.62);
+    const led = new THREE.PlaneGeometry(A.w * 0.62, LA * 0.5);
+    led.rotateX(-Math.PI / 2).rotateY(ry + Math.PI).translate(ux * LA * 0.62, TOP + 0.012, uz * LA * 0.62);
     runway.push(led);
     // Where the arm leaves the square body: its edges and barriers start there.
-    const t0 = (H + 0.3) / Math.max(Math.abs(ux), Math.abs(uz)) / L, len = L * (1 - t0), mid = (t0 + 1) / 2;
+    const t0 = (H + 0.3) / Math.max(Math.abs(ux), Math.abs(uz)) / L, fEnd = LA / L, len = L * (fEnd - t0), mid = (t0 + fEnd) / 2;
     for (const side of [-1, 1]) {
       const ox = px * side * A.w / 2, oz = pz * side * A.w / 2;
       // A bright strip along the edge, tread lights inside it, and the LED wall below.
@@ -3710,9 +3758,50 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
       const off = A.w / 2 + 1.0;
       rail(len - 1.5, tx * mid + px * side * off, tz * mid + pz * side * off, ry + Math.PI / 2);
     }
-    edge(A.w, tx, tz, ry + Math.PI / 2);
-    // On the arm's last stretch: the flag's trigram for this corner, or a lit ring.
-    const at = 0.86, mx = tx * at, mz = tz * at, size = A.w * 0.8;
+    if (E) {
+      // The platform across the arm and the runway on from it, the same black deck, lit round
+      // their edges, with LED fascia below and barriers a metre off.
+      const a0 = E.at - E.deep / 2, a1 = E.at + E.deep / 2, c = E.across / 2, r = E.runW / 2, aEnd = E.run;
+      const plat = add(new THREE.Mesh(new THREE.BoxGeometry(E.across, TOP, E.deep), deckMat));
+      plat.position.set(ux * E.at, TOP / 2, uz * E.at);
+      plat.rotation.y = ry;
+      const run = add(new THREE.Mesh(new THREE.BoxGeometry(E.runW, TOP, aEnd - a1), deckMat));
+      run.position.set(ux * (a1 + aEnd) / 2, TOP / 2, uz * (a1 + aEnd) / 2);
+      run.rotation.y = ry;
+      // `na`, `nc`: the way out of the deck there, so the fascia stands just off its face.
+      const trim = (A0, C0, A1, C1, na, nc) => {
+        const q = seg(U, P, A0 + na * 0.03, C0 + nc * 0.03, A1 + na * 0.03, C1 + nc * 0.03);
+        strips.push(new THREE.BoxGeometry(q.len, 0.06, 0.16).rotateY(q.ry).translate(q.x, TOP + 0.02, q.z));
+        wall(q.len, 1.5, q.x, TOP - 0.85, q.z, q.ry);
+      };
+      // The platform's outline (the arm comes in through its inner face, the runway leaves
+      // through the outer), then the runway's two sides and its end.
+      for (const k of [-1, 1]) {
+        trim(a0, k * c, a1, k * c, 0, k);
+        trim(a0, k * A.w / 2, a0, k * c, -1, 0);
+        trim(a1, k * r, a1, k * c, 1, 0);
+        trim(a1, k * r, aEnd, k * r, 0, k);
+      }
+      trim(aEnd, -r, aEnd, r, 1, 0);
+      const fence = (A0, C0, A1, C1) => { const q = seg(U, P, A0, C0, A1, C1); rail(q.len, q.x, q.z, q.ry); };
+      const o = 1.0, gapAt = r + 2.2;
+      for (const k of [-1, 1]) {
+        fence(a0 - o, k * (A.w / 2 + o), a0 - o, k * (c + o));
+        fence(a0 - o, k * (c + o), a1 + o, k * (c + o));
+        fence(a1 + o, k * (gapAt + 1.0), a1 + o, k * (c + o));
+        // Along the runway to its steps, where the lane's own barriers take over (fieldPlan).
+        fence(a1 + o, k * (r + o), aEnd + 1.6, k * (r + o));
+        // Steps down to the floor from the platform's outer face, either side of the runway.
+        for (let s2 = 0; s2 < 3; s2++) {
+          const h = TOP * (3 - s2) / 4, d = a1 + 0.25 + s2 * 0.5, w = 1.6;
+          const step = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), deckMat));
+          step.position.set(ux * d + px * k * gapAt, h / 2, uz * d + pz * k * gapAt);
+          step.rotation.y = ry;
+        }
+      }
+    } else edge(A.w, tx, tz, ry + Math.PI / 2);
+    // On the platform (or the arm's last stretch): the flag's trigram for this corner, or a lit ring.
+    const at = E ? E.at / L : 0.86, mx = tx * at, mz = tz * at, size = A.w * 0.8;
     if (S.flag) {
       // geon (three whole bars), gon (three broken), gam (broken, whole, broken), ri (whole,
       // broken, whole), each on the corner where the flag carries it.
@@ -3736,18 +3825,33 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
       ring.position.set(mx, TOP + 0.03, mz);
       scene.add(ring);
     }
-    // A small lift at the very tip, ringed in light.
+    // A small lift near the tip, ringed in light (crowd3d.js groupPlan stands members on it).
     const tipLift = add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.12, 40), new THREE.MeshStandardMaterial({ color: '#1b1a24', roughness: 0.3 })));
     tipLift.position.set(tx * 0.955, TOP + 0.04, tz * 0.955);
     const tipRim = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.05, 6, 48), tint);
     tipRim.rotation.x = Math.PI / 2;
     tipRim.position.set(tx * 0.955, TOP + 0.11, tz * 0.955);
     scene.add(tipRim);
+    // Steps down at the far end: the runway's, or the arm's own tip.
+    const stepsAt = E ? E.run : L, stepW = E ? E.runW * 0.8 : A.w * 0.6;
     for (let k = 0; k < 3; k++) {
-      const h = TOP * (3 - k) / 4, d = L + 0.25 + k * 0.5;
-      const step = add(new THREE.Mesh(new THREE.BoxGeometry(A.w * 0.6, h, 0.5), deckMat));
+      const h = TOP * (3 - k) / 4, d = stepsAt + 0.25 + k * 0.5;
+      const step = add(new THREE.Mesh(new THREE.BoxGeometry(stepW, h, 0.5), deckMat));
       step.position.set(ux * d, h / 2, uz * d);
       step.rotation.y = ry;
+    }
+    // From the steps on, the lane to the floor gate is laid with red carpet.
+    if (E && S.field?.deck) {
+      const [DX, DZ] = S.field.deck, from = stepsAt + 1.8;
+      const to = L + Math.min((DX - 1.5 - Math.abs(tx)) / Math.abs(ux), (DZ - 1.5 - Math.abs(tz)) / Math.abs(uz));
+      if (to > from) {
+        const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, to - from), carpetMat);
+        carpet.rotation.order = 'YXZ';
+        carpet.rotation.set(-Math.PI / 2, ry, 0);
+        carpet.position.set(ux * (from + to) / 2, 0.07, uz * (from + to) / 2);
+        carpet.receiveShadow = true;
+        scene.add(carpet);
+      }
     }
   }
   // The body's own four LED walls, and everything lit so far in one draw a material.
@@ -3787,7 +3891,7 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   for (const [x, z, ry] of [[0, H + 1.0, 0], [0, -H - 1.0, 0], [H + 1.0, 0, Math.PI / 2], [-H - 1.0, 0, Math.PI / 2]]) rail(sideLen, x, z, ry);
 
   // The towers holding the roof, from the plan's numbers (S.posts).
-  const ROOF = 27, R = H + 1;
+  const ROOF = S.roof || 27, R = H + 1;
   const towerGeo = trussGeometry(ROOF, 0.8);
   for (const [px, pz] of S.posts) {
     const t = new THREE.Mesh(towerGeo, steel);
@@ -3822,14 +3926,14 @@ function roundStage(ctx, venue, { screen, beamAt, steel, theme }) {
   const im = new THREE.InstancedMesh(head, mats.matteBlack(), heads.length);
   heads.forEach((mtx, i) => im.setMatrixAt(i, mtx));
   scene.add(im);
-  // The big screens round the roof, and line arrays: a pair hung outside each corner gantry.
+  // The big screens round the roof, and line arrays: one hung either side of each corner tower.
   const corner = stageScreens(ctx, S, { screen, steel, led: { white: glowMat, tint }, roof: ROOF });
   const cab = new THREE.BoxGeometry(1.4, 0.48, 1.0);
   const hang = [];
   for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     const mid = Math.atan2(corner[0] * sx, corner[1] * sz);
     for (const turn of [-1, 1]) {
-      const a = mid + turn * 0.5, x0 = corner[0] * sx + Math.sin(mid) * 1.9 + Math.cos(mid) * turn * 1.2, z0 = corner[1] * sz + Math.cos(mid) * 1.9 - Math.sin(mid) * turn * 1.2;
+      const a = mid + turn * 0.5, side = venue.stage.arm.w / 2 + 1.9, x0 = corner[0] * sx + Math.sin(mid) * 0.7 + Math.cos(mid) * turn * side, z0 = corner[1] * sz + Math.cos(mid) * 0.7 - Math.sin(mid) * turn * side;
       for (let k = 0; k < 14; k++) {
         const out = Math.pow(k / 13, 2) * 0.7;
         hang.push(new THREE.Matrix4().compose(
@@ -4095,7 +4199,9 @@ function fieldPlan(ctx, S, steel) {
     scene.add(gate);
     // Barriers down both sides of the lane, from the foot of the arm's steps to the gate: the
     // artists' way to the stage, kept clear of the blocks either side (layouts.js btsClear).
-    const [ax, az] = L.a, len = Math.hypot(x - ax, z - az) - 1.2, ry = Math.atan2(L.dx, L.dz) + Math.PI / 2;
+    // Where a runway carries on past the arm's tip (S.end), from the foot of its steps.
+    const from = S.end ? Math.max(0, S.end.run + 1.6 - (F.laneFrom || 0)) : 0;
+    const ax = L.a[0] + L.dx * from, az = L.a[1] + L.dz * from, len = Math.hypot(x - ax, z - az) - 1.2, ry = Math.atan2(L.dx, L.dz) + Math.PI / 2;
     const mx = ax + L.dx * len / 2, mz = az + L.dz * len / 2, off = F.lane / 2 + 0.3;
     for (const side of [1, -1]) {
       const rail = new THREE.Mesh(crowdBarrier(len), steel);

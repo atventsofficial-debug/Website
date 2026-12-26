@@ -139,11 +139,35 @@ test('the way from each floor gate to the foot of the arm\'s steps has no seat o
 
 test('floor chairs stand side by side, half a metre apart, and a ticket\'s seat number is that chair', () => {
   const row = bts.seats.filter(s => s.sec === 'VA' && s.row === 'J').sort((a, b) => a.num - b.num);
+  // Across an aisle the numbers of the chairs taken out are skipped: half a metre a number still.
   for (let k = 1; k < 20; k++) {
-    assert.ok(Math.abs(Math.hypot(row[k].x - row[k - 1].x, row[k].z - row[k - 1].z) - 0.5) < 0.01, `${row[k].id} is not next to ${row[k - 1].id}`);
+    const gap = Math.hypot(row[k].x - row[k - 1].x, row[k].z - row[k - 1].z), skip = row[k].num - row[k - 1].num;
+    assert.ok(Math.abs(gap - 0.5 * skip) < 0.01, `${row[k].id} is not ${skip} chairs from ${row[k - 1].id}`);
   }
   assert.equal(matchSeat(bts, 'vip', { sec: 'A', row: 'J', num: '20' }).id, 'VA-J20');
   assert.equal(matchSeat(bts, 'plat', { sec: 'B', row: 'AG', num: '7' }).id, 'PB-AG7');
+});
+
+test('the floor\'s blocks are split by aisles a metre wide, and passes for chairs there still open in their row', () => {
+  const floor = bts.seats.filter(s => !s.tier);
+  for (const s of floor) {
+    const u = s.sec[1] === 'A' || s.sec[1] === 'C' ? s.x : s.z, k = BTS_STAGE.field.aisle;
+    assert.ok(Math.abs(u - Math.round(u / k) * k) >= 0.5, `${s.id} stands in an aisle`);
+  }
+  // A chair taken out for an aisle sends its pass to a chair of the same block and row.
+  let gone = 0;
+  for (const sec of ['VA', 'VB', 'PC', 'PD']) {
+    for (const r of [...new Set(floor.filter(s => s.sec === sec).map(s => s.row))]) {
+      const nums = floor.filter(s => s.sec === sec && s.row === r).map(s => s.num);
+      for (let n = Math.min(...nums); n <= Math.max(...nums); n++) {
+        if (nums.includes(n)) continue;
+        const id = bts.legacy(`${sec}-${r}${n}`, bts);
+        assert.ok(id && id.startsWith(`${sec}-${r}`) && bts.seatById.has(id), `${sec}-${r}${n} goes to ${id}`);
+        gone++;
+      }
+    }
+  }
+  assert.ok(gone > 300, String(gone));
 });
 
 test('GBK has three gates, two north corners and the south middle: no seat in the way, and passes for seats there still open', () => {

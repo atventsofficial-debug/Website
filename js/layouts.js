@@ -374,20 +374,22 @@ const inGate = (x, z) => GBK_GATES.some(g => {
   const dx = x - g.x, dz = z - g.z, out = dx * g.nx + dz * g.nz;
   return out < GBK.gate.depth && out > -6 && Math.abs(dz * g.nx - dx * g.nz) < GBK.gate.half + GBK.stand / 2;
 });
-// Takes the lower tier's seats out of the gates. The others keep their numbers and ids, so a
-// ticket lands where it did. Returns where each seat taken out now goes, for passes that hold
-// one: the nearest seat left in its row.
+// Takes the lower tier's seats out of the gates, and any seat a builder marked `cut` (the BTS
+// floor's aisles). The others keep their numbers and ids, so a ticket lands where it did.
+// Returns where each seat taken out now goes, for passes that hold one: the nearest seat left
+// in its row, or in its section if none is.
 function cutGates(seats) {
-  const gone = [], rows = new Map();
+  const gone = [], rows = new Map(), secs = new Map();
+  const add = (m, k, s) => { if (!m.has(k)) m.set(k, []); m.get(k).push(s); };
   let n = 0;
   for (const s of seats) {
-    if (s.tier === 1 && inGate(s.x, s.z)) { gone.push(s); continue; }
-    if (s.tier === 1) { const k = `${s.sec}|${s.ri}`; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(s); }
+    if (s.cut || (s.tier === 1 && inGate(s.x, s.z))) { delete s.cut; gone.push(s); continue; }
+    if (s.tier === 1 || !s.tier) { add(rows, `${s.sec}|${s.ri}`, s); add(secs, s.sec, s); }
     seats[n++] = s;
   }
   seats.length = n;
   const near = (s, q) => Math.hypot(s.x - q.x, s.z - q.z);
-  return new Map(gone.map(s => [s.id, rows.get(`${s.sec}|${s.ri}`).reduce((a, b) => (near(s, b) < near(s, a) ? b : a)).id]));
+  return new Map(gone.map(s => [s.id, (rows.get(`${s.sec}|${s.ri}`) || secs.get(s.sec)).reduce((a, b) => (near(s, b) < near(s, a) ? b : a)).id]));
 }
 
 // BTS at Gelora Bung Karno, after iME Indonesia's seat map for the Jakarta shows and fans'
@@ -406,13 +408,27 @@ export const BTS_STAGE = {
   arm: { tip: [41.6, 28.8], w: 4.4 },
   // Towers holding the roof, clear of the arms: two on each side of the square body.
   posts: [[13.2, 3.6], [13.2, -3.6], [-13.2, 3.6], [-13.2, -3.6], [3.6, 13.2], [-3.6, 13.2], [3.6, -13.2], [-3.6, -13.2]],
-  // The floor takes up the Korean flag, as the tour's does: a taegeuk on the lift, a trigram on
-  // each runway. Its strips light in Atvents' coral.
-  flag: true, led: '#ff5a24',
-  // The screens round the roof, judged from photos of the Goyang and London shows: `h` high with
-  // their middle at `y`; the flat middle ones `z` and `x` out from the centre, `halfZ`/`halfX`
-  // to each side; the corners `out` metres along the arms.
-  screens: { out: 30, z: 14.2, x: 19, halfZ: 8, halfX: 6, h: 8.6, y: 21.2 },
+  // The floor as fans' photos of Day 1 show it: a round grey floor filling the body, rings
+  // round the lift and spokes out to the rim (`ring`), no flag painted on it. Its strips light
+  // in Atvents' coral. The whole field is decked in light grey flooring (`cover`).
+  ring: true, led: '#ff5a24', cover: '#b4b3ae',
+  // The screens round the roof, after photos of the Goyang and London shows and fans' photos
+  // from CAT 1 on Day 1: on each side a flat one `z` (long sides) or `x` (short) out from the
+  // centre, `halfZ`/`halfX` to each side of it, and two that swing out to the corners, `out`
+  // metres along the arms, where a truss tower stands over the arm with line arrays either side
+  // of it. `h` high with their middle at `y`; the roof's grid of truss `roof` metres up, just
+  // over their top edge, the corner towers rising past it. Corners and heights measured off the
+  // photo from zone 2 row 39 (taken from about seat 11), a camera fitted to its corner towers
+  // and the middle of the stage, the model drawn from there over it.
+  screens: { out: 31.5, z: 14.2, x: 19, halfZ: 8, halfX: 6, h: 9.9, y: 16.35 },
+  roof: 22.5,
+  // Each arm as fans' photos show it: its deck ends in a platform set square across it, `at`
+  // metres out from the middle, `across` wide and `deep` along the arm, with steps down to the
+  // floor on its outer face either side of a runway (`runW` wide) that carries on out
+  // to `run` metres, near the floor's barrier, where steps go down to the lane and its red
+  // carpet. The arm's tip lift stands on that runway. The platform keeps clear of the
+  // Platinum Floor wings' first rows (P in A and C), which the plan has.
+  end: { at: 40, across: 12, deep: 6, runW: 4.4, run: 64 },
   foh: [[0, -51], [0, 51]],
   production: [[-73, 0], [73, 0]],
   // The rest of the field sells nothing: the lanes the floor walks in by, from a gate in each
@@ -421,7 +437,9 @@ export const BTS_STAGE = {
   // Each lane is the artists' way to the stage too: it runs in along the arm's line from the gate
   // all the way to the foot of the arm's steps, `laneFrom` metres out from the middle (the tip at
   // 50.6 m, its three steps 1.5 m), with no seat on it.
-  field: { deck: [66, 44.5], barrier: [64.6, 43.2], corner: 10, lane: 3, laneFrom: 52.1, gates: 4 },
+  // The blocks are split by aisles square to the stage, `aisle` metres apart along each row and
+  // one down its middle, a metre wide, as photos of the floor from the upper tier show.
+  field: { deck: [66, 44.5], barrier: [64.6, 43.2], corner: 10, lane: 3, laneFrom: 52.1, gates: 4, aisle: 8 },
 };
 // Clear of the stage: outside the square body, away from the arm in this quadrant and its
 // steps, and out of the lane from the floor gate to the foot of those steps.
@@ -442,6 +460,16 @@ function btsInside(x, z, margin = 0.5) {
   const cx = ax - (bx - r), cz = az - (bz - r);
   return cx <= 0 || cz <= 0 || Math.hypot(cx, cz) <= r - margin;
 }
+// On (or within `gap` of) the platform across an arm (BTS_STAGE.end), or the runway on from it
+// and the steps at its end.
+function btsOnEnd(x, z, gap) {
+  const { arm: { tip: [tx, tz] }, end } = BTS_STAGE, L = Math.hypot(tx, tz), ax = Math.abs(x), az = Math.abs(z);
+  const along = (ax * tx + az * tz) / L, across = Math.abs(ax * tz - az * tx) / L;
+  if (Math.abs(along - end.at) < end.deep / 2 + gap && across < end.across / 2 + gap) return true;
+  return along > end.at && along < end.run + 1.5 + gap && across < end.runW / 2 + gap;
+}
+// In one of the floor's aisles: `u` is the chair's place along its row, out from the middle.
+const btsAisle = u => { const k = BTS_STAGE.field.aisle; return Math.abs(u - Math.round(u / k) * k) < 0.5; };
 // The floor: rows out from the stage, a model seat for every chair, half a metre apart, with an
 // aisle down the middle of each block. Seats number from the left of a fan facing the stage.
 // The chairs go in pairs on a one-metre grid, each pair kept or left out as a whole by where
@@ -470,7 +498,13 @@ function btsFloor(seats) {
         }
       }
       for (const [o, row] of [[vip, inVip], [pf, inPf]]) {
-        row.sort((p, q) => p[2] - q[2]).forEach(([x, z], k) => pushSeat(seats, o, r - 1, k + 1, x, 0, z, fx, fz));
+        row.sort((p, q) => p[2] - q[2]).forEach(([x, z, u], k) => {
+          const had = seats.length;
+          pushSeat(seats, o, r - 1, k + 1, x, 0, z, fx, fz);
+          // Numbered first, so every other chair keeps its number and id: the aisles and the
+          // ground round the arms' platforms are taken out after (cutGates).
+          if (seats.length > had && (btsAisle(u) || btsOnEnd(x, z, 1.25))) seats[had].cut = true;
+        });
       }
     }
   }
@@ -518,7 +552,7 @@ function gbkBts() {
     show: 'round',
     arch: 'gbk',
     gbk: GBK,
-    // Rows cut by the gates miss the numbers of the seats taken out (cutGates).
+    // Rows cut by the gates or the floor's aisles miss the numbers of the seats taken out (cutGates).
     rowGaps: true,
     stage: BTS_STAGE,
     zoneColors: true,
