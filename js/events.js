@@ -370,7 +370,7 @@ export const EVENTS = [
     title: 'BIGBANG', subtitle: 'World Tour XX: COSMOS · Day 1',
     dateISO: '2027-01-16T19:00', time: '19:00', doors: 'TBA', ends: '', age: '',
     host: 'PK Entertainment', hostNote: 'Promoter, with AEG Presents Asia and Sound Rhythm',
-    blurb: 'BIGBANG (G-Dragon, Taeyang and Daesung) celebrate 20 years with the XX: COSMOS world tour at Jakarta International Stadium. An X-shaped thrust runs out from the stage, the Ultimate VIP standing pens inside it.',
+    blurb: 'BIGBANG (G-Dragon, Taeyang and Daesung) celebrate 20 years with the XX: COSMOS world tour at Jakarta International Stadium. A V-shaped runway runs out from the stage to a diamond tip, the Ultimate VIP standing pens inside the V.',
     about: [
       'The first night sold out in presale; the promoter released more seats on 13 November 2026, in limited numbers. On 21 November 2026 Loket.com listed only the Ultimate, Diamond and Gold VIP categories for this night, all sold out.',
       'On the floor: Ultimate VIP standing inside the X, Diamond VIP numbered chairs round it and Gold VIP chairs behind, by the sound desk. CAT 2 is the first tier, with CAT 1 A and B along its sides by the stage; CAT 3 the middle tier; CAT 4 the upper tier, with CAT 5 A and B along its sides by the stage. CAT 6 and CAT 7 are the restricted-view blocks beside the stage.',
@@ -394,7 +394,7 @@ export const EVENTS = [
     title: 'BIGBANG', subtitle: 'World Tour XX: COSMOS · Day 2',
     dateISO: '2027-01-17T19:00', time: '19:00', doors: 'TBA', ends: '', age: '',
     host: 'PK Entertainment', hostNote: 'Promoter, with AEG Presents Asia and Sound Rhythm',
-    blurb: 'BIGBANG (G-Dragon, Taeyang and Daesung) celebrate 20 years with the XX: COSMOS world tour at Jakarta International Stadium. An X-shaped thrust runs out from the stage, the Ultimate VIP standing pens inside it.',
+    blurb: 'BIGBANG (G-Dragon, Taeyang and Daesung) celebrate 20 years with the XX: COSMOS world tour at Jakarta International Stadium. A V-shaped runway runs out from the stage to a diamond tip, the Ultimate VIP standing pens inside the V.',
     about: [
       'The second night, added after the first sold out; more seats were released on 13 November 2026. On 21 November 2026 Gold VIP, CAT 1 B and CAT 2 to CAT 5 were still on sale; Ultimate VIP, Diamond VIP, CAT 1 A, CAT 6 and CAT 7 were sold out.',
       'On the floor: Ultimate VIP standing inside the X, Diamond VIP numbered chairs round it and Gold VIP chairs behind, by the sound desk. CAT 2 is the first tier, with CAT 1 A and B along its sides by the stage; CAT 3 the middle tier; CAT 4 the upper tier, with CAT 5 A and B along its sides by the stage. CAT 6 and CAT 7 are the restricted-view blocks beside the stage.',

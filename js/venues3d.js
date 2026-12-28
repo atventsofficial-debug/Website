@@ -3250,6 +3250,7 @@ function stadiumShow(ctx, venue, brand) {
       const h = b.h ?? 2.0;
       const plat = new THREE.Mesh(b.round ? new THREE.CylinderGeometry(b.w / 2, b.w / 2, h, 8) : new THREE.BoxGeometry(b.w, h, b.d), deck.material);
       plat.position.set(b.x, h / 2, b.z);
+      if (b.rot) plat.rotation.y = b.rot;
       plat.castShadow = plat.receiveShadow = true;
       g.add(plat);
     }
