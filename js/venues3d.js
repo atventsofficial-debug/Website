@@ -3248,7 +3248,11 @@ function stadiumShow(ctx, venue, brand) {
     }
     for (const b of venue.stage?.bstage || []) {
       const h = b.h ?? 2.0;
-      const plat = new THREE.Mesh(b.round ? new THREE.CylinderGeometry(b.w / 2, b.w / 2, h, 8) : new THREE.BoxGeometry(b.w, h, b.d), deck.material);
+      // `sides`: a prism with that many corners, w across and d deep (4 a diamond, 6 a hexagon
+      // pointing to and from the stage).
+      const geo = b.sides ? new THREE.CylinderGeometry(0.5, 0.5, h, b.sides) : b.round ? new THREE.CylinderGeometry(b.w / 2, b.w / 2, h, 8) : new THREE.BoxGeometry(b.w, h, b.d);
+      const plat = new THREE.Mesh(geo, deck.material);
+      if (b.sides) plat.scale.set(b.w, 1, b.d);
       plat.position.set(b.x, h / 2, b.z);
       plat.castShadow = plat.receiveShadow = true;
       g.add(plat);

@@ -13,7 +13,7 @@ export const HERO_STILLS = {
   'evt-bts-arirang-1': '37a4c6d2',
   'evt-bts-arirang-2': 'b152cdf5',
   'evt-bts-arirang-3': 'df5e3fbc',
-  'evt-enhypen-jakarta': 'c2063a58',
+  'evt-enhypen-jakarta': '2a9e1ae7',
   'evt-gnr-jakarta': '9fccb419',
   'evt-jkt48-15th': '4d8eb1ee',
   'evt-m2m-jakarta': '6c96278c',
@@ -23,5 +23,5 @@ export const HERO_STILLS = {
   'evt-nflying-jakarta': '6d90fc02',
   'evt-simpleplan-jakarta': '241e3175',
   'evt-thescript-jakarta': 'd9218694',
-  'evt-westlife-jakarta': '37c61cd0',
+  'evt-westlife-jakarta': '43c0da27',
 };

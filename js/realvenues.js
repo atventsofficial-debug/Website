@@ -583,13 +583,32 @@ function jisMaroon5() {
 // CAT 3 round the far end; the middle tier all CAT 4. The upper tier is sold only from
 // midfield back: CAT 7 A/B, then CAT 6 A/B along the sides, CAT 5 round the far end.
 // The plan is a sketch; the floor's pens are laid out to its proportions on the real pitch.
+// The walkway as the plan draws it: the runway out of the middle of the stage's front, a
+// hexagonal hub where it meets the crossbar, the hub's point towards CAT 1, and a diamond at
+// each end of the crossbar.
 const EN_RUNWAY = [0, 0, 28, 0];
 const EN_BAR = [34, 31, 34, -31];
 const EN_HUB = { d: 37, halfW: 8, halfD: 5.5 };
+const EN_TIP = 3;   // half the width of the diamond at each end of the crossbar
 const EN_FOH = 92;
 const EN_TOWERS = [[58, 34], [58, -34], [97, 16.5], [97, -16.5]];
+// A VIP standing spot that the wider runway took (the end of its row, by the runway) opens on
+// the last spot left in that row.
+function enhypenLegacy(id, venue) {
+  const m = /^(VIP-[AB]-[A-Z]+)(\d+)$/.exec(id);
+  if (!m) return null;
+  let best = null;
+  for (const s of venue.seats) {
+    if (!s.id.startsWith(m[1]) || !/^\d+$/.test(s.id.slice(m[1].length))) continue;
+    if (!best || s.num > best.num) best = s;
+  }
+  return best && best.num < +m[2] ? best.id : null;
+}
 function jisEnhypen() {
   const side = z => (z > 0 ? 'a' : 'b');
+  return { ...jisEnhypenShow(side), legacy: enhypenLegacy };
+}
+function jisEnhypenShow(side) {
   return jisShow({
     key: 'jis-enhypen',
     label: 'Jakarta International Stadium, ENHYPEN',
@@ -607,7 +626,8 @@ function jisEnhypen() {
       { sec: 'CAT2C-L', secName: 'CAT 2 C Left', cat: 'cat2c', at: (d, z) => d >= 88.5 && d < 100 && z >= 21 && z < 36 },
       { sec: 'CAT2C-R', secName: 'CAT 2 C Right', cat: 'cat2c', at: (d, z) => d >= 88.5 && d < 100 && z <= -21 && z > -36 },
     ],
-    clear: (d, z) => segDist(d, z, EN_RUNWAY) < 3.1 || segDist(d, z, EN_BAR) < 3.4
+    clear: (d, z) => segDist(d, z, EN_RUNWAY) < 3.7 || segDist(d, z, EN_BAR) < 3.4
+      || [1, -1].some(s => Math.abs(d - EN_BAR[0]) + Math.abs(z - s * EN_BAR[1]) < EN_TIP + 0.9)
       || (Math.abs(d - EN_HUB.d) < EN_HUB.halfD + 1.6 && Math.abs(z) < EN_HUB.halfW + 1.6)
       || (Math.abs(d - EN_FOH) < 6.2 && Math.abs(z) < 7.4)
       || EN_TOWERS.some(([td, tz]) => Math.abs(d - td) < 2.6 && Math.abs(z - tz) < 2.6)
@@ -615,7 +635,9 @@ function jisEnhypen() {
       || (Math.abs(d - 67.5) < 1.3 && Math.abs(z) < 27) // the cross aisle through CAT 1
       || (Math.abs(z) < 0.8 && d > 38),
     pitch: { dMax: 100, zMax: 38 },
-    stage: { thrust: [toThrust(EN_RUNWAY, 3.2), toThrust(EN_BAR, 3.6)], bstage: [{ x: 0, z: EN_HUB.d, w: EN_HUB.halfW * 2, d: EN_HUB.halfD * 2 }], barrier: 78 },
+    stage: { thrust: [toThrust(EN_RUNWAY, 4.4), toThrust(EN_BAR, 3.6)], barrier: 78,
+      bstage: [{ x: 0, z: EN_HUB.d, w: EN_HUB.halfW * 2, d: EN_HUB.halfD * 2, sides: 6 },
+        ...[1, -1].map(s => ({ x: s * EN_BAR[1], z: EN_BAR[0], w: EN_TIP * 2, d: EN_TIP * 2, sides: 4 }))] },
     foh: EN_FOH,
     towers: EN_TOWERS,
     hero: 57,   // the first rows of CAT 1, just behind the walkway's hub
