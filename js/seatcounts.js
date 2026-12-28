@@ -15,7 +15,7 @@ export const SEAT_COUNTS = {
   'jis-mcr': 26512,
   'ina-5sos': 13862,
   'ina-b2m': 13718,
-  'jis-bigbang': 27940,
+  'jis-bigbang': 28259,
   'jis-maroon5': 27185,
   'jis-enhypen': 27221,
   'ina-script': 13340,

@@ -478,17 +478,20 @@ function jisShow({ key, label, zone, pens, clear, pitch, stage, foh, towers, her
 const ab = (block, blocks) => (block >= blocks / 2 ? 'a' : 'b');   // A on the left (+z) as on the plans
 
 // BIGBANG 2026-2027 World Tour <XX : COSMOS>, 16 and 17 Jan 2027, after the plan on
-// bigbanginjakarta.com (PK Entertainment, AEG Presents Asia, Sound Rhythm): an X-shaped
-// thrust from the stage with the Ultimate VIP standing pens inside it, Diamond VIP chairs
-// round the X and Gold VIP chairs behind with the sound desk; the first tier CAT 2 with
+// bigbanginjakarta.com (PK Entertainment, AEG Presents Asia, Sound Rhythm): a V of two
+// runways from the stage's corners meeting a spine down the middle at a diamond-shaped tip,
+// the Ultimate VIP standing pens the two triangles inside the V, Diamond VIP chairs round
+// it and Gold VIP chairs behind with the sound desk; the first tier CAT 2 with
 // CAT 1 A/B along the sides by the stage and CAT 6 A/B (restricted view) at its stage ends;
 // the middle tier CAT 3; the upper tier CAT 4, with CAT 5 A/B along its sides by the stage
 // and CAT 7 A/B (restricted view) at its stage ends.
-const BB_ARMS = [[0, 15, 34, -15], [0, -15, 34, 15]];   // the X's two arms: (d, z) to (d, z), crossing 17 m out
+const BB_ARMS = [[0, 15, 17, 0], [0, -15, 17, 0]];   // the V's two arms: (d, z) to (d, z), meeting 17 m out
 const BB_SPINE = [0, 0, 17, 0];
+const BB_TIP = { d: 18.5, r: 3.6 };   // the diamond at the V's point: centre and half-diagonal
 const BB_FOH = 56;
 function jisBigbang() {
-  const onX = (d, z, m) => BB_ARMS.some(a => segDist(d, z, a) < 1.6 + m) || segDist(d, z, BB_SPINE) < 1.1 + m;
+  const onX = (d, z, m) => BB_ARMS.some(a => segDist(d, z, a) < 1.6 + m) || segDist(d, z, BB_SPINE) < 1.1 + m
+    || Math.abs(d - BB_TIP.d) + Math.abs(z) < BB_TIP.r + m * 1.4;
   return jisShow({
     key: 'jis-bigbang',
     label: 'Jakarta International Stadium, BIGBANG',
@@ -507,7 +510,10 @@ function jisBigbang() {
       { sec: 'GVIP-B', secName: 'Gold VIP Right', cat: 'gvip', at: (d, z) => z < 0 && d >= 47.5 && d < 90 && Math.abs(z) < 29 },
     ],
     clear: (d, z) => onX(d, z, 0.4) || (Math.abs(d - BB_FOH) < 4.2 && Math.abs(z) < 5) || Math.abs(z) < 0.9 && d > 34,
-    stage: { thrust: [...BB_ARMS.map(a => toThrust(a, 3.2)), toThrust(BB_SPINE, 2.2)] },
+    stage: {
+      thrust: [...BB_ARMS.map(a => toThrust(a, 3.2)), toThrust(BB_SPINE, 2.2)],
+      bstage: [{ x: 0, z: BB_TIP.d, w: BB_TIP.r * Math.SQRT2, d: BB_TIP.r * Math.SQRT2, rot: Math.PI / 4 }],
+    },
     foh: BB_FOH,
     occupancy: { uvip: 0.97, dvip: 0.92, gvip: 0.9, cat1a: 0.9, cat1b: 0.9, cat2: 0.9, cat3: 0.9, cat4: 0.88, cat5a: 0.88, cat5b: 0.88, cat6a: 0.85, cat6b: 0.85, cat7a: 0.85, cat7b: 0.85 },
     categories: [
