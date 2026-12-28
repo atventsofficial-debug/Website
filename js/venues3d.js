@@ -3254,6 +3254,7 @@ function stadiumShow(ctx, venue, brand) {
       const plat = new THREE.Mesh(geo, deck.material);
       if (b.sides) plat.scale.set(b.w, 1, b.d);
       plat.position.set(b.x, h / 2, b.z);
+      if (b.rot) plat.rotation.y = b.rot;
       plat.castShadow = plat.receiveShadow = true;
       g.add(plat);
     }

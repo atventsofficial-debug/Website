@@ -478,17 +478,20 @@ function jisShow({ key, label, zone, pens, clear, pitch, stage, foh, towers, her
 const ab = (block, blocks) => (block >= blocks / 2 ? 'a' : 'b');   // A on the left (+z) as on the plans
 
 // BIGBANG 2026-2027 World Tour <XX : COSMOS>, 16 and 17 Jan 2027, after the plan on
-// bigbanginjakarta.com (PK Entertainment, AEG Presents Asia, Sound Rhythm): an X-shaped
-// thrust from the stage with the Ultimate VIP standing pens inside it, Diamond VIP chairs
-// round the X and Gold VIP chairs behind with the sound desk; the first tier CAT 2 with
+// bigbanginjakarta.com (PK Entertainment, AEG Presents Asia, Sound Rhythm): a V of two
+// runways from the stage's corners meeting a spine down the middle at a diamond-shaped tip,
+// the Ultimate VIP standing pens the two triangles inside the V, Diamond VIP chairs round
+// it and Gold VIP chairs behind with the sound desk; the first tier CAT 2 with
 // CAT 1 A/B along the sides by the stage and CAT 6 A/B (restricted view) at its stage ends;
 // the middle tier CAT 3; the upper tier CAT 4, with CAT 5 A/B along its sides by the stage
 // and CAT 7 A/B (restricted view) at its stage ends.
-const BB_ARMS = [[0, 15, 34, -15], [0, -15, 34, 15]];   // the X's two arms: (d, z) to (d, z), crossing 17 m out
+const BB_ARMS = [[0, 15, 17, 0], [0, -15, 17, 0]];   // the V's two arms: (d, z) to (d, z), meeting 17 m out
 const BB_SPINE = [0, 0, 17, 0];
+const BB_TIP = { d: 18.5, r: 3.6 };   // the diamond at the V's point: centre and half-diagonal
 const BB_FOH = 56;
 function jisBigbang() {
-  const onX = (d, z, m) => BB_ARMS.some(a => segDist(d, z, a) < 1.6 + m) || segDist(d, z, BB_SPINE) < 1.1 + m;
+  const onX = (d, z, m) => BB_ARMS.some(a => segDist(d, z, a) < 1.6 + m) || segDist(d, z, BB_SPINE) < 1.1 + m
+    || Math.abs(d - BB_TIP.d) + Math.abs(z) < BB_TIP.r + m * 1.4;
   return jisShow({
     key: 'jis-bigbang',
     label: 'Jakarta International Stadium, BIGBANG',
@@ -507,7 +510,10 @@ function jisBigbang() {
       { sec: 'GVIP-B', secName: 'Gold VIP Right', cat: 'gvip', at: (d, z) => z < 0 && d >= 47.5 && d < 90 && Math.abs(z) < 29 },
     ],
     clear: (d, z) => onX(d, z, 0.4) || (Math.abs(d - BB_FOH) < 4.2 && Math.abs(z) < 5) || Math.abs(z) < 0.9 && d > 34,
-    stage: { thrust: [...BB_ARMS.map(a => toThrust(a, 3.2)), toThrust(BB_SPINE, 2.2)] },
+    stage: {
+      thrust: [...BB_ARMS.map(a => toThrust(a, 3.2)), toThrust(BB_SPINE, 2.2)],
+      bstage: [{ x: 0, z: BB_TIP.d, w: BB_TIP.r * Math.SQRT2, d: BB_TIP.r * Math.SQRT2, rot: Math.PI / 4 }],
+    },
     foh: BB_FOH,
     occupancy: { uvip: 0.97, dvip: 0.92, gvip: 0.9, cat1a: 0.9, cat1b: 0.9, cat2: 0.9, cat3: 0.9, cat4: 0.88, cat5a: 0.88, cat5b: 0.88, cat6a: 0.85, cat6b: 0.85, cat7a: 0.85, cat7b: 0.85 },
     categories: [
@@ -529,34 +535,36 @@ function jisBigbang() {
   });
 }
 
-// Maroon 5 Asia 2027, 5 Feb 2027, after TEM Presents and Live Nation's plan on
-// maroon5jakarta2027.com: a runway from the stage to a B-stage on the Festival floor, the
-// sound desk and the delay towers at its back; CAT 1 the first tier's blocks facing the stage
-// behind the desk, CAT 2 the rest of the first tier, CAT 4 A/B its blocks by the stage
-// (restricted view); the middle tier CAT 3 with CAT 6 A/B by the stage; the upper tier CAT 5
-// with CAT 7 A/B by the stage (both restricted view).
-const M5_RUNWAY = [0, 0, 21, 0];
-const M5_B = { d: 25, half: 4 };
-const M5_FOH = 66;
-function jisMaroon5() {
-  return jisShow({
-    key: 'jis-maroon5',
-    label: 'Jakarta International Stadium, Maroon 5',
-    zone: ({ tier, block, blocks }) => {
-      const fromEnd = Math.min(block, blocks - 1 - block), side = ab(block, blocks);
-      if (tier === 1) return fromEnd === 0 ? `cat4${side}` : Math.abs(block - (blocks - 1) / 2) < 2.1 ? 'cat1' : 'cat2';
-      if (tier === 2) return fromEnd === 0 ? `cat6${side}` : 'cat3';
-      return fromEnd <= 1 ? `cat7${side}` : 'cat5';
+// Maroon 5 Asia 2027, 5 Feb 2027, after TEM Presents and Live Nation's seat map on
+// maroon5jakarta2027.com. The show moved from JIS to Indonesia Arena in December 2026, prices
+// unchanged. Festival is free standing on the floor round a runway from the stage, back to the
+// sound desk. In the first tier CAT 1 faces the stage across the far end, CAT 2 runs along
+// both sides, and the end blocks by the stage are CAT 4 A/B in their front rows and CAT 6 A/B
+// behind (restricted view). In the upper tier CAT 3 takes the lower rows and CAT 5 the upper
+// rows all round, with CAT 7 A/B in the end blocks by the stage (restricted view).
+const M5_WALK = { halfW: 2, len: 15 };
+function inaMaroon5() {
+  const half = x => (x < 0 ? 'L' : 'R'), name = x => (x < 0 ? 'Left' : 'Right');
+  // The plan's A blocks are on the left as the audience faces the stage.
+  const ab = b => (inaBlock(b).side === 'L' ? 'a' : 'b');
+  return inaArena({
+    key: 'ina-maroon5',
+    label: 'Indonesia Arena, Maroon 5',
+    floor: (x, z) => {
+      if (Math.abs(x) < M5_WALK.halfW + 2.6 && z < INA.stageFront + M5_WALK.len + 2) return null;
+      if (Math.abs(x) < 4.6 && Math.abs(z - INA.fohZ) < 3.4) return null;
+      return { sec: `FES-${half(x)}`, secName: `Festival ${name(x)}`, cat: 'festival' };
     },
-    pens: [
-      { sec: 'FES-A', secName: 'Festival Left', cat: 'festival', standing: true, at: (d, z) => z >= 0 && Math.abs(z) < 30 },
-      { sec: 'FES-B', secName: 'Festival Right', cat: 'festival', standing: true, at: (d, z) => z < 0 && Math.abs(z) < 30 },
-    ],
-    clear: (d, z) => segDist(d, z, M5_RUNWAY) < 2.6 || (Math.abs(d - M5_B.d) < M5_B.half + 1.2 && Math.abs(z) < M5_B.half + 1.2)
-      || (Math.abs(d - M5_FOH) < 4.2 && Math.abs(z) < 5) || (Math.abs(d - (M5_FOH - 2)) < 1.6 && Math.abs(Math.abs(z) - 14) < 1.6) || Math.abs(z) < 0.8 && d > M5_B.d + 6,
-    stage: { thrust: [toThrust(M5_RUNWAY, 3)], bstage: [{ x: 0, z: M5_B.d, w: M5_B.half * 2, d: M5_B.half * 2 }] },
-    foh: M5_FOH,
-    towers: [[M5_FOH - 2, 14], [M5_FOH - 2, -14]],
+    lower: (b, row) => {
+      const { pos } = inaBlock(b);
+      if (pos === 'end') return row < 5 ? `cat4${ab(b)}` : `cat6${ab(b)}`;
+      return pos === 'back' ? 'cat1' : 'cat2';
+    },
+    upper: (b, row) => {
+      if (inaBlock(b).pos === 'end') return `cat7${ab(b)}`;
+      return row < 7 ? 'cat3' : 'cat5';
+    },
+    stage: { w: 36, d: 13, barrier: 40, catwalk: { w: M5_WALK.halfW * 2, len: M5_WALK.len } },
     occupancy: { festival: 0.94, cat1: 0.9, cat2: 0.9, cat3: 0.9, cat4a: 0.85, cat4b: 0.85, cat5: 0.88, cat6a: 0.85, cat6b: 0.85, cat7a: 0.85, cat7b: 0.85 },
     categories: [
       { id: 'festival', name: 'Festival', price: 2750000, color: '#dfe3e6', note: 'Free standing; the Early Entry Package (Rp 4.9M) is a Festival ticket with early entry' },
@@ -1210,6 +1218,6 @@ function inaByon() {
   };
 }
 
-export const REAL_BUILDERS = { 'ina-byon': inaByon, 'madya-end': madyaEnd, 'jis-mcr': jisMcr, 'ina-5sos': ina5sos, 'ina-b2m': inaB2m, 'jis-bigbang': jisBigbang, 'jis-maroon5': jisMaroon5, 'jis-enhypen': jisEnhypen, 'ina-script': inaScript,
+export const REAL_BUILDERS = { 'ina-byon': inaByon, 'madya-end': madyaEnd, 'jis-mcr': jisMcr, 'ina-5sos': ina5sos, 'ina-b2m': inaB2m, 'jis-bigbang': jisBigbang, 'ina-maroon5': inaMaroon5, 'jis-enhypen': jisEnhypen, 'ina-script': inaScript,
   'basket-nflying': basketNflying, 'tennis-m2m': tennisM2m, 'istora-nancy': istoraNancy,
   'ice-boynextdoor': iceBoynextdoor, 'unesa-jkt48': unesaJkt48 };

@@ -5,8 +5,8 @@
 export const HERO_STILL_W = 2520;
 export const HERO_STILLS = {
   'evt-5sos-jakarta': '5d908b0a',
-  'evt-bigbang-1': '81a1088a',
-  'evt-bigbang-2': 'fbbbd343',
+  'evt-bigbang-1': 'efad4bf6',
+  'evt-bigbang-2': 'e4027e38',
   'evt-bocelli-jakarta': 'b3e85121',
   'evt-boynextdoor-jakarta': '1b64bc7f',
   'evt-boyz2men-dewa19': '64adc15e',

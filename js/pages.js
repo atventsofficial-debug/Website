@@ -4,6 +4,7 @@
 import { formatRpShort, crowdSeats, REAL_KEYS } from './layouts.js';
 import { loadScene3d, introOnNextTour } from './viewer.js';
 import { HERO_STILLS, HERO_STILL_W } from './herostills.js';
+import { promoPlan } from './seatplans.js';
 import { dotMap as dotMapNow, dotSvg, seatsBuilt, usesTemplateDots, DOT_W, DOT_H } from './dotmap.js';
 import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice, isConcert, demoFor, onTiket, sellerOf, saleInfo, EVENT_TYPES, typeOf, optionsOf, isCard } from './events.js';
 import { cardImg, eventImg, kindCover, posterFig, posterImg, thumbImg, coverThumb } from './media.js';
@@ -723,7 +724,7 @@ function render3dPanel(e, venue) {
       <div class="row-btns"><a class="btn btn-coral" href="#seats-${id}">Look round in 3D ${icon('i-arrow')}</a></div>`;
   $('#ev-3d').innerHTML = `
     <div class="ev3d">
-      <a class="ev3d-map" href="#seats-${id}" aria-label="Open the 3D venue">${dotMap(venue, { byCat: true })}</a>
+      <a class="ev3d-map" href="#seats-${id}" aria-label="Open the 3D venue">${promoPlan(id) || dotMap(venue, { byCat: true })}</a>
       <div class="ev3d-side">
         <p class="eyebrow">Your seat, in 3D</p>
         <h2 class="big big-sm"><span class="fade">See the ${SEE_WHAT[typeOf(e)] || 'stage'}</span> <span class="ol">from your seat</span></h2>
