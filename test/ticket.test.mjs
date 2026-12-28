@@ -199,14 +199,23 @@ test('Westlife stands on GBK’s own stands: sides, tiers and closed ends as the
   const v = getVenue('gbk-westlife');
   for (const s of v.seats) {
     if (!s.tier) { assert.ok(/^(vip|cat[12][ab])$/.test(s.cat), s.id); continue; }
-    assert.match(s.cat, s.tier === 1 ? /^cat[34][ab]$/ : /^cat[56][ab]$/, s.id);
+    assert.match(s.cat, s.tier === 1 ? /^cat(3|4|4rv)[ab]$/ : /^cat(5|6|6rv)[ab]$/, s.id);
     assert.equal(s.cat.at(-1), s.z > 0 ? 'a' : 'b', `${s.id} is on the wrong side`);
-    assert.ok(s.x > -58, `${s.id} is behind the stage`);
+    // The restricted-view blocks are beside the stage (52 m wide, 16 m deep from x = -40), the rest in front of it.
+    if (/rv/.test(s.cat)) assert.ok(s.x > -72 && Math.abs(s.z) > 40, `${s.id} is behind the stage`);
+    else assert.ok(s.x > -58, `${s.id} is behind the stage`);
   }
+  // No chair under the runway into VIP, and a pass for one opens on a chair in its own row.
+  const { len, w } = { len: v.stage.thrust[0].z1, w: v.stage.thrust[0].w };
+  assert.ok(!v.seats.some(s => !s.tier && s.x < -40 + len && Math.abs(s.z) < w / 2), 'a chair on the runway');
+  const to = v.seats[v.seatById.get(v.legacy('VIP-A16', v))];
+  assert.equal(to?.sec, 'VIP');
+  assert.equal(to?.row, v.seats.find(s => s.id === 'VIP-A1').row);
   const x = c => { const l = v.seats.filter(s => s.cat === c); return l.reduce((a, s) => a + s.x, 0) / l.length; };
   assert.ok(x('cat3a') > x('cat4a') + 30 && x('cat5b') > x('cat6b') + 30);
   // Both sides alike, and no seat in a gate.
-  for (const c of ['1', '2', '3', '4', '5', '6']) assert.equal(v.seats.filter(s => s.cat === `cat${c}a`).length, v.seats.filter(s => s.cat === `cat${c}b`).length, `CAT ${c}`);
+  assert.ok(x('cat4a') > x('cat4rva') + 20 && x('cat6b') > x('cat6rvb') + 20);
+  for (const c of ['1', '2', '3', '4', '5', '6', '4rv', '6rv']) assert.equal(v.seats.filter(s => s.cat === `cat${c}a`).length, v.seats.filter(s => s.cat === `cat${c}b`).length, `CAT ${c}`);
   for (const g of GBK_GATES) {
     assert.ok(!v.seats.some(s => { const dx = s.x - g.x, dz = s.z - g.z, out = dx * g.nx + dz * g.nz; return s.tier === 1 && out > -6 && out < GBK.gate.depth && Math.abs(dz * g.nx - dx * g.nz) < GBK.gate.half; }));
   }
@@ -226,7 +235,7 @@ test('a Westlife pass bought before its stands were GBK’s still opens in its o
   assert.equal(seat('4A-4-N5').ri, GBK.lower.rows - 1);
   assert.ok(seat('4A-5-A20').x < seat('4A-4-A5').x);
   // The field is where it was.
-  assert.deepEqual([seat('VIP-A16').x, seat('VIP-A16').z], [-36, 0]);
+  assert.deepEqual([seat('VIP-A1').x, seat('VIP-A31').x, seat('VIP-A1').z + seat('VIP-A31').z], [-36, -36, 0]);
   assert.equal(seat('3A-9-A1'), null);
   assert.equal(seat('nope'), null);
 });

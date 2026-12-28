@@ -654,21 +654,31 @@ function stadiumTottenham() {
 
 
 // Westlife 25: The Anniversary World Tour, GBK Main Stadium, 23 Jan 2027, after the layout on
-// westlifestadiumshowjkt.com (Sound Rhythm and Folago Pro). The stage at the west end; every
-// category is a numbered seat. On the field VIP in the middle in front of the stage, CAT 1 A
-// (left) and B (right) either side of it, CAT 2 A and B behind them either side of the sound
-// desk, with a delay tower in each. In the lower tier CAT 3 A and B face the stage and CAT 4 A
-// and B run along the sides; in the upper tier CAT 5 faces the stage and CAT 6 the sides. The
-// stand straight opposite the stage is restricted view and not sold; the stands behind the
-// stage are closed. A is the audience's left (+z).
+// westlifestadiumshowjkt.com (Sound Rhythm and Folago Pro; the plan of 27 Nov 2026). The stage
+// at the west end, with a runway out into VIP; every category is a numbered seat. On the field
+// VIP in the middle in front of the stage, CAT 1 A (left) and B (right) either side of it,
+// CAT 2 A and B behind them either side of the sound desk, with a delay tower in each. In the
+// lower tier CAT 3 A and B face the stage and CAT 4 A and B run along the sides, then CAT 4 (RV)
+// beside the stage; in the upper tier CAT 5 faces the stage and CAT 6 the sides, then CAT 6 (RV)
+// beside the stage. RV is restricted view: the stage's side screens and speakers are in the
+// way. The stand straight opposite the stage is restricted view and not sold; the stands
+// behind the stage are closed. A is the audience's left (+z).
 //
 // The field is where the first plan had it. The stands are GBK's own (GBK, as BTS has them): 24
 // half zones of equal length round each tier, `k` counting from the one straight opposite the
 // stage round by the left. Which of them each category takes, and which are closed, is judged
 // from the promoter's layout: a side category ends level with the front of the stage.
 const WESTLIFE_FOH = [4, 0];
-const WESTLIFE_LOWER = k => (k >= 1 && k <= 4 ? 3 : k >= 5 && k <= 7 ? 4 : null);
-const WESTLIFE_UPPER = k => (k >= 1 && k <= 3 ? 5 : k >= 4 && k <= 7 ? 6 : null);
+// Each half zone's category ('4rv': CAT 4 restricted view), or null where nobody sits. The RV
+// blocks, opened with the plan of 27 Nov 2026, take the near half of the next half zone round
+// towards the stage (`RV_SHARE`): beside the stage, not behind it.
+const WESTLIFE_LOWER = k => (k >= 1 && k <= 4 ? '3' : k >= 5 && k <= 7 ? '4' : k === 8 ? '4rv' : null);
+const WESTLIFE_UPPER = k => (k >= 1 && k <= 3 ? '5' : k >= 4 && k <= 7 ? '6' : k === 8 ? '6rv' : null);
+const WESTLIFE_FIRST = { 3: 1, 4: 5, 5: 1, 6: 4, '4rv': 8, '6rv': 8 };
+const RV_SHARE = 0.5;
+// The runway from the middle of the stage into VIP, in the stage's own frame (x across, z out
+// from its front edge), its end a little wider, as the plan draws it.
+const WESTLIFE_RUNWAY = { len: 13.5, w: 2.8, tip: { w: 4.4, d: 2.6 } };
 function westlifeStands(seats) {
   const { p, lower, upper, stand } = GBK, from = deg(-90), to = deg(270);
   const cuts1 = evenCuts(lower.rx0, lower.rz0, p, from, to, 24), zones = gbkUpperCuts(), closed = [[], []];
@@ -679,13 +689,22 @@ function westlifeStands(seats) {
     const z = j >> 1, mid = evenCuts(upper.rx0, upper.rz0, p, zones[z], zones[z + 1], 2);
     [[lower, 1, WESTLIFE_LOWER(n), cuts1[j], cuts1[j + 1]], [upper, 2, WESTLIFE_UPPER(n), mid[j % 2], mid[j % 2 + 1]]].forEach(([tier, no, cat, t0, t1]) => {
       if (!cat) { closed[no - 1].push([t0, t1]); return; }
-      const first = [0, 0, 0, 1, 5, 1, 4][cat];
+      const rv = cat.endsWith('rv'), num = n - WESTLIFE_FIRST[cat] + 1;
+      if (rv) {
+        // The half of the half zone nearer the field is seated, the rest closed. The A side
+        // runs round with the angle, the B side against it.
+        const cut = side === 'A' ? t0 + (t1 - t0) * RV_SHARE : t1 - (t1 - t0) * RV_SHARE;
+        const [s0, s1, c0, c1] = side === 'A' ? [t0, cut, cut, t1] : [cut, t1, t0, cut];
+        closed[no - 1].push([c0, c1]);
+        [t0, t1] = [s0, s1];
+      }
+      const name = rv ? `CAT ${cat[0]} (RV) ${side}` : `CAT ${cat} ${side}`;
       bowl(seats, { ...tier, ...common, from: t0, to: t1, tier: no,
-        name: () => ({ code: `${cat}${side}${n - first + 1}`, label: `CAT ${cat} ${side}, section ${n - first + 1}`, cat: `cat${cat}${side.toLowerCase()}` }) });
+        name: () => ({ code: rv ? `${cat[0]}RV${side}${num}` : `${cat}${side}${num}`, label: `${name}, section ${num}`, cat: `cat${cat}${side.toLowerCase()}` }) });
     });
   }
   // Neighbours joined, for the covers over them (venues3d.js gbkStadium).
-  return closed.map(list => list.reduce((out, [a, b]) => {
+  return closed.map(list => list.sort((p, q) => p[0] - q[0]).reduce((out, [a, b]) => {
     const last = out[out.length - 1];
     if (last && Math.abs(last[1] - a) < 1e-6) last[1] = b; else out.push([a, b]);
     return out;
@@ -748,6 +767,18 @@ function gbkWestlife() {
     gridRows(seats, { ...chairs, sec: `1${side}`, secName: `CAT 1 ${side}`, cat: `cat1${side.toLowerCase()}`, x0: -36, z0: sgn * 17.9, rows: 31, cols: 29 });
     gridRows(seats, { ...chairs, sec: `2${side}`, secName: `CAT 2 ${side}`, cat: `cat2${side.toLowerCase()}`, x0: -4, z0: sgn * 15.6, rows: 30, cols: 37 });
   }
+  // The runway takes the chairs under it and a step either side, in the middle of VIP's front
+  // rows. A pass for one of them opens on the nearest chair left in its row, on its own side.
+  const front = -40, { len, w, tip } = WESTLIFE_RUNWAY;
+  const onRunway = q => !q.tier && q.cat === 'vip' && ((q.x < front + len && Math.abs(q.z) < w / 2 + 0.6)
+    || (Math.abs(q.x - (front + len)) < tip.d / 2 + 0.6 && Math.abs(q.z) < tip.w / 2 + 0.6));
+  const gone = seats.filter(onRunway);
+  for (let i = seats.length - 1; i >= 0; i--) if (onRunway(seats[i])) seats.splice(i, 1);
+  for (const q of gone) {
+    const row = seats.filter(o => !o.tier && o.sec === q.sec && o.row === q.row && Math.sign(o.z || 1) === Math.sign(q.z || 1));
+    const near = row.reduce((a, o) => (!a || Math.abs(o.z - q.z) < Math.abs(a.z - q.z) ? o : a), null);
+    if (near) moved.set(q.id, near.id);
+  }
   // The delay towers in CAT 2 A and B.
   for (let i = seats.length - 1; i >= 0; i--) {
     const q = seats[i];
@@ -771,13 +802,14 @@ function gbkWestlife() {
     show: 'end',
     arch: 'gbk',
     gbk: GBK,
+    stage: { thrust: [{ x0: 0, z0: 0, x1: 0, z1: WESTLIFE_RUNWAY.len, w: WESTLIFE_RUNWAY.w }], bstage: [{ x: 0, z: WESTLIFE_RUNWAY.len, w: WESTLIFE_RUNWAY.tip.w, d: WESTLIFE_RUNWAY.tip.d }] },
     rowGaps: true,
     // The stretches of each tier nobody sells, as angles round it: covered over.
     closed,
     // The delay towers, out from the stage's front edge.
     towers: [[54, -15.6], [54, 15.6]],
     // A model seat in the stands stands for three chairs, half a metre each.
-    ticket: { seatWidth: { cat3a: GBK.chair, cat3b: GBK.chair, cat4a: GBK.chair, cat4b: GBK.chair, cat5a: GBK.chair, cat5b: GBK.chair, cat6a: GBK.chair, cat6b: GBK.chair } },
+    ticket: { seatWidth: { cat3a: GBK.chair, cat3b: GBK.chair, cat4a: GBK.chair, cat4b: GBK.chair, cat5a: GBK.chair, cat5b: GBK.chair, cat6a: GBK.chair, cat6b: GBK.chair, cat4rva: GBK.chair, cat4rvb: GBK.chair, cat6rva: GBK.chair, cat6rvb: GBK.chair } },
     // Seats on passes bought before the stands were GBK's, or that a gate takes out.
     legacy: (id, venue) => moved.get(id) || westlifeLegacy(id, venue),
     zoneColors: true,
@@ -789,15 +821,17 @@ function gbkWestlife() {
     hero: { along: 42, look: [-50, 9, 0], fov: 54 },
     seatStyle: 'shell',
     seatColor: '#b8162b',
-    occupancy: { vip: 1, cat1a: 1, cat1b: 1, cat2a: 1, cat2b: 1, cat3a: 1, cat3b: 1, cat4a: 1, cat4b: 1, cat5a: 1, cat5b: 1, cat6a: 1, cat6b: 1 },
+    occupancy: { vip: 1, cat1a: 1, cat1b: 1, cat2a: 1, cat2b: 1, cat3a: 0.9, cat3b: 1, cat4a: 1, cat4b: 1, cat4rva: 0.85, cat4rvb: 0.85, cat5a: 1, cat5b: 0.9, cat6a: 1, cat6b: 1, cat6rva: 0.85, cat6rvb: 0.85 },
     categories: [
       cat('vip', 'VIP Package', 2750000, '#c4473a', 'Field, in the middle in front of the stage'),
       cat('cat1a', 'CAT 1 A', 2500000, '#c58ad0', 'Field, left of VIP'), cat('cat1b', 'CAT 1 B', 2500000, '#c58ad0', 'Field, right of VIP'),
       cat('cat2a', 'CAT 2 A', 2250000, '#3a3fc4', 'Field, behind CAT 1 A'), cat('cat2b', 'CAT 2 B', 2250000, '#3a3fc4', 'Field, behind CAT 1 B'),
       cat('cat3a', 'CAT 3 A', 1850000, '#6e6e72', 'Lower tier facing the stage, left'), cat('cat3b', 'CAT 3 B', 1850000, '#6e6e72', 'Lower tier facing the stage, right'),
       cat('cat4a', 'CAT 4 A', 1450000, '#8a4e2c', 'Lower tier along the left side'), cat('cat4b', 'CAT 4 B', 1450000, '#8a4e2c', 'Lower tier along the right side'),
+      cat('cat4rva', 'CAT 4 (RV) A', 1450000, '#3f8f3a', 'Restricted view: lower tier beside the stage, left'), cat('cat4rvb', 'CAT 4 (RV) B', 1450000, '#3f8f3a', 'Restricted view: lower tier beside the stage, right'),
       cat('cat5a', 'CAT 5 A', 1250000, '#5b2f5e', 'Upper tier facing the stage, left'), cat('cat5b', 'CAT 5 B', 1250000, '#5b2f5e', 'Upper tier facing the stage, right'),
       cat('cat6a', 'CAT 6 A', 850000, '#b8953c', 'Upper tier along the left side'), cat('cat6b', 'CAT 6 B', 850000, '#b8953c', 'Upper tier along the right side'),
+      cat('cat6rva', 'CAT 6 (RV) A', 850000, '#6b4423', 'Restricted view: upper tier beside the stage, left'), cat('cat6rvb', 'CAT 6 (RV) B', 850000, '#6b4423', 'Restricted view: upper tier beside the stage, right'),
     ],
     seats,
   };
