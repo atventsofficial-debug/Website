@@ -147,7 +147,10 @@ const gdir = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=$
 const gpano = (lat, lon) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(5)},${lon.toFixed(5)}`;
 const fmtM = m => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 
-export const hasPlaces = key => !!AREA[key];
+// Every venue with a map of its area opens Directions on that map, the way BTS at GBK does:
+// where we have no list of places round it yet (JIS, ICE BSD, JIExpo, Graha UNESA), the map
+// shows its transport stops and parking, and no way in drawn inside the venue.
+export const hasPlaces = key => !!key;
 
 let tab = 'move', on = null, all = [], show = null;
 
