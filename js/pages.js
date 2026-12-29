@@ -26,6 +26,7 @@ import { accountOn, me, meNews, isMine, sendSignCode, signInWithCode, signInWith
 import { looksFor } from './looks.js';
 import { matchSeat, ticketLabel, cleanTicket, parseLabel } from './ticket.js';
 import { forgetTeam } from './team.js';
+import { showBuzz, hideBuzz } from './buzz.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
 
 const DAY = 864e5;
@@ -2043,6 +2044,8 @@ function openBuy() {
   }
   buy.modal.querySelector('.buy-card').scrollTop = 0;
   requestAnimationFrame(() => buy.modal.querySelector('.buy-x')?.focus({ preventScroll: true }));
+  // A real recent buyer and the site's visits, beside the popup (js/buzz.js).
+  showBuzz(buy.modal);
 }
 
 // Closed: back to the concert page (or My 3D passes, for a free pick made there), in place of
@@ -2060,6 +2063,7 @@ export function endBuy() {
   clearInterval(buy.tick);
   if ($('#buy-count')) $('#buy-count').hidden = true;
   buy.id = '';
+  hideBuzz();
   if (buy.modal) buy.modal.hidden = true;
   document.documentElement.classList.remove('in-buy', 'has-buy', 'buy-intro');
   const body = $('#unlock-body');
