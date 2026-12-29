@@ -8,6 +8,9 @@
 // "12 min ago" are said only of a purchase under an hour old; an older one says "bought" and
 // no time.
 //
+// The visitor can turn it off (the button in its header); that is kept on the device
+// (localStorage atv-buzz-off) and the note does not come back there.
+//
 // Desktop: top right, beside the popup. Phone: across the top, and the popup's sheet is made
 // shorter (html.has-buzz, --buzz-h) so the note never lies over the form.
 import { formatFee } from './order.js';
@@ -17,7 +20,9 @@ import { esc } from './ui.js';
 const FRESH = 60 * 60 * 1000;   // "just bought" only within the hour
 const TURN = 7000;               // the next buyer after this long
 const OUT = 420;                 // a banner's slide out, before the next slides in (css .buzz)
-let gen = 0, data = null, asked = null, el = null, timer = 0, turn = 0, swap = 0, idx = 0, watch = null, ac = null;
+const OFF = 'atv-buzz-off';
+const isOff = () => { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } };
+let muted = false, gen = 0, data = null, asked = null, el = null, timer = 0, turn = 0, swap = 0, idx = 0, watch = null, ac = null;
 
 async function load() {
   if (data) return data;
@@ -43,7 +48,17 @@ function buyerHtml(b, now = Date.now()) {
 }
 
 // The banner's header, as on a phone: the app's icon and name, and the time when it is a real recent one.
-const head = right => `<p class="buzz-head"><img class="buzz-icon" src="assets/brand/icon-192.png" alt="" width="20" height="20"><span class="buzz-app">ATVENTS</span>${right}</p>`;
+const head = right => `<p class="buzz-head"><img class="buzz-icon" src="assets/brand/icon-192.png" alt="" width="20" height="20"><span class="buzz-app">ATVENTS</span>${right}<button type="button" class="buzz-mute" aria-label="Turn off notifications" title="Turn off notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Turn off</span></button></p>`;
+
+// Turned off: this banner slides away for good on this device, and no more chimes.
+function turnOff() {
+  try { localStorage.setItem(OFF, '1'); } catch { /* the rest of this visit only */ }
+  muted = true;
+  clearInterval(turn); clearTimeout(swap);
+  if (el) el.classList.add('is-out');
+  document.documentElement.classList.remove('has-buzz');
+  setTimeout(hideBuzz, OUT);
+}
 
 function paint() {
   if (!el || !data) return;
@@ -88,6 +103,7 @@ function audio() {
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, audio, { capture: true, passive: true });
 
 function chime() {
+  if (muted) return;
   const a = audio();
   if (!a || a.state !== 'running') return;
   try {
@@ -107,6 +123,7 @@ function chime() {
 // The popup is up (js/pages.js openBuy). `modal` is the popup, to hide the note while paying.
 export async function showBuzz(modal) {
   hideBuzz();
+  if (muted || isOff()) return;
   audio();   // still inside the click that opened the popup
   const g = gen;
   const d = await load();
@@ -115,6 +132,7 @@ export async function showBuzz(modal) {
     el = document.createElement('aside');
     el.className = 'buzz';
     el.setAttribute('aria-live', 'polite');
+    el.addEventListener('click', e => { if (e.target.closest('.buzz-mute')) turnOff(); });
     document.body.append(el);
   }
   idx = 0;

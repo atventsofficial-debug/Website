@@ -4447,6 +4447,10 @@ html.has-buy { overflow: hidden; }
 .buzz-icon { flex: none; width: 20px; height: 20px; border-radius: 5px; }
 .buzz-app { flex: 1; font-weight: 600; }
 .buzz-ago { flex: none; color: #3ddc84; font-weight: 600; letter-spacing: 0; }
+.buzz-mute { flex: none; display: inline-flex; align-items: center; gap: 4px; margin: -4px -6px -4px 4px; padding: 5px 9px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: rgba(244, 241, 236, 0.85); font: 600 11px/1 var(--font, inherit); letter-spacing: 0; cursor: pointer; pointer-events: auto; transition: background .15s, color .15s; }
+.buzz-mute svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.buzz-mute:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.buzz-mute:focus-visible { outline: 2px solid var(--coral, #ec5446); outline-offset: 2px; }
 .buzz-mail { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .buzz-line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; white-space: nowrap; }
 .buzz-fee { flex: none; color: rgba(244, 241, 236, 0.7); }

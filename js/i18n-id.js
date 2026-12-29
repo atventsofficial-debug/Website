@@ -1433,6 +1433,8 @@ export const EXACT = {
 "just bought": "baru saja membeli",
 "bought": "membeli",
 "visits to Atvents": "kunjungan ke Atvents",
+"Turn off": "Matikan",
+"Turn off notifications": "Matikan notifikasi",
 "Your 3D Pass Plus": "3D Pass Plus-mu",
 "Take the tour to the view from your seat, with show mode, the setlist, eye height and directions. Tap any other seat, then Compare on its card, to set it beside yours.": "Ikuti tur ke pemandangan dari kursimu, lengkap dengan show mode, setlist, tinggi pandangan, dan rute. Ketuk kursi lain, lalu Bandingkan di kartunya, untuk membandingkannya dengan kursimu.",
 "Click any seat of this concert to sit down and look round, then tap Compare on its card to set two seats side by side. The tour still takes you to your own seat.": "Klik kursi mana pun di konser ini untuk duduk dan melihat sekeliling, lalu ketuk Bandingkan di kartunya untuk membandingkan dua kursi berdampingan. Tur tetap mengantarmu ke kursimu sendiri.",
