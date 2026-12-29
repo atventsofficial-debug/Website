@@ -49,6 +49,7 @@ import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFa
 import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
 import { ChatRoom, cleanName, signTicket, readTicket, shardOf, roomName } from './chat.mjs';
+import { reservedName } from './chatbot.mjs';
 
 // The live chat's rooms (wrangler.jsonc, durable_objects).
 export { ChatRoom };
@@ -607,6 +608,7 @@ async function chatTicket(request, env, ctx, url, id) {
   if (!show || show.start + KEEP_AFTER < Date.now()) return fail(410, 'The live chat for this concert has closed.');
   const d = await readJson(request);
   if (d instanceof Response) return d;
+  if (reservedName(d.name)) return fail(400, 'That name is kept for the Atvents team. Please pick another.', { field: 'name' });
   const name = cleanName(d.name);
   if (!name) return fail(400, 'Please enter the name other fans will see (2 to 24 characters).', { field: 'name' });
   const ticket = await signTicket(pay.key, { id, eventId: p.eventId, cat: p.cat, seat: p.seat, name });
@@ -624,7 +626,11 @@ async function chatSocket(request, env, url, eventId) {
   if (!t || t.eventId !== eventId) return fail(403, 'This chat ticket has run out. Reconnecting.');
   const n = shardOf(t.id);
   const headers = new Headers(request.headers);
-  headers.set('x-chat-who', JSON.stringify({ id: t.id, name: t.name, cat: t.cat, seat: t.seat }));
+  // Encoded: a header carries Latin-1 only, and a name or a title can have emoji or accents.
+  headers.set('x-chat-who', encodeURIComponent(JSON.stringify({ id: t.id, name: t.name, cat: t.cat, seat: t.seat })));
+  // The concert, for Admin Atvents (chatbot.mjs): its title, date, venue and category names.
+  const show = concert(eventId);
+  if (show) headers.set('x-chat-show', encodeURIComponent(JSON.stringify({ title: show.title, when: show.when, venue: show.venue, start: show.start, cats: show.cats })));
   return env.CHAT.get(env.CHAT.idFromName(roomName(eventId, n))).fetch(`https://chat/${encodeURIComponent(eventId)}/${n}/ws`, { headers });
 }
 

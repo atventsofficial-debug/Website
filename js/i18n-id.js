@@ -440,6 +440,7 @@ export const EXACT = {
 "Connecting…": "Menghubungkan…",
 "The live chat for this concert has closed.": "Live chat konser ini sudah ditutup.",
 "Live chat opens once your pass is paid.": "Live chat terbuka setelah pass-mu dibayar.",
+"That name is kept for the Atvents team. Please pick another.": "Nama itu khusus untuk tim Atvents. Pilih nama lain ya.",
 "Capture": "Abadikan",
 "Seat tools": "Fitur kursi",
 "Capture this moment: a photo or video of your view": "Abadikan momen ini: foto atau video dari pandanganmu",
