@@ -84,7 +84,8 @@ export async function refreshVisits(env, now = Date.now(), fetcher = fetch) {
 
 function saKey(env) {
   try {
-    const k = JSON.parse(env?.GA_SA_KEY || '');
+    // A key pasted through a text editor may have curly quotes in place of straight ones.
+    const k = JSON.parse(String(env?.GA_SA_KEY || '').trim().replace(/[\u201c\u201d]/g, '"'));
     return k?.client_email && k?.private_key ? k : null;
   } catch { return null; }
 }
@@ -97,7 +98,9 @@ async function googleToken(key, now, fetcher) {
   const iat = Math.floor(now / 1000);
   const head = b64urlText(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const claims = b64urlText(JSON.stringify({ iss: key.client_email, scope: 'https://www.googleapis.com/auth/analytics.readonly', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 }));
-  const pem = key.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  // Only the key's base64 body: tolerant of a pasted key with literal \n, and of a text editor's
+  // smart punctuation (dashes turned into em or en dashes round BEGIN/END PRIVATE KEY).
+  const pem = String(key.private_key).replace(/\\n/g, '\n').replace(/(BEGIN|END) PRIVATE KEY/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
   const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
   const pk = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pk, new TextEncoder().encode(`${head}.${claims}`));

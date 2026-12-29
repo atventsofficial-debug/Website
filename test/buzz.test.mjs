@@ -65,3 +65,18 @@ test('the cron keeps GA page views, at most every few hours, and only with a key
   assert.equal(await refreshVisits(env, 10_000_000 + 60_000, fetcher), null);
   assert.equal(calls.length, 2);
 });
+
+test('a key pasted through a text editor still signs: literal \\n, em-dash headers, curly quotes', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+  const mangled = privateKey.replace(/-----/g, '\u2014\u2014').replace(/\n/g, '\\n');
+  const json = JSON.stringify({ type: 'service_account', client_email: 'sa@x.iam.gserviceaccount.com', private_key: mangled }, null, 2)
+    .replace(/"type"/, '\u201ctype\u201d');
+  const env = { DB: fakeD1(), GA_SA_KEY: json };
+  let signed = false;
+  const fetcher = async (url, init) => {
+    if (url.includes('oauth2')) { signed = /^[\w-]+\.[\w-]+\.[\w-]{300,}$/.test(new URLSearchParams(init.body).get('assertion')); return new Response(JSON.stringify({ access_token: 'tok' })); }
+    return new Response(JSON.stringify({ rows: [{ metricValues: [{ value: '20000' }] }] }));
+  };
+  assert.equal(await refreshVisits(env, 10_000_000, fetcher), 20000);
+  assert.ok(signed);
+});
