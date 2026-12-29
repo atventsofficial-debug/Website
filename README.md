@@ -111,6 +111,16 @@ From 1 to 31 December 2026 (Jakarta time) the first 1,000 paid orders cost Rp15.
 - **Slots left**: `GET /api/promo` (and `promo` in `/api/config`). The page asks every 30 seconds while in sight and after each order (`js/promo.js`), and shows it on the price list (a ticket stub with the count), next to the 3D price on concert pages, and at the checkout (the promo as a line of the order).
 - **End it early**: set `PROMO` = `off` in the Worker's variables. To look at the count: `npx wrangler d1 execute atvents-orders --remote --command "SELECT state, COUNT(*) FROM promo_slots GROUP BY state"`.
 
+## Recent buyers and visits (December 2026)
+
+When the seat-and-pay popup opens, a note slides in beside it (top right on a computer, across the top on a phone, where the popup's sheet makes room) with one soft chime, once per visit (`js/buzz.js`). It shows a real recent paid order from the order book, its email masked on the server (`r***@gmail.com`; other domains are masked too), its plan and the price it paid, and turns to the next one every 7 seconds. "just bought" and "12 min ago" are said only of a purchase under an hour old; older ones say "bought" with no time. Team passes, unpaid orders and upgrades are never shown. It steps aside while paying.
+
+The line under it is the site's page views from Google Analytics, all time (`worker/buzz.mjs`, `GET /api/buzz`). The cron asks GA every 6 hours and keeps the number in the order book. Until it has one, the page shows 10,036 (read by hand on 29 Dec 2026). To turn the automatic count on:
+
+1. In Google Cloud (the Atvents account), enable the **Google Analytics Data API** and create a **service account**; make a JSON key for it.
+2. In Google Analytics, Admin, Property access management of *Atvents - atvents.com*, add the service account's email as **Viewer**.
+3. In Cloudflare, the Worker, Settings, Variables and Secrets: add the Secret **`GA_SA_KEY`** with the whole JSON key. `GA_PROPERTY` (default `565344313`) can point it at another property.
+
 ## Seat mates
 
 Fans with a paid 3D pass for the same concert can find each other before the show. In the 3D view and the seat tour, a **Seat mates** block shows:

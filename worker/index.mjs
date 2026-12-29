@@ -4,6 +4,7 @@
 //
 //   GET  /api/config            { mode: 'pay', sandbox, fee, promo, clientKey, mail, methods, sso } once MIDTRANS_SERVER_KEY is set, else 404
 //   GET  /api/promo             the December promo: on or not, and how many of its slots are left (promo.mjs)
+//   GET  /api/buzz              recent paid buyers, email masked, and the site's visits from GA (buzz.mjs)
 //   POST /api/payments          an order and the way to pay it: what to pay with, and the key to the pass.
 //                               { plan: 'plus' } is the Plus pass (every seat); with { upgrade, upgradeToken }
 //                               of a paid seat pass of the concert, Plus for the difference
@@ -45,6 +46,7 @@ import { checkFan, waLinksFor, waOf, SEAT_TAKEN } from '../js/fanrules.js';
 import { igPicture } from './igcheck.mjs';
 import { mailerOf, passEmail, codeEmail, signInEmail } from './mail.mjs';
 import { noticeFree } from './freenotice.mjs';
+import { buzz, refreshVisits } from './buzz.mjs';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
 import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
@@ -77,6 +79,7 @@ export default {
     try {
       if (path === '/api/config') return method === 'GET' ? await config(env) : notAllowed('GET');
       if (path === '/api/promo') return method === 'GET' ? await promo(request, env) : notAllowed('GET');
+      if (path === '/api/buzz') return method === 'GET' ? await buzzNow(request, env) : notAllowed('GET');
       if (path === '/api/payments') return method === 'POST' ? await createPayment(request, env, url) : notAllowed('POST');
       const pass = /^\/api\/passes\/([^/]{1,40})$/.exec(path);
       if (pass) return method === 'GET' ? await passStatus(request, env, ctx, pass[1]) : notAllowed('GET');
@@ -128,6 +131,8 @@ export default {
     ctx.waitUntil(noticeFree(env, mailerOf(env)).then(r => {
       if (r.sent.length || r.noted) console.log(`free access emails: ${r.sent.length} sent, ${r.noted} noted`);
     }, err => console.error(`free access emails: ${err?.stack || err}`)));
+    // The site's page views from Google Analytics, every few hours (buzz.mjs).
+    ctx.waitUntil(refreshVisits(env).then(n => { if (n) console.log(`visits from GA: ${n}`); }, err => console.error(`visits from GA: ${err?.message || err}`)));
   },
 };
 
@@ -144,6 +149,13 @@ async function promo(request, env) {
   if (await tooMany(env, 'STATUS_LIMIT', request, 'promo')) return slowDown();
   const p = await promoNow(env);
   return p ? json(200, p) : fail(503, 'Try again in a moment.');
+}
+
+// GET /api/buzz: the recent buyers (masked) and the site's visits, for the note in the
+// seat-and-pay popup (buzz.mjs, js/buzz.js). Asked once per popup; the limiter keeps a script off it.
+async function buzzNow(request, env) {
+  if (await tooMany(env, 'STATUS_LIMIT', request, 'buzz')) return slowDown();
+  return json(200, await buzz(env));
 }
 
 async function config(env) {
