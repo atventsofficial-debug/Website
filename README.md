@@ -100,6 +100,8 @@ The pin among the viewer's tools opens Getting there (`js/access.js`, painted by
 
 Each show's stage (`js/stagekit.js`) has the production round it: subs along the deck and front fills on its lip, flown subs and out-fills beside the main hangs, the photo pit with security in it behind the barricade, a camera crane, production wings, monitor world and road cases, and a covered front-of-house control position with its desks, racks and a camera riser. On top each show has its own look (`LOOKS`, by event id): angled LED wings, an LED arch, LED pillars, stepped LED risers, lighting pods with video on the deck's fascia, warm blinder columns, or a halo. Every rig also has open scaff wings, rows of moving heads and floor fixtures, wedges and amp stacks, and haze once the show is on. These are illustrations, not the tour's own drawings.
 
+At a stadium concert (GBK, JIS, Stadion Madya) the whole field is under the floor covering, out to the foot of the stands, so no grass or running track shows from above or from a seat: each stadium lays its own ground in the deck's material (`fieldCover` in `js/venues3d.js`) instead of drawing the grass, track and lines. A match keeps its pitch and track.
+
 The stage's fine dressing (haze, the rig's heads, the crane, the pit's security, backline) is drawn at the top quality only (`SeatScene.detail`), so phones and devices that step down skip it.
 
 ## December 2026 promo

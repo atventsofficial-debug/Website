@@ -94,6 +94,15 @@ export const mats = {
 // Ground layers a few millimetres apart (grass, track, lines, the deck over the pitch) fight
 // over the same pixels from afar. Pushed back by k steps, the lower layer always loses.
 const below = (mat, k) => Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: k, polygonOffsetUnits: k });
+// At a concert the whole field is under the floor covering, out to the foot of the stands: no
+// grass, track or lines show anywhere. The stadium's own ground (laid in metres) gets the deck's
+// material (stadiumShow, `ctx.fieldCover`), its grime texture shared, tiled at the deck's scale.
+function fieldCover(ctx, k) {
+  const m = below(ctx.fieldCover.clone(), k);
+  m.map = ctx.fieldCover.map.clone();
+  m.map.repeat.set(1 / 5.25, 1 / 4.9);
+  return m;
+}
 
 // A vertical strip that follows a superellipse.
 export function ribbon({ rx, rz, p, y0, y1, from = 0, to = Math.PI * 2, segs = 180, cx = 0, cz = 0, uRepeat = 24 }) {
@@ -2269,7 +2278,9 @@ function madyaStadium(ctx, venue, brand, show) {
   const outer = M.bend + M.lanes * M.lane;
   const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; };
 
-  // Track, lane lines, the infield and the apron round it.
+  // Track, lane lines, the infield and the apron round it; at a concert one floor over them all.
+  if (show) add(trackDisc(half, outer + 6.5), fieldCover(ctx, 4));
+  else {
   add(trackRing(half, outer, outer + 6.5), below(new THREE.MeshStandardMaterial({ color: show ? '#4a4b4f' : '#8d8c86', map: grime(), roughness: 1 }), 4));
   add(trackRing(half, M.bend, outer), below(new THREE.MeshStandardMaterial({ color: '#b04a35', roughness: 0.92 }), 3)).position.y = 0.01;
   const lines = [];
@@ -2279,6 +2290,7 @@ function madyaStadium(ctx, venue, brand, show) {
   }
   add(mergeGeometries(lines), below(new THREE.MeshStandardMaterial({ color: '#f1efe9', roughness: 0.9 }), 2)).position.y = 0.02;
   add(trackDisc(half, M.bend), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 4)).position.y = 0.005;
+  }
 
   // The grandstands. Rows run from the front row back; the raker sits just under the seats.
   const concrete = new THREE.MeshStandardMaterial({ color: '#b3b2ac', map: grime(), roughness: 0.95 });
@@ -2520,10 +2532,11 @@ function gbkStadium(ctx, venue, brand, show) {
   const shade = new THREE.MeshStandardMaterial({ color: '#6f706f', map: grime(), roughness: 0.95, side: THREE.DoubleSide });
   const white = new THREE.MeshStandardMaterial({ color: '#e9eaec', roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
 
-  // The field: the apron and the track, the infield grass (under the floor's deck).
-  const apron = add(ellipseDisc(lower.rx0 + lf, lower.rz0 + lf, p), below(new THREE.MeshStandardMaterial({ color: '#8f3f31', map: grime(), roughness: 0.95 }), 4));
+  // The field: the apron and the track, the infield grass. At a concert the apron is the floor
+  // covering, laid over the whole field, and the track and grass are not drawn.
+  const apron = add(ellipseDisc(lower.rx0 + lf, lower.rz0 + lf, p), show ? fieldCover(ctx, 4) : below(new THREE.MeshStandardMaterial({ color: '#8f3f31', map: grime(), roughness: 0.95 }), 4));
   apron.position.y = 0.004;
-  add(trackRing(track.half, track.r0, track.r1), below(new THREE.MeshStandardMaterial({ color: '#b04a35', roughness: 0.92 }), 3)).position.y = 0.01;
+  if (!show) add(trackRing(track.half, track.r0, track.r1), below(new THREE.MeshStandardMaterial({ color: '#b04a35', roughness: 0.92 }), 3)).position.y = 0.01;
   // Between the track and each long stand, a ditch sunk 2 m with a white rail on the field's side
   // and a bridge in the middle, after photos: cut through the apron and the ground under it.
   const ditch = [], ditchRail = [], cuts = [];
@@ -2558,10 +2571,12 @@ function gbkStadium(ctx, venue, brand, show) {
   const flat = g => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; };
   add(mergeGeometries(ditch.map(flat)), concrete);
   add(mergeGeometries(ditchRail.map(flat)), white);
-  const lines = [];
-  for (let k = 0; k <= 8; k++) { const r = track.r0 + k * (track.r1 - track.r0) / 8; lines.push(trackRing(track.half, r - 0.03, r + 0.03, 32)); }
-  add(mergeGeometries(lines), below(new THREE.MeshStandardMaterial({ color: '#f1efe9', roughness: 0.9 }), 2)).position.y = 0.02;
-  add(trackDisc(track.half, track.r0), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 3)).position.y = 0.006;
+  if (!show) {
+    const lines = [];
+    for (let k = 0; k <= 8; k++) { const r = track.r0 + k * (track.r1 - track.r0) / 8; lines.push(trackRing(track.half, r - 0.03, r + 0.03, 32)); }
+    add(mergeGeometries(lines), below(new THREE.MeshStandardMaterial({ color: '#f1efe9', roughness: 0.9 }), 2)).position.y = 0.02;
+    add(trackDisc(track.half, track.r0), below(new THREE.MeshStandardMaterial({ color: '#4d7f3a', roughness: 1 }), 3)).position.y = 0.006;
+  }
 
   // The lower tier: the wall at its front with an LED band, and the raker its treads stand on.
   openBand(lf - 0.06, 0, lower.baseY + 0.7, white, gh);
@@ -2958,8 +2973,9 @@ function jisStadium(ctx, venue, brand, show) {
   const cover = new THREE.MeshStandardMaterial({ color: '#121315', roughness: 0.92, side: THREE.DoubleSide });
   const boxGlass = new THREE.MeshStandardMaterial({ color: '#1d242d', metalness: 0.4, roughness: 0.12, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
 
-  // Grass round the pitch, the pitch wall and the LED boards (not behind an end stage).
-  add(superDisc(front(lower) - 0.2, p), below(new THREE.MeshStandardMaterial({ color: show ? '#2e4a2b' : '#3f7a3e', roughness: 1 }), 4)).position.y = 0.004;
+  // Grass round the pitch (at a concert the floor covering), the pitch wall and the LED boards
+  // (not behind an end stage).
+  add(superDisc(front(lower) - 0.2, p), show ? fieldCover(ctx, 4) : below(new THREE.MeshStandardMaterial({ color: '#3f7a3e', roughness: 1 }), 4)).position.y = 0.004;
   band(front(lower) - 0.2, 0, lower.baseY - 0.1, {}, concrete);
   const words = show ? brand.band : [groundName(venue), 'JAKARTA', 'WELCOME'];
   const adTex = pitchBoards(scene, words, theme.band, show === 'end' ? { from: -Math.PI * 5 / 6, to: Math.PI * 5 / 6 } : {});
@@ -3185,20 +3201,14 @@ function stadiumShow(ctx, venue, brand) {
     [cx1, cz] = venue.stage.field.deck; cx0 = -cx1;
     deckMat.color.set(venue.stage.cover);
   }
+  ctx.fieldCover = deckMat;   // the stadium's ground under it, in the same covering (fieldCover)
   const cover = new THREE.Mesh(new THREE.PlaneGeometry(cx1 - cx0, cz * 2), deckMat);
   cover.rotation.x = -Math.PI / 2;
   cover.position.set((cx0 + cx1) / 2, 0.02, 0);
   cover.receiveShadow = true;
   scene.add(cover);
-  // ...and on over the grass and the track, out to the foot of the stands, as fans' photos show.
-  if (wall2wall && venue.gbk?.lower) {
-    const { rx0, rz0 } = venue.gbk.lower, edge = new THREE.Shape();
-    edge.absellipse(0, 0, rx0 - 2, rz0 - 2, 0, Math.PI * 2, false);
-    const all = new THREE.Mesh(new THREE.ShapeGeometry(edge, 96).rotateX(-Math.PI / 2), deckMat);
-    all.position.y = 0.018;
-    all.receiveShadow = true;
-    scene.add(all);
-  }
+  // ...and on over the grass and the track, out to the foot of the stands, as fans' photos show:
+  // each stadium lays its own ground in this covering at a concert (fieldCover).
   // On the map, each floor block in its category's colour with its name on it (zoneColors).
   floorZones(ctx, venue);
   const art = screenArt(brand, venue);
