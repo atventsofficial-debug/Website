@@ -196,7 +196,7 @@ function sayState() {
 
 // ---------------------------------------------------------------- open, close, bind
 
-function setOpen(open) {
+function setOpen(open, { focus = true } = {}) {
   chat.open = open;
   if (open) { chat.unread = 0; }
   paint();
@@ -205,8 +205,16 @@ function setOpen(open) {
     if (p && p.id !== chat.passId) resetChat();
     if (p && !chat.ws && chat.status !== 'closed' && savedName()) connect();
     if (chat.queue.length && !frame) frame = requestAnimationFrame(drip);
-    (savedName() ? $('#lc-text') : $('#lc-name'))?.focus({ preventScroll: true });
+    if (focus) (savedName() ? $('#lc-text') : $('#lc-name'))?.focus({ preventScroll: true });
   }
+}
+
+// My Seat in the tour (viewer.js), for every concert: the fan lands in their seat with the
+// live chat already open, Admin Atvents' hello waiting. Only for a paid pass (the chat is
+// theirs alone), and without focusing the box, so a phone's keyboard does not cover the view.
+export function openChat() {
+  if (chat.open || !paidPass() || !$('#live-chat')) return;
+  setOpen(true, { focus: false });
 }
 
 export function resetChat() {
