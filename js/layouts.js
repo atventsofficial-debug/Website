@@ -668,7 +668,7 @@ function stadiumTottenham() {
 // half zones of equal length round each tier, `k` counting from the one straight opposite the
 // stage round by the left. Which of them each category takes, and which are closed, is judged
 // from the promoter's layout: a side category ends level with the front of the stage.
-const WESTLIFE_FOH = [4, 0];
+const WESTLIFE_FOH = [33, 0];
 // Each half zone's category ('4rv': CAT 4 restricted view), or null where nobody sits. The RV
 // blocks, opened with the plan of 27 Nov 2026, take the near half of the next half zone round
 // towards the stage (`RV_SHARE`): beside the stage, not behind it.
@@ -762,10 +762,17 @@ function gbkWestlife() {
   const moved = cutGates(seats);
   // The field, facing the stage (-x): numbered chairs 0.56 m across, rows 0.95 m apart.
   const chairs = { sx: 0.56, sz: 0.95, dir: [-1, 0] };
-  gridRows(seats, { ...chairs, sec: 'VIP', secName: 'VIP', cat: 'vip', x0: -36, z0: 0, rows: 31, cols: 31 });
+  gridRows(seats, { ...chairs, sec: 'VIP', secName: 'VIP', cat: 'vip', x0: -36, z0: 0, rows: 62, cols: 31 });
   for (const [side, sgn] of [['A', 1], ['B', -1]]) {
-    gridRows(seats, { ...chairs, sec: `1${side}`, secName: `CAT 1 ${side}`, cat: `cat1${side.toLowerCase()}`, x0: -36, z0: sgn * 17.9, rows: 31, cols: 29 });
-    gridRows(seats, { ...chairs, sec: `2${side}`, secName: `CAT 2 ${side}`, cat: `cat2${side.toLowerCase()}`, x0: -4, z0: sgn * 15.6, rows: 30, cols: 37 });
+    gridRows(seats, { ...chairs, sec: `1${side}`, secName: `CAT 1 ${side}`, cat: `cat1${side.toLowerCase()}`, x0: -36, z0: sgn * 22.38, rows: 62, cols: 45 });
+    gridRows(seats, { ...chairs, sec: `2${side}`, secName: `CAT 2 ${side}`, cat: `cat2${side.toLowerCase()}`, x0: 25, z0: sgn * 20.64, rows: 52, cols: 55 });
+  }
+  // The field is chairs from the stage to the far end, out to the running track all round, as
+  // the promoter's plan fills it: CAT 2's back follows the track's curve round the south end.
+  const { half, r0 } = GBK.track;
+  for (let i = seats.length - 1; i >= 0; i--) {
+    const q = seats[i];
+    if (!q.tier && q.sec[0] === '2' && Math.hypot(Math.max(0, q.x - half), q.z) > r0 - 1.5) seats.splice(i, 1);
   }
   // The runway takes the chairs under it and a step either side, in the middle of VIP's front
   // rows. A pass for one of them opens on the nearest chair left in its row, on its own side.
@@ -782,7 +789,7 @@ function gbkWestlife() {
   // The delay towers in CAT 2 A and B.
   for (let i = seats.length - 1; i >= 0; i--) {
     const q = seats[i];
-    if (!q.tier && q.x > 8 && Math.abs(Math.abs(q.z) - 15.6) < 1.6 && Math.abs(q.x - 14) < 1.6) seats.splice(i, 1);
+    if (!q.tier && q.x > 38 && Math.abs(Math.abs(q.z) - 15.6) < 1.6 && Math.abs(q.x - 44) < 1.6) seats.splice(i, 1);
   }
   // Number the rows the towers cut again from their left end, without the gap.
   const rows = new Map();
@@ -807,7 +814,7 @@ function gbkWestlife() {
     // The stretches of each tier nobody sells, as angles round it: covered over.
     closed,
     // The delay towers, out from the stage's front edge.
-    towers: [[54, -15.6], [54, 15.6]],
+    towers: [[84, -15.6], [84, 15.6]],
     // A model seat in the stands stands for three chairs, half a metre each.
     ticket: { seatWidth: { cat3a: GBK.chair, cat3b: GBK.chair, cat4a: GBK.chair, cat4b: GBK.chair, cat5a: GBK.chair, cat5b: GBK.chair, cat6a: GBK.chair, cat6b: GBK.chair, cat4rva: GBK.chair, cat4rvb: GBK.chair, cat6rva: GBK.chair, cat6rvb: GBK.chair } },
     // Seats on passes bought before the stands were GBK's, or that a gate takes out.
@@ -817,7 +824,7 @@ function gbkWestlife() {
     label: 'Gelora Bung Karno, Westlife',
     event: { title: 'Stadium concert', venue: 'Gelora Bung Karno Main Stadium' },
     focus: [-50, 6, 0],
-    overview: { pos: [95, 140, 160], target: [-8, 0, 4], min: 50, max: 380 },
+    overview: { pos: [175, 215, 0], target: [4, 0, 0], min: 50, max: 380 },
     hero: { along: 42, look: [-50, 9, 0], fov: 54 },
     seatStyle: 'shell',
     seatColor: '#b8162b',
