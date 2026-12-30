@@ -22,6 +22,7 @@
 // pixels tall, and the lightest body still cost about 45 posed vertices each, 38,500 times a
 // frame at GBK: the dots are 6. Zoomed in, or from a seat, the bodies come back (setDots).
 import * as THREE from 'three';
+import { photoCrowd } from './crowdphoto.js';
 
 // Materials, as tagged on the vertices.
 const MAT = { shirt: 0, skin: 1, hair: 2, pants: 3, shoes: 4, screen: 5, glow: 6, plastic: 7, sleeve: 8, eye: 9, brow: 10, wood: 11, chrome: 12, globe: 13, grip: 14, collar: 15, bead: 16 };
@@ -258,6 +259,11 @@ uniform float uTime; uniform float uLive; uniform float uBpm;
 uniform vec3 uStickCol; uniform float uStickMix; uniform float uStickFx; uniform float uStickAll; uniform vec2 uStage; uniform float uCheer;
 uniform vec3 uPick; uniform float uPickOn; varying float vPicked;
 varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;
+#ifdef CROWD_DETAIL
+// The cloth pass (fragment): where on the body this point is (rest pose, the person's own shape) and
+// its material; what the person wears (top, bottom, a number of their own) and the neck's height.
+varying vec4 vCloth; varying vec4 vWear;
+#endif
 mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
 mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
 mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
@@ -309,7 +315,9 @@ if (act < 5.5 && act != 2. && fract(ph * 7.31 + 0.17) < uStickAll) act = 2.;
 // A match's big moment (match mode's Cheering): that share of the crowd claps or throws its arms up.
 if (act < 5.5 && act != 2. && fract(ph * 5.17 + 0.41) < uCheer) act = fract(ph * 3.7) < 0.6 ? 4. : 1.;
 float flags = aLook.x, style = mod(flags, 8.), sleeves = mod(floor(flags / 8.), 2.);
-float stand = mod(floor(flags / 16.), 2.), fem = floor(flags / 32.), heavy = aLook.w;
+float stand = mod(floor(flags / 16.), 2.), fem = mod(floor(flags / 32.), 2.), heavy = aLook.w;
+// What they wear (Crowd: WEAR): the top's cut and print, the trousers, white trainers.
+float top = mod(floor(flags / 64.), 8.), bottom = mod(floor(flags / 512.), 8.), kicks = mod(floor(flags / 4096.), 2.);
 float mat = aTag.x, prop = aTag.y;
 ${JOINTS.map(j => `g_${j} = mix(${glv(J.M[j])}, ${glv(J.F[j])}, fem);`).join('\n')}
 float live = uLive;
@@ -422,8 +430,8 @@ float across = smoothstep(9., 24., away);
 if (mat == 0.) vCrowdCol = rgb(aCol.x);
 else if (mat == 1.) vCrowdCol = rgb(aCol.y);
 else if (mat == 2.) vCrowdCol = rgb(aCol.z);
-else if (mat == 3.) vCrowdCol = rgb(aCol.w);
-else if (mat == 4.) vCrowdCol = vec3(0.018);
+else if (mat == 3.) vCrowdCol = bottom == 2. && position.y < 0.13 ? rgb(aCol.y) : rgb(aCol.w);
+else if (mat == 4.) vCrowdCol = kicks > 0.5 ? vec3(0.62, 0.6, 0.57) : vec3(0.018);
 else if (mat == 8.) vCrowdCol = rgb(sleeves > 0.5 ? aCol.x : aCol.y);
 else if (mat == 9.) vCrowdCol = vec3(0.02);
 else if (mat == 10.) vCrowdCol = vec3(0.012, 0.009, 0.007);
@@ -464,6 +472,80 @@ mvPosition.xy += vec2(position.x * 0.2, (position.y - 0.5) * (0.75 + 0.35 * stan
 gl_Position = projectionMatrix * mvPosition;
 `;
 
+const CLOTH = /* glsl */`
+#ifndef CROWD_FILL
+#define CROWD_FILL 0.6
+#endif
+#ifdef CROWD_DETAIL
+varying vec4 vCloth; varying vec4 vWear;
+float cH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(cH(i), cH(i + vec2(1., 0.)), f.x), mix(cH(i + vec2(0., 1.)), cH(i + vec2(1., 1.)), f.x), f.y); }
+// A stripe of width w (0 to 1) every 1/f metres along t, faded to its average where it would shimmer.
+float cBand(float t, float f, float w) { float px = max(fwidth(t) * f, 1e-4), s = 1. - smoothstep(w - px, w + px, fract(t * f));
+  return mix(s, w, clamp(px * 2. - 0.5, 0., 1.)); }
+// The cloth pass: folds, knit and twill, prints, stripes and checks, shorts and an open overshirt,
+// hair in strands. Worked out from where the point sits on the person's own body, so it moves
+// with them; nothing is fetched (no textures), and it fades to the plain colour far off.
+vec3 clothOf(vec3 c) {
+  vec3 p = vCloth.xyz; float m = vCloth.w, top = vWear.x, bottom = vWear.y, seed = vWear.z;
+  float dy = vWear.w - p.y, fine = 1. - clamp(fwidth(p.y) * 160. - 0.4, 0., 1.);
+  float lum = dot(c, vec3(0.3, 0.59, 0.11));
+  vec3 contrast = lum < 0.12 ? vec3(0.78, 0.76, 0.72) : c * 0.18;
+  if (m == 0. || m == 8.) {
+    // Soft folds, and the shadow under the chest and round the waist.
+    float fold = cN(vec2(p.x * 7. + seed * 13., p.y * 22. + p.z * 9.));
+    c *= mix(1., 0.8 + 0.32 * fold, 0.85) * mix(1., 0.82, smoothstep(0.24, 0.36, dy) * 0.6);
+    if (m == 0.) {
+      bool front = p.z < -0.05, back = p.z > 0.02;
+      if (top == 1.) {
+        // A tour shirt: a big print on the chest and the dates down the back.
+        vec2 q = vec2(abs(p.x), dy);
+        float art = front ? (1. - step(0.095, q.x)) * step(0.1, q.y) * (1. - step(0.28, q.y)) : 0.;
+        float dates = back ? (1. - step(0.12, q.x)) * step(0.1, q.y) * (1. - step(0.34, q.y)) * mix(0.45, cBand(q.y, 30., 0.45), fine) : 0.;
+        vec3 ink = mix(contrast, mix(vec3(0.62, 0.12, 0.1), vec3(0.75, 0.55, 0.2), cN(p.xy * 24. + seed * 9.)), step(0.45, cN(p.xy * 11. + seed * 5.)) * step(0.4, seed));
+        c = mix(c, ink, max(art * mix(0.8, 0.6 + 0.4 * cN(p.xy * 40.), fine), dates));
+      } else if (top == 2.) {
+        c = mix(c, contrast, cBand(p.y, 16., 0.4) * 0.9);
+      } else if (top == 3.) {
+        // A checked flannel: dark bands both ways over the shirt's colour.
+        float chk = max(cBand(p.x + seed, 9., 0.35), cBand(p.y, 9., 0.35));
+        c = mix(c, c * 0.32, chk * 0.85) * (0.92 + 0.16 * cBand(p.x + p.y, 36., 0.5) * fine);
+      } else if (top == 4.) {
+        // An open overshirt or jacket over a tee: the tee down the middle, a collar round the neck.
+        float tee = front ? 1. - smoothstep(0.03, 0.045, abs(p.x)) : 0.;
+        c = mix(c * 0.85, seed > 0.5 ? vec3(0.8, 0.78, 0.74) : vec3(0.02), tee * step(0.05, dy));
+      } else if (seed > 0.7 && front) {
+        // A small logo on the chest.
+        c = mix(c, contrast, (1. - step(0.025, length(vec2(p.x - 0.07, dy - 0.14)))) * 0.85);
+      }
+    }
+  } else if (m == 3.) {
+    float fold = cN(vec2(p.x * 9. + seed * 7., p.y * 14.));
+    c *= 0.86 + 0.24 * fold;
+    if (bottom == 0. || bottom == 2.) {
+      // Denim: a diagonal twill, faded down the front of the thighs.
+      c *= 1. + fine * 0.18 * (cBand(p.x * 0.7 + p.y, 120., 0.5) - 0.5);
+      c *= 1. + 0.4 * smoothstep(0.03, -0.1, p.z) * smoothstep(0.08, 0.32, p.y) * (1. - smoothstep(0.42, 0.6, p.y));
+    }
+  } else if (m == 2.) {
+    // Hair in strands, catching the light in a band.
+    float strands = cN(vec2(atan(p.x, p.z + 0.06) * 26., p.y * 3.));
+    c *= 0.72 + 0.4 * mix(0.5, strands, fine);
+  } else if (m == 1.) {
+    c *= 0.94 + 0.12 * cN(p.xy * 18. + seed * 3.);
+  }
+  return c;
+}
+#endif
+
+#ifdef CROWD_DETAIL
+#define CROWD_TONE clothOf(vCrowdCol)
+#else
+#define CROWD_TONE vCrowdCol
+#endif
+`;
+
 const BEGIN = /* glsl */`
 #ifdef CROWD_DOT
 // A dot: the card's middle at the body's middle (project_vertex spreads its corners). A raised
@@ -479,6 +561,16 @@ if (position.y > 0.9 && act == 2. && on > 0.3) {
 #else
 vec3 rest = position + fem * aFem + heavy * aFat;
 vec3 transformed = mix(boneMove(aRig.x, rest), boneMove(aRig.y, rest), aRig.z);
+#ifdef CROWD_DETAIL
+// Clothes stand off the body a little, so a shirt reads as a shirt and not as paint: its hem
+// and sleeves step out from the arms and neck. Shorts end above the knee.
+float shortsHere = bottom == 2. && position.y < 0.13 ? 1. : 0.;
+float looseK = mat == 0. ? 0.016 + 0.01 * heavy : mat == 8. && sleeves > 0.5 ? 0.013 : mat == 3. && shortsHere < 0.5 ? 0.008 : 0.;
+if (top == 4. && mat == 0.) looseK += 0.01;
+transformed += objectNormal * looseK;
+vCloth = vec4(rest, shortsHere > 0.5 || (mat == 8. && sleeves < 0.5) ? 1. : mat);
+vWear = vec4(top, bottom, fract(ph * 17.31), g_neck.y);
+#endif
 // Seated, a smaller body still sits on the seat.
 transformed.y += (1. - stand) * fem * ${(J.M.hipL[1] - J.F.hipL[1]).toFixed(4)};
 if (keep < 0.5) transformed = g_shoulderR;
@@ -501,7 +593,7 @@ transformed *= 1. + 0.3 * vPicked;
 // `dot`: the dots' material (dotGeometry), on the same uniforms as `share`, its pick included.
 // `spot`: the people on stage, lit by follow spots once the show is on, so they read against
 // the dark stage instead of as silhouettes.
-export function crowdMaterial(share = null, { dot = false, spot = false } = {}) {
+export function crowdMaterial(share = null, { dot = false, spot = false, lite = share?.userData.lite ?? false } = {}) {
   const uniforms = share && dot ? share.userData.crowd : share ? { ...share.userData.crowd, uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 } } : {
     uTime: { value: 0 }, uLive: { value: 0 }, uBpm: { value: 118 },
     uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() }, uCheer: { value: 0 },
@@ -510,8 +602,10 @@ export function crowdMaterial(share = null, { dot = false, spot = false } = {}) 
   };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
   mat.userData.crowd = uniforms;
-  if (dot) mat.defines = { CROWD_DOT: '' };
-  if (spot) mat.defines = { BAND_SPOT: '' };
+  // The light mode (phones, the lite scene) keeps the plain colours: no cloth pass.
+  mat.userData.lite = lite;
+  const detail = !dot && !lite;
+  mat.defines = { ...(dot ? { CROWD_DOT: '' } : {}), ...(spot ? { BAND_SPOT: '' } : {}), ...(detail ? { CROWD_DETAIL: '' } : {}) };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERTEX_HEAD + sh.vertexShader
@@ -523,13 +617,13 @@ export function crowdMaterial(share = null, { dot = false, spot = false } = {}) 
         .replace('#include <normal_vertex>', 'transformedNormal = vec3(0., 0., 1.);\n#include <normal_vertex>')
         .replace('#include <project_vertex>', DOT_PROJECT);
     }
-    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;\n' + CLOTH + sh.fragmentShader
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         { float dimK = uPickOn * (1.0 - vPicked);
           vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
           gl_FragColor.rgb = mix(gl_FragColor.rgb, g * 0.2, dimK * 0.92); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vSpec;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\n#ifdef BAND_SPOT\ndiffuseColor.rgb /= mix(1.0, 0.6, uLive);\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= CROWD_TONE * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\n#ifdef BAND_SPOT\ndiffuseColor.rgb /= mix(1.0, 0.6, uLive);\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec3 V = normalize(vViewPosition);
@@ -539,7 +633,12 @@ export function crowdMaterial(share = null, { dot = false, spot = false } = {}) 
           totalEmissiveRadiance += mix(vGlowCol, globe, vGlobe);
           float fr = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.4);
           float side = clamp(dot(normal, uRimDir) * 0.9 + 0.25, 0.0, 1.0);
-          totalEmissiveRadiance += uRimCol * fr * side * uLive * vRimK * vAO * 0.9;
+          vec3 rimCol = mix(uRimCol, vec3(dot(uRimCol, vec3(0.333))), 0.45);
+          totalEmissiveRadiance += rimCol * fr * side * uLive * vRimK * vAO * 0.9;
+          // The stage's wash on the faces and fronts turned to it, so the crowd reads as people
+          // instead of silhouettes (soft, from the stage's side, never on performers or globes).
+          float wash = 0.3 + 0.7 * clamp(dot(normal, uRimDir) * 0.5 + 0.5, 0.0, 1.0);
+          totalEmissiveRadiance += diffuseColor.rgb * rimCol * wash * uLive * vRimK * mix(0.55, 1.0, vAO) * CROWD_FILL;
           #ifdef BAND_SPOT
           // Black stage clothes still catch the light: a floor under the darkest colours, and a bright edge.
           totalEmissiveRadiance += (diffuseColor.rgb * 1.3 + vec3(0.03, 0.028, 0.032)) * uLive * (0.5 + 1.1 * face) + vec3(1.0, 0.95, 0.9) * fr * uLive * 0.6;
@@ -548,7 +647,7 @@ export function crowdMaterial(share = null, { dot = false, spot = false } = {}) 
           totalEmissiveRadiance += vec3(0.25, 1.0, 0.3) * vPicked * (1.4 + 0.5 * sin(uTime * 4.0) + fr * 2.5);
         }`);
   };
-  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-12-dot' : spot ? 'atv-crowd-12-spot' : 'atv-crowd-12');
+  mat.customProgramCacheKey = () => (dot ? 'atv-crowd-13-dot' : spot ? 'atv-crowd-13-spot' : 'atv-crowd-13') + (detail ? '-cloth' : '');
   return mat;
 }
 
@@ -574,8 +673,16 @@ function dotGeometry() {
 
 // ------------------------------------------------------------------ the crowd
 
-const SHIRTS = ['#111214', '#17181c', '#1d1f24', '#f0eee8', '#e6e2d8', '#2a2d35', '#3c4352', '#20304a', '#5a2a2e', '#3f3529', '#6b6f78', '#0d0d0f', '#2f3b2e', '#8a7a64', '#b9b3a6', '#7a1f2b', '#1f4a6b', '#c9a13b'];
-const PANTS = ['#1a1c22', '#23262e', '#2c3a52', '#1b2333', '#3b3a36', '#0f1012', '#4a4d55', '#2b2f3a', '#3a4a66', '#c9c2b2'];
+// Tops: black and white as a concert crowd wears them, greys, denim and washed colours, a few bright.
+const TOPS = ['#111214', '#17181c', '#0d0d0f', '#1d1f24', '#f0eee8', '#e9e6df', '#dcd8cf', '#b9b6af', '#8c8d91', '#5d6068', '#2a2d35', '#3c4352', '#20304a', '#4d6a8c', '#9db4cc', '#5a2a2e', '#8f2a2a', '#c23b3b', '#3f3529', '#8a7a64', '#c8b89a', '#2f3b2e', '#6b7a5a', '#c9a13b', '#e3c9c4', '#c7b8d8', '#e8d9a8', '#1f4a6b'];
+// What they wear below (WEAR.bottom): jeans in their washes, dark trousers, shorts, chinos.
+const JEANS = ['#1e2a44', '#2a3a5c', '#3c5277', '#4f6a92', '#6d86ab', '#232733', '#141518'];
+const TROUSERS = ['#141518', '#1a1c22', '#23262e', '#2b2f3a', '#3b3a36', '#4a4d55'];
+const CHINOS = ['#c9c2b2', '#b0a68e', '#8a7f66', '#d8d2c4', '#5b5f4a'];
+// The cloth pass's kinds (crowdMaterial, CROWD_DETAIL), packed into the flags above 32: the top
+// (0 plain, 1 tour shirt, 2 striped, 3 checked flannel, 4 open overshirt), the bottom (0 jeans,
+// 1 trousers, 2 shorts, 3 chinos) and white trainers.
+const WEAR = { plain: 0, print: 1, stripes: 2, check: 3, open: 4, jeans: 0, trousers: 1, shorts: 2, chinos: 3 };
 const SKINS = ['#8d5a3b', '#a86b47', '#c68a62', '#6e4630', '#b97c55', '#d9a07a', '#9b6544', '#c4936b'];
 const HAIRS = ['#0f0b09', '#1c140f', '#2a1d14', '#0b0b0c', '#3b2a1c', '#151312', '#5a3a22', '#7b4a2a'];
 const HIJABS = ['#1b1b1f', '#e9e3d6', '#c9b49a', '#7a5c58', '#2b3247', '#d6c7d8', '#4a4f43', '#a9a39a'];
@@ -599,11 +706,14 @@ export class Crowd {
   // or 'cinema' (everyone still, watching the screen). `shirts`: the crowd's own colours,
   // as a home end in the club's shirt.
   // `dots`: the light mode, whose far views may draw the people as dots (setDots).
-  constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false, stick = null } = {}) {
+  constructor(scene, spots, rnd, { mood = 'concert', shirts = null, dots = false, stick = null, photo = mood === 'concert' } = {}) {
     this.stick = stick;
+    // A concert's people as photographs (crowdphoto.js); the 3D figures are still made, unseen
+    // (layer 31), for the fan's own figure (soloMesh). Sport and cinema keep the 3D figures.
+    this.photoMode = photo;
     this.scene = scene;
     this.n = spots.length;
-    this.material = crowdMaterial();
+    this.material = crowdMaterial(null, { lite: dots });
     this.uniforms = this.material.userData.crowd;
     const n = this.n;
     this.data = { matrix: new Float32Array(n * 16), anim: new Float32Array(n * 4), col: new Float32Array(n * 4), look: new Float32Array(n * 4) };
@@ -634,10 +744,17 @@ export class Crowd {
         ? (hr < 0.4 ? STYLE.long : hr < 0.65 ? STYLE.hijab : hr < 0.85 ? STYLE.bun : STYLE.short)
         : (hr < 0.72 ? STYLE.short : hr < 0.92 ? STYLE.cap : STYLE.long);
       const hair = style === STYLE.hijab ? pick(HIJABS) : style === STYLE.cap ? pick(CAPS) : pick(HAIRS);
-      this.data.col.set([hex(shirts && rnd() < 0.7 ? pick(shirts) : pick(SHIRTS)), hex(pick(SKINS)), hex(hair), hex(pick(PANTS))], k * 4);
+      // A home end in the club's shirt wears it plain; a concert crowd wears anything.
+      const club = shirts && rnd() < 0.7;
+      const tr = rnd(), br = rnd();
+      const top = club ? WEAR.plain : tr < 0.42 ? WEAR.plain : tr < 0.7 ? WEAR.print : tr < 0.8 ? WEAR.stripes : tr < 0.9 ? WEAR.check : WEAR.open;
+      const bottom = br < 0.48 ? WEAR.jeans : br < 0.76 ? WEAR.trousers : br < 0.86 && p.standing ? WEAR.shorts : br < 0.86 ? WEAR.jeans : WEAR.chinos;
+      const legs = bottom === WEAR.trousers ? pick(TROUSERS) : bottom === WEAR.chinos ? pick(CHINOS) : pick(JEANS);
+      this.data.col.set([hex(club ? pick(shirts) : pick(TOPS)), hex(pick(SKINS)), hex(hair), hex(legs)], k * 4);
       // Light sticks mostly in the show's colours (cool white, blue, violet), a few others.
       const stickHue = rnd() < 0.7 ? 0.6 + rnd() * 0.15 : rnd();
-      const flags = style + (rnd() < 0.3 ? 8 : 0) + (p.standing ? 16 : 0) + (female ? 32 : 0);
+      const flags = style + (rnd() < 0.3 || top === WEAR.check || top === WEAR.open ? 8 : 0) + (p.standing ? 16 : 0) + (female ? 32 : 0)
+        + top * 64 + bottom * 512 + (rnd() < 0.45 ? 4096 : 0);
       this.data.look.set([flags, stickHue, (rnd() - 0.5) * 0.08, rnd() ** 2 * 2.2], k * 4);
     });
     this.near = null;
@@ -663,6 +780,11 @@ export class Crowd {
         this.dot.count = 0;
       }
       for (const m of [this.far, this.tiny, this.dot]) if (m) { m.visible = this.visible; this.meshes.push(m); scene.add(m); }
+      if (this.photoMode) {
+        this.photo = photoCrowd(this);
+        this.photo.mesh.visible = this.visible;
+        scene.add(this.photo.mesh);
+      }
       this._assign();
       if (this.pendingFocus) this.focusOn(...this.pendingFocus);
     });
@@ -672,6 +794,7 @@ export class Crowd {
     const mesh = new THREE.InstancedMesh(geo, this.material, Math.max(1, count));
     mesh.count = count;
     mesh.frustumCulled = false;
+    if (this.photoMode) mesh.layers.set(31);
     const N = Math.max(1, count);
     for (const name of ['aAnim', 'aCol', 'aLook']) geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4));
     mesh.userData.src = { anim: 'aAnim', col: 'aCol', look: 'aLook' };
@@ -732,6 +855,8 @@ export class Crowd {
     this.tinyAll = far.length;
     this.tinyClose = far.length - (this.dot ? dots.length : 0);
     this._showFar();
+    // The photographs follow whatever moved: a seat taken, people standing, the people in front.
+    this.photo?.fill(this.skip, this.hidden);
   }
 
   _showFar() {
@@ -868,11 +993,12 @@ export class Crowd {
   // Lights up the person in one slot and fades everyone else; -1 brings the crowd back.
   pick(k) {
     const u = this.uniforms;
-    if (k == null || k < 0 || k >= this.n) { u.uPickOn.value = 0; this.picked = -1; return; }
+    if (k == null || k < 0 || k >= this.n) { u.uPickOn.value = 0; this.picked = -1; if (this.photo) this.photo.uniforms.uPickOn.value = 0; return; }
     const m = this.data.matrix;
     u.uPick.value.set(m[k * 16 + 12], m[k * 16 + 13], m[k * 16 + 14]);
     u.uPickOn.value = 1;
     this.picked = k;
+    if (this.photo) { this.photo.uniforms.uPick.value.copy(u.uPick.value); this.photo.uniforms.uPickOn.value = 1; }
   }
 
   // One figure on its own, lit green, for a layer drawn over the faded picture: the person in
@@ -902,6 +1028,7 @@ export class Crowd {
     if (this.far) this.far.visible = on;
     if (this.far) this._showFar();
     if (this.near) this.near.visible = on && this.nearSlots.length > 0;
+    if (this.photo) this.photo.mesh.visible = on;
   }
 
   // Per frame: time, how live the show is, and the direction of the stage in view space
@@ -910,6 +1037,7 @@ export class Crowd {
     const u = this.uniforms;
     u.uTime.value = time;
     u.uLive.value = live;
+    if (this.photo) this.photo.uniforms.uLive.value = live;
     // The dots fade with the house lights as the bodies do (scene3d.js moods the body material).
     if (this.dotMat) this.dotMat.envMapIntensity = this.material.envMapIntensity;
     u.uRimDir.value.copy(stage).sub(camera.position).normalize().transformDirection(camera.matrixWorldInverse);
@@ -920,6 +1048,7 @@ export class Crowd {
     for (const mesh of this.meshes) { mesh.geometry.dispose(); this.scene.remove(mesh); }
     this.material.dispose();
     this.dotMat?.dispose();
+    if (this.photo) { this.scene.remove(this.photo.mesh); this.photo.dispose(); }
   }
 }
 
