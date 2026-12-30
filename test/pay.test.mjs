@@ -1090,7 +1090,7 @@ test('a Plus notification is checked against the amount in the order book, and i
 test('live chat: a ticket only for a paid pass, with a name; the socket only with a good ticket', async () => {
   const DB = fakeD1();
   const rooms = [];
-  const CHAT = { idFromName: n => n, get: n => ({ fetch: async (url, init) => { rooms.push({ n, url, who: JSON.parse(new Headers(init.headers).get('x-chat-who')) }); return new Response('upgraded', { status: 200 }); } }) };
+  const CHAT = { idFromName: n => n, get: n => ({ fetch: async (url, init) => { const h = new Headers(init.headers); rooms.push({ n, url, who: JSON.parse(decodeURIComponent(h.get('x-chat-who'))), show: JSON.parse(decodeURIComponent(h.get('x-chat-show'))) }); return new Response('upgraded', { status: 200 }); } }) };
   const e = env({ DB, CHAT });
   const a = await (await post(order(), { env: e })).json();
   const ticket = (p, body = { name: 'Rani' }, headers = {}) => req(`/api/passes/${p.id}/chat`, {
@@ -1108,6 +1108,12 @@ test('live chat: a ticket only for a paid pass, with a name; the socket only wit
   assert.equal(noName.status, 400);
   assert.equal((await noName.json()).field, 'name');
   assert.equal((await ticket(a, { name: 'Rani' }, { origin: 'https://evil.example' })).status, 403);
+  // Nobody may pass as the team in the chat.
+  for (const name of ['Admin Atvents', 'atvents', 'admin rani', 'Official']) {
+    const x = await ticket(a, { name });
+    assert.equal(x.status, 400, name);
+    assert.match((await x.json()).error, /kept for the Atvents team/);
+  }
 
   const r = await ticket(a, { name: '  Rani  ' });
   assert.equal(r.status, 200);
@@ -1123,6 +1129,13 @@ test('live chat: a ticket only for a paid pass, with a name; the socket only wit
   assert.equal((await socket(d.ticket)).status, 200);
   assert.deepEqual(rooms.at(-1).who, { id: a.id, name: 'Rani', cat: seat.cat, seat: seat.id });
   assert.match(rooms.at(-1).n, new RegExp(`^${live.id}:\\d+$`));
+  // The concert goes with it, for Admin Atvents: title, date, venue, categories.
+  const show = concert(live.id);
+  assert.deepEqual(rooms.at(-1).show, { title: show.title, when: show.when, venue: show.venue, start: show.start, cats: show.cats });
+  // A name with emoji travels in the header too (a header carries Latin-1 only).
+  const r2 = await ticket(a, { name: 'Rani 💜' });
+  assert.equal((await socket((await r2.json()).ticket)).status, 200);
+  assert.equal(rooms.at(-1).who.name, 'Rani 💜');
   // Nothing of the order beyond the seat and the chosen name goes to the room.
   assert.equal(JSON.stringify(rooms).includes('rani@example.com'), false);
 });

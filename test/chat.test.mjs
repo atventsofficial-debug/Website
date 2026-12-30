@@ -113,7 +113,9 @@ test('a message reaches every shard as one packet, and its sender at once', asyn
   await w.tick(ev);
   const pb = b.sent.at(-1);
   assert.equal(pb.t, 'msgs');
-  assert.deepEqual(pb.msgs.map(m => [m.name, m.cat, m.seat, m.text]), [['Nadia', 'cat1', 'S1', 'halo ARMY']]);
+  assert.deepEqual(pb.msgs.filter(m => !m.admin).map(m => [m.name, m.cat, m.seat, m.text]), [['Nadia', 'cat1', 'S1', 'halo ARMY']]);
+  // Admin Atvents says hello back (chatbot.test.mjs), as itself.
+  assert.deepEqual(pb.msgs.filter(m => m.admin).map(m => m.name), ['Admin Atvents']);
   assert.equal(a.sent.at(-1).t, 'msgs');
 });
 
@@ -151,5 +153,5 @@ test('a shard nobody is left on stops getting packets; a new fan gets the last m
   await w.tick(ev);
   assert.deepEqual([...w.room(roomName(ev, 'hub')).shards], [2]);
   const r = await w.room(roomName(ev, 'hub')).join(4);
-  assert.deepEqual((await r.json()).recent.map(m => m.text), ['halo']);
+  assert.deepEqual((await r.json()).recent.filter(m => !m.admin).map(m => m.text), ['halo']);
 });

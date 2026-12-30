@@ -14,9 +14,13 @@
 //     only count, as `more`), as YouTube's top chat does.
 //   - A fan says at most one thing every EVERY_MS, of up to MAX_TEXT characters, with links
 //     taken out and a few rude words masked. Only a paid pass gets a ticket in (index.mjs).
+//   - Admin Atvents (chatbot.mjs) keeps the room going: a hello to each fan who comes in, a
+//     question when the room goes quiet, a few answers. The hub speaks for it, on the alarm it
+//     already has; with nobody in the room it stops.
 //
 // The class has no import from cloudflare:workers, so the tests run it in Node.
 import { line } from '../js/order.js';
+import { botMsg, welcomeText, nudgeText, nextNudgeAt, replyTo, reservedName, showOf, REPLY_GAP } from './chatbot.mjs';
 
 export const SHARDS = 16, BATCH_MS = 500, MAX_BATCH = 12, MAX_TEXT = 150, EVERY_MS = 3000;
 export const KEEP = 20, MAX_PENDING = 300;
@@ -40,9 +44,10 @@ export function cleanText(v) {
 }
 
 // The name other fans see beside the message.
+// A name that passes as the team (Admin, Atvents) is not one a fan can take.
 export function cleanName(v) {
   const s = cut(line(v).replace(URLISH, ' ').replace(/\s+/g, ' ').trim(), NAME_MAX);
-  return [...s].length >= NAME_MIN ? s : '';
+  return [...s].length >= NAME_MIN && !reservedName(s) ? s : '';
 }
 
 // The shard a pass's socket sits on: always the same one.
@@ -105,6 +110,7 @@ export async function readTicket(serverKey, token, now = Date.now()) {
 //   /<event>/<n>/deliver   the hub's packet, for shard n's sockets
 //   /<event>/hub/post      a fan's message, for the hub
 //   /<event>/hub/join      shard n has fans: the hub sends it packets, and the last messages
+//                          (body: the concert, for the admin)
 export const roomName = (eventId, part) => `${eventId}:${part}`;
 const stub = (env, eventId, part) => env.CHAT.get(env.CHAT.idFromName(roomName(eventId, part)));
 const inner = (eventId, part, what) => `https://chat/${encodeURIComponent(eventId)}/${part}/${what}`;
@@ -131,7 +137,7 @@ export class ChatRoom {
     this.eventId = eventId;
     if (part === 'hub') {
       if (what === 'post') return this.post(await request.json());
-      if (what === 'join') return this.join(Number(new URL(request.url).searchParams.get('n')));
+      if (what === 'join') return this.join(Number(new URL(request.url).searchParams.get('n')), await request.json().catch(() => null));
     } else {
       if (what === 'ws') return this.connect(request, eventId, Number(part));
       if (what === 'deliver') return this.deliver(await request.text());
@@ -142,8 +148,9 @@ export class ChatRoom {
   // ---- shard
 
   async connect(request, eventId, n) {
-    let who;
-    try { who = JSON.parse(request.headers.get('x-chat-who') || ''); } catch { who = null; }
+    let who, show;
+    try { who = JSON.parse(decodeURIComponent(request.headers.get('x-chat-who') || '')); } catch { who = null; }
+    try { show = showOf(JSON.parse(decodeURIComponent(request.headers.get('x-chat-show') || 'null'))); } catch { show = null; }
     if (!who?.id || request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
@@ -152,12 +159,15 @@ export class ChatRoom {
     // (Also the first fan after a quiet spell: the hub forgets a shard that had nobody.)
     if (!this.joined || this.state.getWebSockets().length === 1) {
       try {
-        const r = await stub(this.env, eventId, 'hub').fetch(inner(eventId, 'hub', `join?n=${n}`), { method: 'POST' });
+        const r = await stub(this.env, eventId, 'hub').fetch(inner(eventId, 'hub', `join?n=${n}`), { method: 'POST', body: JSON.stringify(show), headers: { 'content-type': 'application/json' } });
         this.recent = (await r.json()).recent || [];
         this.joined = true;
       } catch { /* the next fan tries again */ }
     }
     server.send(JSON.stringify({ t: 'hello', msgs: this.recent, every: EVERY_MS, max: MAX_TEXT }));
+    // The admin's hello, for this fan only: it is not kept with the room's messages.
+    const now = Date.now();
+    server.send(JSON.stringify({ t: 'msgs', msgs: [botMsg(welcomeText(show, who), now, `w${now.toString(36)}`)], more: 0 }));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -206,15 +216,50 @@ export class ChatRoom {
     return this.shards;
   }
 
-  async join(n) {
+  // The admin's own state, kept in storage: the hub is not held awake by sockets, and an
+  // alarm can wake it with nothing in memory.
+  async loadBot() {
+    if (!this.bot) this.bot = (await this.state.storage.get('bot')) || { eventId: '', show: null, lastHuman: 0, lastBot: 0, lastReply: 0, streak: 0, turn: 0, online: 0, since: 0 };
+    if (this.bot.eventId && !this.eventId) this.eventId = this.bot.eventId;
+    return this.bot;
+  }
+  saveBot() { return this.state.storage.put('bot', this.bot); }
+
+  // Nothing waits to go out: the alarm is the admin's next question.
+  async nudgeLater() {
+    if (this.alarmSet) return;
+    await this.state.storage.setAlarm(Math.max(Date.now() + BATCH_MS, nextNudgeAt(this.bot)));
+  }
+
+  async join(n, show) {
     if (!(Number.isInteger(n) && n >= 0 && n < SHARDS)) return jsonRes({ error: 'shard' }, 400);
     const s = await this.loadShards();
+    const bot = await this.loadBot();
+    const wasEmpty = !s.size;
     if (!s.has(n)) { s.add(n); await this.state.storage.put('shards', [...s]); }
+    const sh = showOf(show);
+    if (sh?.title) bot.show = sh;
+    if (this.eventId) bot.eventId = this.eventId;
+    // The room was empty: the first question comes QUIET_MS after this fan arrived.
+    if (wasEmpty) Object.assign(bot, { since: Date.now(), streak: 0 });
+    await this.saveBot();
+    await this.nudgeLater();
     return jsonRes({ recent: this.recent });
   }
 
   async post(msg) {
     this.pending.push(msg);
+    // A fan spoke: the admin's questions start again from the short wait, and it may answer.
+    const bot = await this.loadBot(), now = Date.now();
+    bot.lastHuman = now;
+    bot.streak = 0;
+    if (this.eventId) bot.eventId = this.eventId;
+    if (now - (bot.lastReply || 0) >= REPLY_GAP) {
+      const text = replyTo(msg, bot.show);
+      if (text) { this.pending.push(botMsg(text, now + 1)); bot.lastReply = now; }
+    }
+    // Kept with the next packet, not on every message: a busy room writes twice a second.
+    this.botDirty = true;
     if (this.pending.length > MAX_PENDING) { this.dropped = (this.dropped || 0) + this.pending.length - MAX_PENDING; this.pending = this.pending.slice(-MAX_PENDING); }
     if (!this.alarmSet) {
       this.alarmSet = true;
@@ -225,21 +270,39 @@ export class ChatRoom {
 
   async alarm() {
     this.alarmSet = false;
+    const bot = await this.loadBot(), now = Date.now();
+    const shards = await this.loadShards();
+    // A quiet room with fans in it: the admin asks something.
+    if (!this.pending.length && shards.size && now >= nextNudgeAt(bot) - 50) {
+      const { text, next } = nudgeText(bot.show, bot.turn || 0, now, bot.online || 0);
+      bot.turn = next;
+      if (text) { this.pending.push(botMsg(text, now)); bot.lastBot = now; bot.streak = (bot.streak || 0) + 1; }
+      await this.saveBot();
+    }
+    if (this.botDirty) { this.botDirty = false; await this.saveBot(); }
     const all = this.pending, eventId = this.eventId;
     this.pending = [];
-    const more = all.length - Math.min(all.length, MAX_BATCH) + (this.dropped || 0);
+    if (!all.length || !eventId) { this.dropped = 0; if (shards.size) await this.nudgeLater(); return; }
+    // The admin's own words are never the ones a busy packet leaves out.
+    const mine = all.filter(m => m.admin).slice(-2), fans = all.filter(m => !m.admin);
+    const picked = sample(fans, MAX_BATCH - mine.length);
+    const more = fans.length - picked.length + (this.dropped || 0);
     this.dropped = 0;
-    if (!all.length || !eventId) return;
-    const msgs = sample(all);
+    const msgs = [...picked, ...mine].sort((a, b) => a.at - b.at);
     this.recent = [...this.recent, ...msgs].slice(-KEEP);
     const payload = JSON.stringify({ t: 'msgs', msgs, more });
-    const shards = await this.loadShards();
     const empty = [];
+    let online = 0;
     await Promise.allSettled([...shards].map(async n => {
       const r = await stub(this.env, eventId, n).fetch(inner(eventId, n, 'deliver'), { method: 'POST', body: payload });
-      if (((await r.json()).n || 0) === 0) empty.push(n);
+      const got = (await r.json()).n || 0;
+      online += got;
+      if (got === 0) empty.push(n);
     }));
     // A shard with nobody left gets no more packets until a fan comes in again.
     if (empty.length) { for (const n of empty) shards.delete(n); await this.state.storage.put('shards', [...shards]); }
+    // How many fans are really here, for the admin to say; with nobody, it stops asking.
+    if (bot.online !== online) { bot.online = online; await this.saveBot(); }
+    if (shards.size) await this.nudgeLater();
   }
 }

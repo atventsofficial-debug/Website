@@ -32,7 +32,10 @@ export function inkOn(hex) {
   return lum > 0.55 ? '#141212' : '#fff';
 }
 
+// Admin Atvents (worker/chatbot.mjs): the team's own account, with its badge, never a fan's
+// category. Only the room sets `admin`; a fan cannot take the name (cleanName).
 export function messageHtml(m, chip) {
+  if (m.admin) return `<div class="lc-who"><span class="lc-chip lc-admin">${icon('i-check')}Admin</span><b>${esc(m.name || 'Admin Atvents')}</b></div><p class="lc-tx">${esc(m.text)}</p>`;
   const c = chip(m.cat, m.seat) || {};
   const tag = c.label ? `<span class="lc-chip" style="background:${esc(c.color || '#fff')};color:${inkOn(c.color)}">${esc(c.label)}</span>` : '';
   return `<div class="lc-who">${tag}<b>${esc(m.name)}</b></div><p class="lc-tx">${esc(m.text)}</p>`;
@@ -75,6 +78,7 @@ function paint() {
     box.innerHTML = `${head}<form class="lc-name" data-chat="name" novalidate>
       <label for="lc-name">Your name in the chat</label>
       <div class="lc-row"><input id="lc-name" name="name" maxlength="24" autocomplete="nickname" placeholder="A first name or nickname" value="${esc(mates.data?.me?.name || '')}"><button class="lc-send" type="submit" aria-label="Join the chat">${icon('i-arrow')}</button></div>
+      ${chat.nameError ? `<p class="lc-fine lc-err" role="alert">${esc(chat.nameError)}</p>` : ''}
       <p class="lc-fine">Other fans of this concert see it, with your category and section.</p>
     </form>`;
     return;
@@ -99,7 +103,7 @@ function drip() {
   const m = chat.queue.shift();
   if (m) {
     const el = document.createElement('div');
-    el.className = `lc-m${m.mine ? ' is-mine' : ''}`;
+    el.className = `lc-m${m.mine ? ' is-mine' : ''}${m.admin ? ' is-admin' : ''}`;
     el.innerHTML = messageHtml(m, opts.chip);
     list.appendChild(el);
     while (list.childElementCount > CAP) list.firstElementChild.remove();
@@ -143,7 +147,7 @@ async function connect() {
     d = await state.store.chatTicket(p, name);
   } catch (err) {
     if (chat.passId !== p.id) return;
-    if (err?.field === 'name') { saveName(''); chat.status = 'idle'; paint(); return; }
+    if (err?.field === 'name') { saveName(''); chat.status = 'idle'; chat.nameError = err.message || ''; paint(); return; }
     if ([403, 404, 410, 503].includes(err?.status) && err?.code !== 'device') { chat.status = 'closed'; chat.error = err.message; paint(); return; }
     if (err?.retryAfter) chat.wait = Math.max(chat.wait, err.retryAfter * 1000);
     retryLater();
@@ -245,6 +249,7 @@ export function bindChat(o) {
     if (f.dataset.chat === 'name') {
       const v = String(f.elements.name.value || '').trim().replace(/\s+/g, ' ');
       if ([...v].length < 2) { f.elements.name.focus(); return; }
+      chat.nameError = '';
       saveName([...v].slice(0, 24).join(''));
       paint();
       connect();
