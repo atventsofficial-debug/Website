@@ -21,7 +21,7 @@ import { bindPack, closePack, syncPack } from './packpanel.js';
 import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
 import { startIntro, endIntro } from './coach.js';
-import { bindChat, closeChat, syncChat } from './chat.js';
+import { bindChat, closeChat, syncChat, openChat } from './chat.js';
 import { loadMates, matesBlock, bindMates, mateTags, resetMates, mates, startMatesLive, fanCardHtml, fillMatesList } from './fans.js';
 
 const FOCUS_NAME = { concert: 'stage', cinema: 'screen', combat: 'octagon', stadium: 'centre spot' };
@@ -614,7 +614,8 @@ export function bindViewer() {
     const act = e.target.closest('[data-tour]')?.dataset.tour;
     if (act === 'cat' || act === 'seat') state.tour.numOpen = false;
     if (act === 'cat') tourCat(tourPass()?.cat);
-    if (act === 'seat') { const s = tourSeat(); if (s) tourPick(s); }
+    // My Seat sits the fan down with the live chat open (chat.js).
+    if (act === 'seat') { const s = tourSeat(); if (s) { tourPick(s); openChat(); } }
     if (act === 'again') startTour();
     if (act === 'framecat') showCat();
     if (act === 'next') tourNext();
@@ -821,7 +822,7 @@ function tourNext() {
   const t = state.tour;
   if (!t || t.step !== 2 || t.picking) return;
   if (!t.framed) showCat();
-  else { const s = tourSeat(); if (s) tourPick(s); }
+  else { const s = tourSeat(); if (s) { tourPick(s); openChat(); } }
 }
 
 // The sheet with the numbering choices, over the panel. Focus goes into it, and back to the
