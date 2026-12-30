@@ -210,7 +210,8 @@ test('Westlife stands on GBK’s own stands: sides, tiers and closed ends as the
   assert.ok(!v.seats.some(s => !s.tier && s.x < -40 + len && Math.abs(s.z) < w / 2), 'a chair on the runway');
   const to = v.seats[v.seatById.get(v.legacy('VIP-A16', v))];
   assert.equal(to?.sec, 'VIP');
-  assert.equal(to?.row, v.seats.find(s => s.id === 'VIP-A1').row);
+  // The apron in front of the stage takes VIP's and CAT 1's first rows: their passes open in their own block.
+  for (const id of ['VIP-A1', 'CAT1A-A1'.replace('CAT1A', '1A'), '1B-A45']) assert.equal(v.seats[v.seatById.get(v.legacy(id, v))]?.sec, id.split('-')[0], id);
   const x = c => { const l = v.seats.filter(s => s.cat === c); return l.reduce((a, s) => a + s.x, 0) / l.length; };
   assert.ok(x('cat3a') > x('cat4a') + 30 && x('cat5b') > x('cat6b') + 30);
   // Both sides alike, and no seat in a gate.
@@ -234,8 +235,9 @@ test('a Westlife pass bought before its stands were GBK’s still opens in its o
   assert.equal(seat('4A-4-A5').ri, 0);
   assert.equal(seat('4A-4-N5').ri, GBK.lower.rows - 1);
   assert.ok(seat('4A-5-A20').x < seat('4A-4-A5').x);
-  // The field is where it was.
-  assert.deepEqual([seat('VIP-A1').x, seat('VIP-A31').x, seat('VIP-A1').z + seat('VIP-A31').z], [-36, -36, 0]);
+  // The field starts at the stage (x = -40), VIP central behind the apron.
+  const vip = v.seats.filter(s => s.sec === 'VIP');
+  assert.ok(Math.min(...vip.map(s => s.x)) >= -40 && Math.abs(vip.reduce((a, s) => a + s.z, 0) / vip.length) < 1e-6);
   assert.equal(seat('3A-9-A1'), null);
   assert.equal(seat('nope'), null);
 });
