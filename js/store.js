@@ -7,6 +7,7 @@ import { teamKey } from './team.js';
 import { checkFan, SEAT_TAKEN } from './fanrules.js';
 import { checkClick, checkClaim, checkSubscription, checkLead, checkConversions, passStatus, PASS_STATUSES, TAKEN, PAYMENT_ID, planOf, feeOf } from './rules.js';
 import { priceOf } from './order.js';
+import { checkSeatName, firstNameOf, avatarOf } from './seatname.js';
 
 const DB = 'atvents:demo-db';
 const DEVICE_KEY = 'atvents:device';
@@ -72,7 +73,14 @@ export class LocalStore {
     if (!pay || pay.status !== 'paid') throw fail(402, 'The payment has not gone through yet.');
     let p = this.db.claims.find(x => x.payment === c.payment);
     if (p && p.email !== c.email) throw fail(409, TAKEN);
-    if (!p) this.db.claims.push(p = { id: newId('P'), ...c, plan: planOf(pay.plan), status: 'confirmed', createdAt: new Date().toISOString() });
+    if (!p) {
+      this.db.claims.push(p = { id: newId('P'), ...c, plan: planOf(pay.plan), status: 'confirmed', createdAt: new Date().toISOString() });
+      // Name on the seat, as the Worker does once an order is paid (worker/seatnames.mjs).
+      const ask = checkSeatName(pay.seatName);
+      if (ask?.show && firstNameOf(c.name)) {
+        (this.db.seatNames ||= []).unshift({ id: p.id, eventId: c.eventId, cat: c.cat, seat: c.seat || '', n: firstNameOf(c.name), a: ask.avatar || avatarOf(c.email), visible: true });
+      }
+    }
     this.save();
     return { id: p.id, token: '', status: p.status, eventId: p.eventId, cat: p.cat, qty: p.qty, seat: p.seat || '', name: p.name, route: 'paid', plan: planOf(p.plan), amount: pay.amount, createdAt: p.createdAt };
   }
@@ -81,10 +89,10 @@ export class LocalStore {
   // stand-in for the payment provider's own (Midtrans, Xendit), and payDemo marks the order
   // paid the way the provider's webhook would.
   // A Plus pass costs PLUS_FEE, or the difference as an upgrade of a seat pass (js/order.js).
-  async pay({ eventId, email, name, seat, plan, upgrade }) {
+  async pay({ eventId, email, name, seat, plan, upgrade, seatName }) {
     const id = `PAY-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const kind = upgrade ? 'plus' : planOf(plan), amount = feeOf(kind, !!upgrade), normal = priceOf(kind, !!upgrade, false);
-    this.db.payments.push({ id, eventId, email, name, seat, plan: kind, amount, status: 'pending', createdAt: new Date().toISOString() });
+    this.db.payments.push({ id, eventId, email, name, seat, plan: kind, amount, status: 'pending', createdAt: new Date().toISOString(), ...(upgrade ? {} : { seatName: checkSeatName(seatName) }) });
     this.save();
     return { id, amount, plan: kind, status: 'pending', demo: true, ...(normal > amount ? { promo: true, normal } : {}) };
   }
@@ -130,6 +138,28 @@ export class LocalStore {
       fans: rows.map(f => ({ seat: f.seat, cat: f.cat, name: f.name, instagram: f.instagram, ...(f.id === p.id ? { mine: true } : {}) })),
       others,
     };
+  }
+
+  // Names on seats (js/seatnames3d.js), the same answer as GET /api/seat-names. In the demo
+  // only this browser's own passes show.
+  async seatNames(eventId) {
+    const rows = (this.db.seatNames || []).filter(r => r.eventId === eventId && r.visible);
+    const names = rows.map(r => ({ n: r.n, a: r.a, b: r.cat, c: r.cat, s: r.seat })), totals = {};
+    for (const r of names) totals[r.b] = (totals[r.b] || 0) + 1;
+    return { eventId, names, totals, total: names.length };
+  }
+  // A pass's own name on its seat: read it (change undefined) or { visible, avatar }.
+  async seatName(p, change) {
+    const own = this.db.claims.find(x => x.id === p.id);
+    if (p.status !== 'confirmed' && own?.status !== 'confirmed') throw fail(403, 'Your name goes on your seat once your pass is paid.');
+    const list = (this.db.seatNames ||= []);
+    let r = list.find(x => x.id === p.id);
+    if (change) {
+      if (!r && change.visible && firstNameOf(p.name || own?.name)) list.unshift(r = { id: p.id, eventId: p.eventId, cat: p.cat, seat: p.seat || '', n: firstNameOf(p.name || own?.name), a: avatarOf(p.email || own?.email), visible: true });
+      if (r) { r.visible = !!change.visible; if (change.avatar) r.a = change.avatar; }
+      this.save();
+    }
+    return r ? { visible: r.visible, name: r.n, avatar: r.a } : { visible: false, name: firstNameOf(p.name || own?.name), avatar: avatarOf(p.email || own?.email) };
   }
 
   async subscribe(d) {
@@ -259,6 +289,14 @@ export class PayStore extends LocalStore {
     if (change) return call(path, { method: 'PUT', headers, body: change, onHeaders }).then(mine);
     if (since && this.fansVer[p.id]) headers['x-fans-have'] = this.fansVer[p.id];
     return call(path, { headers, onHeaders }).then(d => mine(d) ?? { unchanged: true });
+  }
+  // Names on seats: the concert's list is public and the same for everyone (cached a minute at
+  // the edge). A pass's own name: read it, or { visible, avatar } with its key.
+  seatNames(eventId) { return call(`api/seat-names?event=${encodeURIComponent(eventId)}`); }
+  seatName(p, change) {
+    if (!p.token) return super.seatName(p, change);
+    const path = `api/passes/${encodeURIComponent(p.id)}/seat-name`, headers = { 'x-pass-token': p.token, 'x-device': deviceId() };
+    return change ? call(path, { method: 'PUT', headers, body: change }) : call(path, { headers });
   }
   // A seat mate's Instagram picture, as a local image link (the page loads images from its own
   // address only). Null when there is none: the card keeps the first letter of the name.

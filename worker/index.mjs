@@ -12,6 +12,9 @@
 //   POST /api/passes/<id>/cancel  the fan picks another way to pay: Midtrans closes this one
 //   GET/PUT/DELETE /api/passes/<id>/fans  seat mates: the concert's fans who show their
 //                               Instagram on their seat, and its WhatsApp group (fans.mjs)
+//   GET  /api/seat-names?event=<id>  the first names fans show on their seats, for the 3D
+//                               (seatnames.mjs); public, cached at the edge for a minute
+//   GET/PUT /api/passes/<id>/seat-name  a paid pass's own name on its seat: { visible, avatar }
 //   POST /api/passes/<id>/chat  { name }: a ticket into the concert's live chat, for a paid pass
 //   GET  /api/chat/<event>?ticket=  the live chat's WebSocket (chat.mjs)
 //   POST /api/passes/<id>/code  a paid pass, open on two devices already: email the buyer a
@@ -47,6 +50,8 @@ import { igPicture } from './igcheck.mjs';
 import { mailerOf, passEmail, codeEmail, signInEmail } from './mail.mjs';
 import { noticeFree } from './freenotice.mjs';
 import { buzz, refreshVisits } from './buzz.mjs';
+import { askSeatName, publishSeatName, seatNameOf, setSeatName, seatNamesOf, dropSeatNames, CACHE_SECONDS } from './seatnames.mjs';
+import { checkSeatName } from '../js/seatname.js';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
 import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview } from './preview.mjs';
@@ -81,6 +86,7 @@ export default {
       if (path === '/api/config') return method === 'GET' ? await config(env) : notAllowed('GET');
       if (path === '/api/promo') return method === 'GET' ? await promo(request, env) : notAllowed('GET');
       if (path === '/api/buzz') return method === 'GET' ? await buzzNow(request, env) : notAllowed('GET');
+      if (path === '/api/seat-names') return method === 'GET' ? await seatNames(request, env, ctx, url) : notAllowed('GET');
       if (path === '/api/payments') return method === 'POST' ? await createPayment(request, env, url) : notAllowed('POST');
       const pass = /^\/api\/passes\/([^/]{1,40})$/.exec(path);
       if (pass) return method === 'GET' ? await passStatus(request, env, ctx, pass[1]) : notAllowed('GET');
@@ -91,6 +97,8 @@ export default {
       // A seat mate's Instagram picture, for the same paid pass, of a fan in its own category.
       const pic = /^\/api\/passes\/([^/]{1,40})\/fans\/pic\/([A-Za-z0-9._]{1,30})$/.exec(path);
       if (pic) return method === 'GET' ? await seatMates(request, env, ctx, url, pic[1], pic[2]) : notAllowed('GET');
+      const own = /^\/api\/passes\/([^/]{1,40})\/seat-name$/.exec(path);
+      if (own) return ['GET', 'PUT'].includes(method) ? await ownSeatName(request, env, ctx, url, own[1]) : notAllowed('GET, PUT');
       const chat = /^\/api\/passes\/([^/]{1,40})\/chat$/.exec(path);
       if (chat) return method === 'POST' ? await chatTicket(request, env, ctx, url, chat[1]) : notAllowed('POST');
       const room = /^\/api\/chat\/([A-Za-z0-9_-]{1,80})$/.exec(path);
@@ -316,6 +324,10 @@ async function createPayment(request, env, url) {
   const planned = base ? 'plus' : plan;
   await saveOrder(env, { id, eventId, title: e.title, cat, seat: seat.id, seatLabel: where, ticket, name: buyer.name, email: buyer.email, amount, method: way.id, plan: planned, base: base?.id || '', origin: url.origin, createdAt })
     .catch(err => console.error(`order ${id} not saved: ${err?.message || err}`));
+  // Name on the seat (seatnames.mjs): asked for now, shown once the order is paid. An upgrade
+  // keeps the seat pass's own name.
+  const ask = base ? null : checkSeatName(d.seatName);
+  if (ask?.show) await askSeatName(env, id, ask, createdAt).catch(err => console.error(`order ${id}: seat name not kept: ${err?.message || err}`));
   // The device that paid is the pass's first.
   const dev = await deviceOf(request);
   if (dev && hasOrders(env)) await admit(env, id, dev, createdAt).catch(err => console.error(`order ${id}: device not kept: ${err?.message || err}`));
@@ -497,8 +509,10 @@ async function settle(env, pay, id, status) {
     if (!hasOrders(env)) return true;
     await setStatus(env, id, status);
     // A promo order's slot: kept once paid, back to the quota once closed.
-    if (status === 'confirmed') await keepSlot(env, id);
-    else if (status === 'rejected') await freeSlot(env, id);
+    if (status === 'confirmed') {
+      await keepSlot(env, id);
+      await publishSeatName(env, id).catch(err => console.error(`order ${id}: seat name not shown: ${err?.message || err}`));
+    } else if (status === 'rejected') await freeSlot(env, id);
     return status === 'confirmed' ? await sendPass(env, pay, id) : true;
   } catch (err) {
     console.error(`order ${id}: ${err?.message || err}`);
@@ -592,6 +606,66 @@ async function seatMates(request, env, ctx, url, id, picOf = '') {
     mineSeat: me ? me.seat : null,
   });
   return new Response(`${head.slice(0, -1)},"fans":${view.fans},"others":${view.others}}`, { status: 200, headers: { ...HEADERS, ...vh } });
+}
+
+// ---------------------------------------------------------------- names on seats (seatnames.mjs)
+
+// GET /api/seat-names?event=<id>: the same answer for everyone, so it is kept at the edge for
+// a minute and a full stadium opening the 3D asks D1 about once a minute per data centre. Only
+// what other fans may see: first name, avatar, category and seat.
+const seatNamesKey = (url, eventId) => new Request(`${url.origin}/api/seat-names?event=${encodeURIComponent(eventId)}`);
+async function seatNames(request, env, ctx, url) {
+  const eventId = line(url.searchParams.get('event'));
+  const show = concert(eventId);
+  if (!show) return fail(404, 'Not found');
+  const cache = globalThis.caches?.default, key = seatNamesKey(url, eventId);
+  if (cache) {
+    const hit = await cache.match(key).catch(() => null);
+    if (hit) return hit;
+  }
+  if (await tooMany(env, 'FANS_LIMIT', request, 'names')) return slowDown();
+  let body = { names: [], totals: {}, total: 0 };
+  if (hasOrders(env)) {
+    if (show.start + KEEP_AFTER < Date.now()) await dropSeatNames(env, eventId);
+    else {
+      try { body = await seatNamesOf(env, eventId, show.cats); } catch (err) {
+        console.error(`seat names ${eventId}: ${err?.message || err}`);
+        return fail(503, 'Try again in a moment.', {}, { 'retry-after': '20' });
+      }
+    }
+  }
+  const res = json(200, { eventId, ...body }, { 'cache-control': `public, max-age=${CACHE_SECONDS}` });
+  if (cache) later(ctx, cache.put(key, res.clone()).catch(() => {}));
+  return res;
+}
+
+// A paid pass's own name on its seat, for its switch in My 3D passes. GET: shown or not, and
+// the name and avatar. PUT { visible, avatar }: show it, hide it, or pick another avatar. The
+// concert's cached list is dropped here, so a hidden name goes from the 3D at once on this
+// data centre and within the minute everywhere.
+async function ownSeatName(request, env, ctx, url, id) {
+  const pay = paymentsOf(env);
+  if (!pay || !hasOrders(env)) return fail(503, 'Names on seats are not switched on yet.');
+  if (request.method !== 'GET') {
+    const origin = request.headers.get('origin');
+    if (origin && origin !== url.origin) return fail(403, 'Forbidden');
+  }
+  if (await tooMany(env, 'STATUS_LIMIT', request, id)) return slowDown();
+  const p = await passOf(pay, request, id);
+  if (!p) return fail(404, 'Pass not found');
+  if ((await statusOf(env, id)) !== 'confirmed') return fail(403, 'Your name goes on your seat once your pass is paid.');
+  if (request.method === 'GET') {
+    const r = await seatNameOf(env, id);
+    return r ? json(200, { visible: r.visible, name: r.name, avatar: r.avatar }) : fail(404, 'Pass not found');
+  }
+  const d = await readJson(request);
+  if (d instanceof Response) return d;
+  if (typeof d.visible !== 'boolean') return fail(400, 'Say whether to show your name.', { field: 'visible' });
+  const r = await setSeatName(env, id, { visible: d.visible, avatar: d.avatar });
+  if (!r) return fail(400, 'This pass cannot show a name.');
+  const cache = globalThis.caches?.default;
+  if (cache) later(ctx, cache.delete(seatNamesKey(url, r.eventId)).catch(() => {}));
+  return json(200, { visible: r.visible, name: r.name, avatar: r.avatar });
 }
 
 // Live chat (chat.mjs). A ticket for a paid pass, checked as seat mates are: paid, on one of
@@ -711,6 +785,11 @@ async function teamPass(request, env, url) {
   const ticket = cleanLabel(d.ticket);
   const where = ticket || (seat.standing ? `${seat.secName}, standing` : `${seat.secName}, row ${seat.row}, seat ${seat.num}`);
   await saveTeamOrder(env, { id, eventId, title: e.title, cat, seat: seat.id, seatLabel: where, ticket, name, email: who.email, origin: url.origin, createdAt });
+  const ask = checkSeatName(d.seatName);
+  if (ask?.show) {
+    await askSeatName(env, id, ask, createdAt).then(() => publishSeatName(env, id, createdAt))
+      .catch(err => console.error(`team pass ${id}: seat name not shown: ${err?.message || err}`));
+  }
   const dev = await deviceOf(request);
   if (dev) await admit(env, id, dev, createdAt).catch(err => console.error(`order ${id}: device not kept: ${err?.message || err}`));
   console.log(`team pass: ${id}`);

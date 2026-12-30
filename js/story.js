@@ -8,7 +8,8 @@
 // with the show's lights up before recording starts; the trailer is drawn over its frames
 // on a 2D canvas, each frame encoded as it is drawn into an ordinary MP4 (see TYPES below for
 // the browsers that only record). Nothing on
-// it can open the pass: no name, pass id, key or link of the fan's. The film keeps a clock of
+// it can open the pass: no pass id, key or link of the fan's, and their first name only while it
+// is on their seat (signedName below). The film keeps a clock of
 // its own: each 3D frame is copied to a picture the film draws, so a slow or stalled frame of
 // the venue never holds the film. When it is done the fan watches it in the sheet before
 // sharing or saving it.
@@ -66,6 +67,25 @@ const TRACK = { src: 'assets/audio/story-track.m4a', from: 0 };
 
 let busy = false;
 
+// The fan's first name and category ("Agus · CAT 3") when their name is on their seat, and up
+// to two friends who signed seats near it ("with Sekar + Dimas"); null when the name is off.
+// Never holds the film up: two and a half seconds at most.
+async function signedName(pass, venue, at, cat) {
+  const ask = (async () => {
+    const r = await state.store.seatName?.(pass);
+    if (!r?.visible || !r.name) return null;
+    const me = `${r.name} · ${cat?.name || pass.cat}`;
+    const { namesFor } = await import('./seatnames3d.js');
+    const d = await namesFor(state.store, pass.eventId).catch(() => null);
+    const near = (d?.names || []).map(x => {
+      const i = venue.seatById.get(x.s), s = i === undefined ? null : venue.seats[i];
+      return s && s.id !== at.id ? { n: x.n, d: Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z) } : null;
+    }).filter(x => x && x.d < 30).sort((a, b) => a.d - b.d).slice(0, 2).map(x => x.n);
+    return { me, mates: near.length ? `with ${near.join(' + ')}` : '' };
+  })().catch(() => null);
+  return Promise.race([ask, wait(2500).then(() => null)]);
+}
+
 export async function makeStory(pass) {
   // Only a pass the Worker has said is paid (passes.js: 'verifying' until then).
   if (busy || !pass || pass.status !== 'confirmed') return;
@@ -97,6 +117,7 @@ export async function makeStory(pass) {
     const shot = artist?.photo ? loadImage(artist.photo.src) : Promise.resolve(null);
     const shots = Promise.all((artist?.shots || []).map(s => loadImage(s.src).then(img => img && { img, box: s.box, credit: s.credit })));
     const logo = loadImage('assets/brand/atvents-logo-dark.svg');
+    const named = signedName(pass, venue, at, cat);
     const track = TRACK && ac ? fetch(TRACK.src).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).catch(() => null) : null;
     const { SeatScene } = await loadScene3d();
     await font;
@@ -131,7 +152,7 @@ export async function makeStory(pass) {
     const focus = scene.focus ? [scene.focus.x, scene.focus.z] : [venue.stageX ?? -40, 0];
     const metres = Math.max(1, Math.round(Math.hypot(at.x - focus[0], at.z - focus[1])));
     const when = whenOf(e);
-    const look = lookOf({ e, place: venue.place, when, seat, cat, metres, artist, ticket: typed, words: venue.ticket?.words });
+    const look = lookOf({ e, place: venue.place, when, seat, cat, metres, artist, ticket: typed, words: venue.ticket?.words, signed: await named });
     const theme = THEMES[e.theme] || THEMES.default;
     const photo = await shot;
     const kit = makeKit({ poster: await art, photo: photo && { img: photo, box: artist.photo.box }, shots: (await shots).filter(Boolean), logo: await logo, theme });

@@ -374,6 +374,8 @@ export class SeatScene {
     this.renderer.domElement.remove();
     if (this.solo) { this.solo.r.dispose(); this.solo.r.forceContextLoss(); this.solo.r.domElement.remove(); this.solo = null; }
     this.labelRenderer.domElement.remove();
+    this.overlay?.drop?.();
+    this.overlay = null;
   }
 
   resize() {
@@ -381,6 +383,7 @@ export class SeatScene {
     const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.labelRenderer.setSize(w, h);
+    if (this.overlay) this.overlay.dirty = true;
     this.labels?.forEach(l => { l.userData.box = null; });
     if (this.tagView) this.tagView.ok = false;
     this.composer?.setSize(w, h);
@@ -1095,6 +1098,19 @@ export class SeatScene {
     last.m.copy(cam.matrixWorld);
     last.p.copy(cam.projectionMatrix);
     last.ok = measured;
+  }
+
+  // Page elements over the 3D (names on seats, js/seatnames3d.js), placed from projected
+  // points here in the render loop, and only when the camera has moved since the last pass
+  // or the overlay asks (`dirty`). `overlay.place(camera, width, height)` moves them.
+  _placeOverlay() {
+    const cam = this.camera, o = this.overlay, last = this._ovView ||= { m: new THREE.Matrix4(), p: new THREE.Matrix4() };
+    if (!o.dirty && last.m.equals(cam.matrixWorld) && last.p.equals(cam.projectionMatrix)) return;
+    o.dirty = false;
+    last.m.copy(cam.matrixWorld);
+    last.p.copy(cam.projectionMatrix);
+    const { width, height } = this.labelRenderer.getSize();
+    o.place(cam, width, height);
   }
 
   resetView() {
@@ -2023,6 +2039,7 @@ export class SeatScene {
       this.labelRenderer.render(this.scene, this.camera);
       if (this.mode === 'overview') this._declutter();
     }
+    if (this.overlay) this._placeOverlay();
     if (!this.shown) { this.shown = true; this.container.classList.add('scene-ready'); }
     this._watchPerf(dt, gap);
   }

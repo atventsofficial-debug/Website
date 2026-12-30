@@ -4477,3 +4477,120 @@ html.has-buy { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .buzz, .buzz.is-on.is-out, .buzz.is-on.is-off { transition: opacity .2s ease; transform: none; }
 }
+
+/* ---------------------------------------------------------------- Name on your seat
+   The checkout row (js/seatnameform.js), the 3D's pins, sheet and glass labels
+   (js/seatnames3d.js) and the switch in My 3D passes. */
+.sn-row { --sn: #e8501e; display: flex; flex-direction: column; gap: 14px; padding: 18px 18px 16px; border-radius: 18px; border: 1px solid rgba(232, 80, 30, 0.55); background: linear-gradient(160deg, rgba(232, 80, 30, 0.16), rgba(232, 80, 30, 0.04) 55%, rgba(255, 255, 255, 0.015)); transition: border-color .2s, background-color .2s; }
+.sn-row.is-off { border-color: rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.02); }
+.sn-row[hidden], .sn-fine[hidden] { display: none; }
+.sn-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.sn-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sn-text b { font: 650 16px/1.25 var(--font); color: #fff; letter-spacing: -0.01em; }
+.sn-text small { font-size: 13.5px; line-height: 1.4; color: rgba(244, 240, 238, 0.66); }
+.sn-switch { position: relative; flex: none; width: 50px; height: 30px; cursor: pointer; }
+.sn-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sn-switch i { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.16); transition: background-color .2s; pointer-events: none; }
+.sn-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); transition: transform .22s cubic-bezier(.3, .7, .2, 1); }
+.sn-switch input:checked + i { background: var(--sn, #e8501e); }
+.sn-switch input:checked + i::after { transform: translateX(20px); }
+.sn-switch input:focus-visible + i { outline: 2px solid #fff; outline-offset: 2px; }
+.sn-prev[hidden] { display: none; }
+.sn-pill { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 12px 4px 4px; border: 0; border-radius: 999px; background: #f5f1ec; color: #161414; font: 600 14px/1 var(--font); cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); transition: transform .15s; }
+.sn-pill:hover { transform: translateY(-1px); }
+.sn-pill:focus-visible { outline: 2px solid var(--sn, #e8501e); outline-offset: 2px; }
+.sn-av { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #e7ded6; }
+.sn-pill b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-pill b.is-empty { color: #8a817d; font-weight: 600; }
+.sn-pill span { flex: none; color: #5d5553; font-weight: 600; }
+.sn-edit { flex: none; width: 14px; height: 14px; color: #7a716e; }
+.sn-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); }
+.sn-pick[hidden] { display: none; }
+.sn-opt { display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer; aspect-ratio: 1; transition: border-color .15s, transform .15s; }
+.sn-opt img { width: 100%; max-width: 52px; height: auto; aspect-ratio: 1; border-radius: 50%; }
+.sn-opt:hover { transform: scale(1.06); }
+.sn-opt[aria-pressed="true"] { border-color: var(--sn, #e8501e); }
+.sn-opt:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.sn-fine { margin: -4px 0 0; text-align: center; }
+
+/* My 3D passes: the switch on a paid pass. */
+.pass-sn { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, currentColor 5%, transparent); border: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.pass-sn img { flex: none; width: 30px; height: 30px; border-radius: 50%; }
+.pass-sn-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 13.5px; }
+.pass-sn-t b { color: inherit; font-weight: 650; }
+.pass-sn-t small { color: inherit; opacity: .62; font-size: 12px; }
+.pass-sn .sn-switch { width: 44px; height: 26px; }
+.pass-sn .sn-switch i { background: color-mix(in srgb, currentColor 22%, transparent); }
+.pass-sn .sn-switch i::after { width: 20px; height: 20px; }
+.pass-sn .sn-switch input:checked + i::after { transform: translateX(18px); }
+
+/* The 3D: one layer of page elements over the canvas, placed from projected points by the
+   render loop, only when the camera moved. Transforms only, so a move never lays the page out. */
+.sn-layer { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; contain: strict; }
+html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is-solo .sn-layer { display: none; }
+.sn-o { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: auto; contain: layout style; }
+.sn-o[hidden] { display: none; }
+.sn-img { flex: none; border-radius: 50%; object-fit: cover; background: #3a3434; }
+/* Block pin: a white pill, up to two avatars and +N, a small pointer under it. */
+.sn-pin { display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 5px; border: 0; border-radius: 999px; background: #fff; color: #161414; font: 700 13px/1 var(--font); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); cursor: pointer; white-space: nowrap; }
+.sn-pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.sn-pin .sn-stack { display: flex; }
+.sn-pin .sn-img { width: 20px; height: 20px; box-shadow: 0 0 0 2px #fff; }
+.sn-pin .sn-img + .sn-img { margin-left: -7px; }
+.sn-pin b { font-weight: 700; }
+.sn-pin.is-on { background: #161414; color: #fff; }
+.sn-pin.is-on .sn-img { box-shadow: 0 0 0 2px #161414; }
+.sn-pin:focus-visible { outline: 2px solid #e8501e; outline-offset: 2px; }
+/* The fan's own seat: an orange pin and a pulsing dot on the seat. */
+.sn-me { background: #e8501e; color: #fff; }
+.sn-me .sn-img { box-shadow: 0 0 0 2px #e8501e; }
+.sn-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c, #e8501e); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 0 14px 4px var(--c, #e8501e); pointer-events: none; }
+.sn-dot.is-pulse::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c, #e8501e); animation: sn-pulse 1.8s ease-out infinite; }
+@keyframes sn-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+/* From the seat: dark glass labels over friends near and ahead, a thin line down to a dot. */
+.sn-glass { display: flex; align-items: center; gap: 11px; padding: 8px 18px 8px 8px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 20px; background: linear-gradient(rgba(28, 26, 30, .78), rgba(12, 12, 14, .72)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; font: 600 14px/1.15 var(--font); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); cursor: pointer; white-space: nowrap; text-align: left; }
+.sn-glass .sn-img { width: 32px; height: 32px; border-radius: 12px; }
+.sn-glass-t { display: flex; flex-direction: column; gap: 3px; }
+.sn-glass-t small { font: 500 10.5px/1.2 var(--font); color: rgba(255, 255, 255, 0.62); letter-spacing: .01em; }
+.sn-glass::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--line-h, 46px); background: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)); }
+.sn-glass:focus-visible { outline: 2px solid #e8501e; outline-offset: 2px; }
+/* The friends button on the left, from the seat. */
+.sn-friends { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 50%; z-index: 4; display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: linear-gradient(rgba(28, 26, 30, .78), rgba(12, 12, 14, .72)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; font: 700 11px/1 var(--font); letter-spacing: .08em; cursor: pointer; transform: translateY(-50%); }
+.sn-friends[hidden] { display: none; }
+.sn-friends .sn-stack { display: flex; }
+.sn-friends .sn-img { width: 26px; height: 26px; box-shadow: 0 0 0 2px #141214; }
+.sn-friends .sn-img + .sn-img { margin-left: -9px; }
+.sn-friends[aria-pressed="false"] { opacity: .72; }
+/* The sheet: "N fans here", a round search button, Near you, and who just joined. */
+.sn-sheet { position: absolute; z-index: 6; left: 50%; bottom: 16px; width: min(400px, calc(100% - 24px)); padding: 18px 18px 14px; border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(18, 17, 17, 0.94); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); color: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); transform: translateX(-50%); animation: sn-up .28s cubic-bezier(.2, .8, .2, 1); }
+.sn-sheet[hidden] { display: none; }
+@keyframes sn-up { from { transform: translate(-50%, 24px); opacity: 0; } }
+.sn-sheet-h { display: flex; align-items: flex-start; gap: 10px; }
+.sn-sheet-h > div { flex: 1; min-width: 0; }
+.sn-sheet-h h3 { margin: 0; font: 700 19px/1.2 var(--font); letter-spacing: -0.01em; }
+.sn-sheet-h p { margin: 4px 0 0; font-size: 13px; color: rgba(244, 240, 238, 0.6); }
+.sn-round { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 50%; background: rgba(255, 255, 255, 0.06); color: #fff; cursor: pointer; }
+.sn-round svg { width: 17px; height: 17px; }
+.sn-round:hover { background: rgba(255, 255, 255, 0.12); }
+.sn-find { display: flex; margin-top: 12px; }
+.sn-find[hidden] { display: none; }
+.sn-find input { flex: 1; min-width: 0; height: 38px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: #fff; font: 500 15px var(--font); }
+.sn-k { margin: 16px 0 10px; font: 700 11px/1 var(--font); letter-spacing: .14em; color: rgba(244, 240, 238, 0.5); }
+.sn-near { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sn-near button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.sn-ring { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; padding: 3px; background: conic-gradient(var(--c, #e8501e) 0 75%, rgba(255, 255, 255, 0.14) 0); }
+.sn-ring .sn-img { width: 100%; height: 100%; box-shadow: 0 0 0 2px #121111; }
+.sn-near b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 13.5px/1.1 var(--font); }
+.sn-near small { font-size: 11.5px; color: rgba(244, 240, 238, 0.6); white-space: nowrap; }
+.sn-none { grid-column: 1 / -1; margin: 0; font-size: 13px; color: rgba(244, 240, 238, 0.6); }
+.sn-new { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 13.5px; }
+.sn-new .sn-img { width: 30px; height: 30px; }
+.sn-new span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(244, 240, 238, 0.8); }
+.sn-new span b { color: #fff; }
+.sn-see { flex: none; padding: 7px 14px; border: 0; border-radius: 999px; background: #fff; color: #161414; font: 700 12.5px/1 var(--font); cursor: pointer; }
+.sn-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
+.sn-x svg { width: 15px; height: 15px; }
+.sn-sheet .sn-sheet-h { padding-right: 32px; }
+@media (prefers-reduced-motion: reduce) {
+  .sn-dot.is-pulse::after, .sn-sheet { animation: none; }
+}

@@ -1,6 +1,26 @@
 // Indonesian lines for js/i18n.js, keyed by the English text as it shows on the page.
 // Generated from the translation sheet; names, venues and film titles stay as they are.
 export const EXACT = {
+  // Name on your seat (js/seatname.js, js/seatnameform.js, js/seatnames3d.js)
+  'Show my name on my seat': 'Tampilkan namaku di kursiku',
+  'Friends at the show see it in the 3D:': 'Teman di acara ini melihatnya di 3D:',
+  'Only the first name shows. Switch it off any time in My Passes.': 'Hanya nama depan yang tampil. Matikan kapan saja di Pass 3D Saya.',
+  'Choose your avatar': 'Pilih avatarmu',
+  'Avatars': 'Avatar',
+  'Name on my seat': 'Nama di kursiku',
+  'Hidden. Only you see your seat.': 'Disembunyikan. Hanya kamu yang melihat kursimu.',
+  'Your name is off. Switch it on to show it.': 'Namamu nonaktif. Nyalakan untuk menampilkannya.',
+  'Your name is on your seat.': 'Namamu tampil di kursimu.',
+  'Your name is off your seat.': 'Namamu tidak lagi tampil di kursimu.',
+  'Your name could not be changed. Please try again.': 'Namamu belum bisa diubah. Coba lagi.',
+  'NEAR YOU': 'DEKAT KAMU',
+  'FOUND': 'DITEMUKAN',
+  'No fan by that name yet.': 'Belum ada fan dengan nama itu.',
+  'No names here yet.': 'Belum ada nama di sini.',
+  'Find a name': 'Cari nama',
+  'Find a fan by name': 'Cari fan lewat nama',
+  'Fans who signed their seat': 'Fans yang menandai kursinya',
+  'See': 'Lihat',
   'On the': 'Jadwal',
   'night': 'hari H',
   'Wristbands are exchanged at Basket Hall GBK, not at the main stadium: for Day 1 on Mon 21 or Thu 24 December, 10:00 to 21:00, or on the show day, 09:00 to 19:00. Bring the e-voucher, printed or on your phone, and an original ID in the same name (a passport for fans from abroad); up to two order IDs per queue. Someone else can exchange for you with a letter of authority on a Rp10.000 meterai and a copy of your ID. VIP Package holders collect their laminate, lanyard, poster and gift there.': 'Gelang ditukar di Basket Hall GBK, bukan di stadion utama: untuk Day 1 pada Senin 21 atau Kamis 24 Desember, pukul 10.00 sampai 21.00, atau di hari konser, pukul 09.00 sampai 19.00. Bawa e-voucher, dicetak atau di ponsel, dan identitas asli dengan nama yang sama (paspor untuk penggemar dari luar negeri); maksimal dua order ID per antrean. Orang lain bisa menukarkan untukmu dengan surat kuasa bermeterai Rp10.000 dan fotokopi identitasmu. Pemegang VIP Package mengambil laminate, lanyard, poster, dan gift-nya di sana.',
@@ -1282,7 +1302,7 @@ export const EXACT = {
 "On the floor Cockpit A and B stand at the front, Runway A and B behind them, with no barrier between Cockpit and Runway; a barrier runs down the middle, A on the left and B on the right, the sound desk at the back.": "Di floor, Cockpit A dan B berdiri di depan, Runway A dan B di belakangnya, tanpa pembatas antara Cockpit dan Runway; pembatas membelah bagian tengah, A di kiri dan B di kanan, sound desk di belakang.",
 "On the floor: Ultimate VIP standing inside the X, Diamond VIP numbered chairs round it and Gold VIP chairs behind, by the sound desk. CAT 2 is the first tier, with CAT 1 A and B along its sides by the stage; CAT 3 the middle tier; CAT 4 the upper tier, with CAT 5 A and B along its sides by the stage. CAT 6 and CAT 7 are the restricted-view blocks beside the stage.": "Di floor: Ultimate VIP berdiri di dalam X, Diamond VIP kursi bernomor di sekelilingnya, dan kursi Gold VIP di belakang, dekat sound desk. CAT 2 tribun pertama, dengan CAT 1 A dan B di sisinya dekat panggung; CAT 3 tribun tengah; CAT 4 tribun atas, dengan CAT 5 A dan B di sisinya dekat panggung. CAT 6 dan CAT 7 adalah blok pandangan terbatas di samping panggung.",
 "On the floor: VIP A and VIP B standing either side of the runway, in front of the walkway across the floor; CAT 1 numbered chairs behind it, back past the delay towers; CAT 2 C chairs in the two back corners, beside the sound desk.": "Di floor: VIP A dan VIP B berdiri di kedua sisi runway, di depan walkway yang melintang; CAT 1 kursi bernomor di belakangnya, sampai melewati delay tower; kursi CAT 2 C di dua sudut belakang, di samping sound desk.",
-"Once your pass is paid, tap Post my seat to story right after paying, or Story on your pass in My 3D passes. We make a 19-second 9:16 trailer of your show in your browser, cut to music like an event flyer: the artist, the date, the venue and the tour, then the view from your own seat with its block, row and seat number and the days to go, and the Atvents logo at the end. It shows only the show’s published details and your seat, never your name or your pass link. The music is licensed by Atvents for these videos. When it is ready it plays right there, so you can watch it before you post it. On a phone you can share it straight to your story; anywhere else, save it and post it.": "Setelah pass-mu lunas, ketuk Post my seat to story begitu selesai membayar, atau ketuk Story di pass-mu di menu Pass 3D Saya. Kami akan membuat trailer 19 detik format 9:16 untuk acaramu langsung di browser, dipotong mengikuti irama musik seperti flyer event: nama artis, tanggal, venue, dan turnya, lalu pemandangan dari kursimu lengkap dengan blok, baris, nomor kursi, dan hitung mundur harinya, ditutup logo Atvents. Video hanya menampilkan info acara yang sudah diumumkan dan kursimu, tidak pernah namamu atau link pass-mu. Musiknya sudah dilisensikan Atvents untuk video ini. Begitu jadi, video langsung diputar di situ, jadi kamu bisa menontonnya dulu sebelum diunggah. Di HP kamu bisa langsung membagikannya ke story; di perangkat lain, simpan dulu lalu unggah.",
+"Once your pass is paid, tap Post my seat to story right after paying, or Story on your pass in My 3D passes. We make a 19-second 9:16 trailer of your show in your browser, cut to music like an event flyer: the artist, the date, the venue and the tour, then the view from your own seat with its block, row and seat number and the days to go, and the Atvents logo at the end. It shows the show’s published details and your seat, and never your pass link. If your name is on your seat, it adds your first name and category (Agus · CAT 3) and the friends who signed seats near you; switch it off in My 3D passes and the story leaves it out. The music is licensed by Atvents for these videos. When it is ready it plays right there, so you can watch it before you post it. On a phone you can share it straight to your story; anywhere else, save it and post it.": "Setelah pass-mu lunas, ketuk Post my seat to story begitu selesai membayar, atau ketuk Story di pass-mu di menu Pass 3D Saya. Kami akan membuat trailer 19 detik format 9:16 untuk acaramu langsung di browser, dipotong mengikuti irama musik seperti flyer event: nama artis, tanggal, venue, dan turnya, lalu pemandangan dari kursimu lengkap dengan blok, baris, nomor kursi, dan hitung mundur harinya, ditutup logo Atvents. Video menampilkan info acara yang sudah diumumkan dan kursimu, dan tidak pernah link pass-mu. Kalau namamu tampil di kursimu, video juga memuat nama depan dan kategorimu (Agus · CAT 3) serta teman yang menandai kursi di dekatmu; matikan di Pass 3D Saya dan story tidak memuatnya. Musiknya sudah dilisensikan Atvents untuk video ini. Begitu jadi, video langsung diputar di situ, jadi kamu bisa menontonnya dulu sebelum diunggah. Di HP kamu bisa langsung membagikannya ke story; di perangkat lain, simpan dulu lalu unggah.",
 "One model of your venue, used again for every concert, match and event that books it.": "Cukup satu model venue, bisa dipakai ulang untuk setiap konser, pertandingan, dan event yang digelar di sana.",
 "Only if you choose to, from the 3D view of a paid pass: the name you type and your Instagram username, kept with your seat. Fans with a paid 3D pass for the same concert see them as a tag over your seat, so you can meet before the show. They never see your email, the name on your order or your order number. You can take them down at any time from the same place, and they are gone for everyone at once.": "Hanya jika kamu memilihnya, dari tampilan 3D pass berbayar: nama yang kamu ketik dan username Instagram-mu, disimpan bersama kursimu. Fans dengan pass 3D berbayar untuk konser yang sama melihatnya sebagai tag di atas kursimu, supaya kalian bisa bertemu sebelum acara. Mereka tidak pernah melihat email, nama di pesananmu, atau nomor pesananmu. Kamu bisa menghapusnya kapan saja dari tempat yang sama, dan langsung hilang untuk semua orang.",
 "Panem, 24 years before The Hunger Games: the reaping for the 50th Games, the Second Quarter Quell. Action, fantasy; 2 h 38 min. In Indonesian cinemas since 18 November 2026.": "Panem, 24 tahun sebelum The Hunger Games: pemilihan untuk Hunger Games ke-50, Quarter Quell Kedua. Aksi, fantasi; 2 j 38 mnt. Tayang di bioskop Indonesia sejak 18 November 2026.",
@@ -1649,6 +1669,17 @@ const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)';
 // [regex, replacement]. A string replacement has its $n groups passed through the date words;
 // a function gets the match as String.replace gives it.
 export const PATTERNS = [
+  [/^Friends at (.+) see it in the 3D:$/, 'Teman di $1 melihatnya di 3D:'],
+  [/^(\d+) fans? here$/, '$1 fans di sini'],
+  [/^signed their seat for (.+)$/, 'menandai kursinya untuk $1'],
+  [/^just joined · (.+)$/, 'baru bergabung · $1'],
+  [/^(\d+) FRIENDS?$/, '$1 TEMAN'],
+  [/^You · (.+)$/, 'Kamu · $1'],
+  [/^IN ([A-Z0-9 .'&-]+)$/, 'DI $1'],
+  [/^(\d+) fans? in (.+)$/, '$1 fans di $2'],
+  [/^(Show|Hide) (\d+) friends? near you$/, (_, a, n) => `${a === 'Show' ? 'Tampilkan' : 'Sembunyikan'} ${n} teman di dekatmu`],
+  [/^([↑↓]) (\d+) rows?( ahead| behind)?$/, (_, a, n, w) => `${a} ${n} baris${w === ' ahead' ? ' di depan' : w ? ' di belakang' : ''}`],
+  [/^([←→]) (\d+) seats?$/, '$1 $2 kursi'],
   [/^(.+)\. Times in ([A-Z]{2,5})\.$/, '$1. Waktu dalam $2.'],
   [/^([\d.,]+ k?m) on foot$/, '$1 jalan kaki'],
   [/^([\d.,]+ k?m) to the venue$/, '$1 ke venue'],
