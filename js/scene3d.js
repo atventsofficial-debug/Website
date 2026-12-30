@@ -141,6 +141,10 @@ export class SeatScene {
     // The light mode (level 0 and the lighter geometry below): every device by default,
     // laptops and desktops too, so the 3D stays smooth. ?quality=medium or high asks for more.
     this.lite = quality === 'auto' || quality === 'low';
+    // The light mode on a laptop or desktop still gets the show's look: emissive bloom, the
+    // haze round the beams and the colour grade (the passes of level 1, without shadows,
+    // reflections of the room or ambient occlusion). Phones and ?quality=low draw straight.
+    this.glow = this.lite && quality !== 'low' && !this.small && interactive;
     this.renderer = new THREE.WebGLRenderer({ antialias: !this.small || this.lite, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -453,12 +457,16 @@ export class SeatScene {
     for (const d of this.details || []) d.visible = lv === 2;
     const heavyCast = lv === 2;
     [this.seatMesh, this.bodyMesh, this.standMesh, this.headMesh, this.hairMesh].forEach(m => { if (m) m.castShadow = heavyCast; });
-    if (lv >= 1 && !this.composer) {
+    const post = lv >= 1 || this.glow;
+    if (post && !this.composer) {
       // The frame keeps its depth for the lens pass (haze, depth of field, shading).
       this.composer = new EffectComposer(this.renderer, depthTarget(this.renderer));
       // Each buffer needs a depth texture of its own: a clone shares the GPU texture, which
       // the lens pass would then read while drawing into it.
       this.composer.renderTarget2.depthTexture = depthTarget(this.renderer).depthTexture;
+      // The light mode keeps smooth edges through the passes: the canvas's own antialiasing
+      // does not reach the composer's buffers.
+      if (this.glow) this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = 4;
       this.renderPass = new RenderPass(null, this.camera);
       this.lensPass = new LensPass(this.camera);
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0.85);
@@ -2000,7 +2008,7 @@ export class SeatScene {
     } else if (this.mode === 'overview') {
       this.controls.update();
     }
-    if (this.lensPass?.enabled && this.level >= 1) {
+    if (this.lensPass?.enabled && (this.level >= 1 || this.glow)) {
       const u = this.lensPass.uniforms, m = this.moodValue;
       u.uTime.value = time; u.uLive.value = m; u.uHaze.value = m * (this.hazeK ?? 1);
       u.uDof.value += ((this.mode === 'seat' ? 1 : 0) - u.uDof.value) * Math.min(1, dt * 1.5);
@@ -2010,7 +2018,7 @@ export class SeatScene {
       this.gradePass.uniforms.uTime.value = time;
       this.gradePass.uniforms.uLive.value = m;
     }
-    if (this.composer && this.level >= 1) {
+    if (this.composer && (this.level >= 1 || this.glow)) {
       this.renderPass.scene = this.scene;
       this.renderPass.camera = this.camera;
       this.composer.render(dt);
