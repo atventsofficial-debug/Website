@@ -13,7 +13,8 @@ import { IMAGES } from './media.js';
 import { ScreenVideo } from './screenvideo.js';
 import { LensPass, GradePass, depthTarget } from './post.js';
 import { treadShading, concreteNormalMap } from './arena-detail.js';
-import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
+import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, crowdGeometries, mats, SEAT_HINGE, concertStage, BEAM_TIME } from './venues3d.js';
+import { LiteLook, StageMirror, stageDust } from './look.js';
 
 const PLUMBOB = '<svg viewBox="0 0 24 40" aria-hidden="true"><path class="pb-a" d="M12 1 2 14h10z"/><path class="pb-b" d="M12 1l10 13H12z"/><path class="pb-c" d="M2 14l10 25V14z"/><path class="pb-d" d="M22 14 12 39V14z"/></svg><i class="pb-glow"></i>';
 
@@ -141,7 +142,13 @@ export class SeatScene {
     // The light mode (level 0 and the lighter geometry below): every device by default,
     // laptops and desktops too, so the 3D stays smooth. ?quality=medium or high asks for more.
     this.lite = quality === 'auto' || quality === 'low';
-    this.renderer = new THREE.WebGLRenderer({ antialias: !this.small || this.lite, powerPreference: 'high-performance' });
+    // The 3D view's look (look.js): bloom, light through the haze and a colour grade in the light
+    // mode, the stage mirrored in its deck and haze over it at every level. Not on the home page's
+    // hero or the story clips (not interactive), which stay as light as they were. ?look=off: without.
+    this.lookOn = interactive && !/[?&]look=off\b/.test(location.search);
+    // The light mode's look draws into its own multisampled buffer, so the canvas needs none.
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.small || (this.lite && !this.lookOn), powerPreference: 'high-performance' });
+    if (this.lookOn && !this.renderer.capabilities.isWebGL2) this.lookOn = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -289,6 +296,7 @@ export class SeatScene {
     BUILDERS[venue.kind](this, venue);
     this.buildSeats(venue);
     this.buildLabels(venue);
+    this._buildLook(venue);
 
     // Reflections fade out with the house lights so the show reads dark.
     this.scene.traverse(o => {
@@ -341,6 +349,9 @@ export class SeatScene {
     if (!this.scene) return;
     this.screenVideo?.stop();
     this.screenVideo = null;
+    this.mirror?.dispose();
+    this.mirror = null;
+    this.dust = null;
     this.setRoute(null);
     this.scene.traverse(o => {
       if (o.isCSS2DObject) o.element.remove();
@@ -365,6 +376,7 @@ export class SeatScene {
     this._unbind?.();
     this.disposeScene();
     this.composer?.dispose();
+    this.liteLook?.dispose();
     this.controls.dispose();
     this.envMap.dispose();
     this.renderer.dispose();
@@ -449,6 +461,16 @@ export class SeatScene {
         this.scene.environment = env;
         this.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
       }
+    }
+    // Without the scene's image lighting (level 0), the metal and the stage deck keep it for
+    // themselves: there are few of them, and without it metal reads as black plastic.
+    if (this.scene) {
+      const own = lv === 0 ? this.envMap : null;
+      this.scene.traverse(o => {
+        const m = o.isMesh && o.material;
+        if (!m?.isMeshStandardMaterial || !(m.metalness > 0.4 || m.userData.mirrorY != null)) return;
+        if (m.envMap !== own) { m.envMap = own; m.needsUpdate = true; }
+      });
     }
     for (const d of this.details || []) d.visible = lv === 2;
     const heavyCast = lv === 2;
@@ -1918,6 +1940,47 @@ export class SeatScene {
     p.setDots(on);
   }
 
+  // The stage's mirror and haze (look.js), where there is a stage with a deck.
+  _buildLook(venue) {
+    if (!this.lookOn) return;
+    let deck = null;
+    this.scene.traverse(o => { if (!deck && o.isMesh && o.material?.userData?.mirrorY != null) deck = o; });
+    if (deck) {
+      this.mirror = new StageMirror(this.renderer, deck.material.userData.mirrorY, { small: this.small });
+      this.mirror.patch(deck.material);
+    }
+    if (venue.kind === 'concert') {
+      const S = concertStage(venue);
+      this.lightAt = new THREE.Vector3(0, S.h + 11 * S.k, S.front - S.d * 0.55);
+      this.dust = stageDust([0, S.h + 6 * S.k, S.front - S.d * 0.2, S.w * 0.55, 6 * S.k, S.d * 0.75], this.small ? 900 : 1800, airOf(venue).glow);
+      this.scene.add(this.dust);
+    }
+  }
+
+  // Draws the light mode through LiteLook. A device that cannot keep its pace with it (frames a
+  // good third over the interval aimed for, over two seconds of a still or slowly moving view)
+  // goes back to drawing straight to the canvas, for this visit.
+  _liteLook(time, dt, gap) {
+    if (!this.liteLook) this.liteLook = new LiteLook(this.renderer, { small: this.small });
+    const m = this.moodValue, air = this.venue ? airOf(this.venue) : AIR.concert;
+    let light = null, shaft = 0;
+    if (this.lightAt && m > 0.02) {
+      const p = TAG_POS.copy(this.lightAt).project(this.camera);
+      if (p.z < 1) { light = this._shaftAt ||= new THREE.Vector2(); light.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5); shaft = 0.2 * m * (air.haze ?? 1); }
+    }
+    this.liteLook.render(this.scene, this.camera, {
+      exposure: this.renderer.toneMappingExposure, live: m, time,
+      bloom: (0.2 + 0.45 * m) * (this.bloomK ?? air.bloom ?? 1), shaft, light,
+    });
+    if (this.anim || this.qualityMode !== 'auto') return;
+    const w = this._lookPerf ||= { n: 0, sum: 0 };
+    if (++w.n <= 20) return;
+    w.sum += dt * 1000 / gap;
+    if (w.n < 140) return;
+    if (w.sum / 120 > 1.35) { this.lookOn = false; this.liteLook.dispose(); this.liteLook = null; if (this.mirror) this.mirror.uniforms.uMirrorK.value = 0; if (this.dust) this.dust.visible = false; }
+    this._lookPerf = { n: -1e9, sum: 0 };
+  }
+
   frame(now) {
     if (!this.scene || !this.ready) return;
     this._backdrop(document.documentElement.classList.contains('has-buy'));
@@ -2010,10 +2073,19 @@ export class SeatScene {
       this.gradePass.uniforms.uTime.value = time;
       this.gradePass.uniforms.uLive.value = m;
     }
+    BEAM_TIME.value = time;
+    if (this.dust) { this.dust.material.uniforms.uTime.value = time; this.dust.material.uniforms.uLive.value = this.moodValue; }
+    if (this.mirror && this.lookOn) {
+      // The band and the players arrive after the stage: what gives light is gathered again then.
+      if (this.mirror.seen !== (this.band || this.cast || 0)) { this.mirror.seen = this.band || this.cast || 0; this.mirror.collect(this.scene, [this.band?.group, this.cast?.group]); }
+      this.mirror.render(this.scene, this.camera, 0.35 + 0.65 * this.moodValue);
+    }
     if (this.composer && this.level >= 1) {
       this.renderPass.scene = this.scene;
       this.renderPass.camera = this.camera;
       this.composer.render(dt);
+    } else if (this.lookOn && !this.backdrop) {
+      this._liteLook(time, dt, gap);
     } else {
       this.renderer.render(this.scene, this.camera);
     }

@@ -6,6 +6,7 @@
 //   ctx.cutaway(obj)                              hidden on the map so seats stay visible
 //   ctx.keyLight                                  the shadow-casting light
 import * as THREE from 'three';
+import { deckMaps, brushedMaps } from './look.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { superPoint, formatRpShort, getVenue, GBK_GATES } from './layouts.js';
@@ -85,8 +86,8 @@ function grime() {
 export const mats = {
   concrete: () => new THREE.MeshStandardMaterial({ color: '#9a9994', map: grime(), roughness: 0.95 }),
   darkConcrete: () => new THREE.MeshStandardMaterial({ color: '#55565a', map: grime(), roughness: 0.95 }),
-  steel: () => new THREE.MeshStandardMaterial({ color: '#b8bcc2', metalness: 0.85, roughness: 0.32 }),
-  blackMetal: () => new THREE.MeshStandardMaterial({ color: '#16171a', metalness: 0.5, roughness: 0.45 }),
+  steel: () => new THREE.MeshStandardMaterial({ color: '#b8bcc2', metalness: 0.85, roughness: 1, ...brushedMaps(), normalScale: new THREE.Vector2(0.4, 0.4) }),
+  blackMetal: () => new THREE.MeshStandardMaterial({ color: '#16171a', metalness: 0.5, roughness: 1.5, ...brushedMaps(), normalScale: new THREE.Vector2(0.4, 0.4) }),
   matteBlack: () => new THREE.MeshStandardMaterial({ color: '#0d0d0f', roughness: 0.8 }),
   glass: () => new THREE.MeshStandardMaterial({ color: '#c9d4dc', transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.2, depthWrite: false }),
 };
@@ -177,18 +178,27 @@ function trussGeometry(length, size = 0.42) {
 
 // Soft volumetric beam: fades along its length and towards its edges. `userData.beam`
 // lets a scene soften all of them (SeatScene.showFrom).
+// BEAM_TIME drives the haze drifting through every beam (SeatScene.frame sets it).
+export const BEAM_TIME = { value: 0 };
 function beamMaterial(color) {
   const m = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0.0 } },
-    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0);
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0.0 }, uTime: BEAM_TIME },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+      void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vW = (modelMatrix * vec4(position,1.0)).xyz;
         vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     // Clamped: on the cone's long, thin triangles the interpolated values can overshoot. One
     // such pixel went past what the bloom's half-float buffers hold, and the bloom spread it
     // into a black box over the picture.
-    fragmentShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform vec3 uColor; uniform float uOpacity;
+    // Volumetric: the light shows the haze it passes through, slow swirls drifting up the beam.
+    fragmentShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying vec3 vW; uniform vec3 uColor; uniform float uOpacity; uniform float uTime;
+      float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
       void main(){ float along = pow(clamp(vUv.y, 0.0, 1.0), 1.6); float edge = pow(min(abs(dot(vN, vV)), 1.0), 1.4);
-        gl_FragColor = vec4(uColor, along * edge * uOpacity); }`,
+        vec3 q = vW * 0.28 + vec3(0.0, -uTime * 0.22, uTime * 0.07);
+        float haze = 0.55 + 0.9 * (n3(q) * 0.65 + n3(q * 2.3 + 4.1) * 0.35);
+        gl_FragColor = vec4(uColor, clamp(along * edge * uOpacity * haze, 0.0, 1.0)); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
   });
   m.userData.beam = true;
@@ -506,7 +516,14 @@ export function buildConcert(ctx, venue) {
   rig.scale.setScalar(S.k);
   rig.position.set(0, S.h - 1.8 * S.k, S.front + 34 * S.k);
   scene.add(rig);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(S.w, S.h, S.d), new THREE.MeshStandardMaterial({ color: '#0c0c0e', roughness: 0.3 }));
+  // The deck: glossy black hardboard (deckMaps, PBR), with the stage mirrored in it (look.js
+  // StageMirror, which finds it by userData.mirrorY).
+  const deckTex = deckMaps(), deckRep = [S.w / 4.88, S.d / 4.88];
+  const deckMat = new THREE.MeshStandardMaterial({ color: '#0c0c0e', roughness: 0.75,
+    normalMap: deckTex.normalMap.clone(), roughnessMap: deckTex.roughnessMap.clone(), normalScale: new THREE.Vector2(0.35, 0.35) });
+  for (const t of [deckMat.normalMap, deckMat.roughnessMap]) { t.repeat.set(...deckRep); t.needsUpdate = true; }
+  deckMat.userData.mirrorY = S.h;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(S.w, S.h, S.d), deckMat);
   deck.position.set(0, S.h / 2, S.front - S.d / 2);
   deck.receiveShadow = deck.castShadow = true;
   scene.add(deck);
