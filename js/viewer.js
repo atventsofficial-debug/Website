@@ -644,6 +644,7 @@ export function bindViewer() {
     if (act === 'next') tourNext();
     if (act === 'capture') capture();
     if (act === 'numopen' || act === 'numclose') { state.tour.igOpen = false; setNumOpen(act === 'numopen'); }
+    if (act === 'dockmin') { const t = state.tour; t.dockMin = !t.dockMin; try { localStorage.setItem('atv-dock-min', t.dockMin ? '1' : '0'); } catch {} paintTour(); $('#app-side [data-tour="dockmin"]')?.focus(); }
     if (act === 'mini') { state.tour.mini = !state.tour.mini; paintTour(); $('#app-side [data-tour="mini"]')?.focus(); }
     if (act === 'prev') tourBack();
     if (act === 'fanclear') clearFan();
@@ -1196,9 +1197,18 @@ function paintTour() {
   const side = $('#app-side'), phoneDock = !WIDE?.matches && step === 3 && !t.fan && !t.fanBlock && !t.picking;
   side.classList.toggle('is-dock', phoneDock);
   $('#stage')?.classList.toggle('has-dock', phoneDock);
+  // The dock can be tucked away to a small tab on the left edge, so the view is clear; the
+  // choice is kept for the next visit.
+  if (t.dockMin === undefined) { try { t.dockMin = localStorage.getItem('atv-dock-min') === '1'; } catch { t.dockMin = false; } }
+  const tucked = phoneDock && t.dockMin;
+  side.classList.toggle('is-dock-min', tucked);
+  $('#stage')?.classList.toggle('dock-min', tucked);
   if (phoneDock) {
     side.classList.remove('is-mini');
-    side.innerHTML = dock([...SEAT_TOOLS, '|', ...(s.standing ? [] : ['numopen']), 'again'], p);
+    side.innerHTML = tucked
+      ? `<button class="dock-tab" type="button" data-tour="dockmin" aria-expanded="false" aria-label="Show the seat tools">${icon('i-down')}</button>`
+      : dock([...SEAT_TOOLS, '|', ...(s.standing ? [] : ['numopen']), 'again'], p)
+        + `<button class="dock-min-b" type="button" data-tour="dockmin" aria-expanded="true" aria-label="Hide the seat tools">${icon('i-down')}</button>`;
     syncDock();
     renderCats();
     state.scene?.setMine(markedIds());

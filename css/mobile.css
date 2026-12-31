@@ -587,12 +587,22 @@
   #app-side.is-dock .dock-t { position: absolute; left: calc(100% + 15px); top: 50%; margin-top: -14px; white-space: nowrap; max-width: none; padding: 6px 10px; border-radius: 8px; background: rgba(28, 26, 26, 0.9); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; font-size: 12px; opacity: 0; transform: translateX(-4px); pointer-events: none; transition: opacity .15s, transform .15s; }
   #app-side.is-dock .dock-b.is-tap .dock-t { opacity: 1; transform: none; }
 
+  /* Tucking the dock away: a chevron under it hides it to a slim tab on the left edge. */
+  #app-side.is-dock .dock-min-b { display: grid; place-items: center; width: 40px; height: 22px; margin: 7px auto 0; border: 0; border-radius: 8px; background: none; color: rgba(255, 255, 255, 0.7); cursor: pointer; }
+  #app-side.is-dock .dock-min-b svg { width: 18px; height: 18px; transform: rotate(90deg); }
+  body.in-tour .stage #app-side.is-dock.is-dock-min { left: 0; padding: 0; border-left: 0; border-radius: 0 14px 14px 0; animation: dock-tab-in .22s ease-out; }
+  #app-side.is-dock .dock-tab { display: grid; place-items: center; width: 24px; height: 64px; border: 0; background: none; color: #fff; cursor: pointer; }
+  #app-side.is-dock .dock-tab svg { width: 18px; height: 18px; transform: rotate(-90deg); }
+  .stage.has-dock.dock-min :is(.show-panel, .compare, .access) { left: 34px; }
+  .stage.has-dock.dock-min .live-chat { left: 34px; }
+
   /* The live chat at the foot, right of the dock, the messages over the box to type in. */
   .stage.has-dock .live-chat { top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: calc(max(10px, env(safe-area-inset-left, 0px)) + 68px); right: max(12px, env(safe-area-inset-right, 0px)); width: auto; max-height: 36%; }
   .stage.has-dock:is(.show-open, .set-open, .eye-open, .pack-open, .has-compare) .live-chat { display: none; }
   .stage.has-dock:has(#access:not([hidden])) .live-chat { display: none; }
 }
 @keyframes dock-in { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes dock-tab-in { from { opacity: 0; transform: translateX(-10px); } }
 /* A short phone: smaller tiles, so the whole dock fits between the top bar and the chat. */
 @media (max-width: 960px) and (max-height: 720px) { #app-side.is-dock .dock { gap: 5px; } #app-side.is-dock .dock-ic, #app-side.is-dock .dock:has(> :nth-child(9)) .dock-ic { width: 34px; height: 34px; border-radius: 10px; } #app-side.is-dock .dock-ic > svg { width: 17px; height: 17px; } }
 @media (prefers-reduced-motion: reduce) { body.in-tour .stage #app-side.is-dock { animation: none; } }
