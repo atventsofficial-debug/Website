@@ -609,6 +609,8 @@ export const EVENTS = [
   },
   {
     id: 'evt-westlife-jakarta', venue: 'gbk-westlife', style: 'pop',
+    // The first show with Advanced 3D: real, animated people round the seat (realcrowd.js).
+    advanced: true,
     // Four singers out front, the band behind them.
     lineup: [{ role: 'vocals' }, { role: 'vocals' }, { role: 'vocals' }, { role: 'vocals' }, { role: 'guitar' }, { role: 'bass' }, { role: 'keys' }, { role: 'drums' }],
     title: 'Westlife', subtitle: '25: The Anniversary World Tour',

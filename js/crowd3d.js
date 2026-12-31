@@ -683,11 +683,11 @@ export class Crowd {
     if (!mesh) return;
     const d = this.data, geo = mesh.geometry, mat = mesh.instanceMatrix.array, M = d.matrix;
     const src = Object.entries(mesh.userData.src).map(([key, name]) => [d[key], geo.attributes[name].array, geo.attributes[name].itemSize]);
-    const hidden = this.hidden, skip = this.skip, calmSet = calm ? this.calm : null;
+    const hidden = this.hidden, skip = this.skip, real = this.real, calmSet = calm ? this.calm : null;
     const quiet = [ACT.stick, ACT.phone, ACT.handsUp];
     for (let j = 0; j < list.length; j++) {
       const k = list[j], o = j * 16;
-      if (k === hidden || skip?.has(k)) { mat.fill(0, o, o + 16); mat[o + 15] = 1; } else copy(M, k * 16, mat, o, 16);
+      if (k === hidden || skip?.has(k) || real?.has(k)) { mat.fill(0, o, o + 16); mat[o + 15] = 1; } else copy(M, k * 16, mat, o, 16);
       for (const [from, to, sz] of src) copy(from, k * sz, to, j * sz, sz);
       if (calmSet?.has(k) && quiet.includes(d.anim[k * 4])) geo.attributes.aAnim.array[j * 4] = k % 2 ? ACT.clap : ACT.dance;
     }
@@ -856,6 +856,15 @@ export class Crowd {
     if (!this._ahead) return;
     for (const [k, m] of this._ahead) this.data.matrix.set(m, k * 16);
     this._ahead = null;
+  }
+
+  // Advanced mode: the people in these slots are drawn as real characters (realcrowd.js), so
+  // their ordinary figures are left out. Null brings them back.
+  setReal(set) {
+    this.real = set && set.size ? set : null;
+    if (!this.far) return;
+    if (this.near) this._fill(this.near, this.nearSlots, true);
+    this._assign();
   }
 
   // Hides (or shows again) the person in one slot: the seat you sit in.
