@@ -512,7 +512,10 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
               <div class="sn-prev" id="sn-prev">
                 <button class="sn-pill" type="button" id="sn-pill" aria-haspopup="true" aria-expanded="false" aria-label="Choose your avatar"><img class="sn-av" id="sn-av" alt="" width="28" height="28" decoding="async"><b id="sn-name" data-no-i18n>Your name</b><span id="sn-cat"></span><svg class="sn-edit" aria-hidden="true"><use href="#i-down"/></svg></button>
               </div>
-              <div class="sn-pick" id="sn-pick" role="group" aria-label="Avatars" hidden></div>
+              <div class="sn-char" id="sn-char"><b class="sn-char-h" id="sn-char-h">Choose your character</b>
+                <div class="sn-pick" id="sn-pick" role="group" aria-labelledby="sn-char-h"></div>
+              </div>
+              <div class="sn-ig"><label class="uf-field sn-ig-f"><span>Instagram <span class="uf-opt">(optional)</span></span><span class="sn-ig-in"><svg class="sn-ig-logo" aria-hidden="true"><use href="#i-ig"/></svg><input name="ig" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="@yourname"></span></label><small class="fine">Fans in your category can find you. Leave it empty to keep it private.</small></div>
             </div>
           </div>
           <label class="check"><input type="checkbox" name="consent" required><span>I understand the 3D is an illustration, and I agree to the <a class="u" href="#terms">terms</a> and the <a class="u" href="#privacy">privacy policy</a>.</span></label>
@@ -944,6 +947,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
       <a class="sq" id="seats-back" href="#concerts" aria-label="Back"><svg><use href="#i-back"/></svg></a>
       <span class="app-chip" id="app-chip"></span>
       <button class="app-chip ig-chip" id="ig-chip" type="button" aria-expanded="false" aria-controls="ig-panel" hidden><i class="ig-logo"><svg><use href="#i-ig"/></svg></i><span>Add Instagram</span></button>
+      <button class="app-chip seat-chip" id="seat-chip" type="button" hidden><i class="seat-chip-ic" aria-hidden="true"><svg><use href="#i-seat"/></svg></i><span class="seat-chip-t" data-no-i18n></span></button>
       <button class="sq sq-min" id="t-min" type="button" aria-pressed="false" aria-label="Hide the panels" title="Hide the panels"><svg><use href="#i-expand"/></svg></button>
     </header>
 

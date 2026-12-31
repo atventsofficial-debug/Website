@@ -10,6 +10,8 @@ import { $ } from './ui.js';
 const pick = { on: true, avatar: 0, bound: false };
 
 export const seatNameChoice = () => ({ show: pick.on, avatar: pick.avatar });
+// The Instagram typed in the checkout (optional), saved on the seat once the pass is paid (fans.js).
+export const igChoice = form => String(form?.ig?.value || '').trim();
 export function resetSeatName() { pick.on = true; pick.avatar = 0; const sw = $('#sn-on'); if (sw) sw.checked = true; }
 
 // The row as the form stands. `event`: the concert's title; `cat`: the category's name, or ''
@@ -33,7 +35,8 @@ export function paintSeatName(form, { event = '', cat = '', hidden = false } = {
   const img = $('#sn-av'), src = avatarSrc(n);
   if (img.getAttribute('src') !== src) img.src = src;
   $('#sn-prev').hidden = !pick.on;
-  if (!pick.on) closePicker();
+  $('#sn-char').hidden = !pick.on;
+  if (pick.on) openPicker(); else closePicker();
   $$pick().forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.av) === n)));
 }
 
@@ -46,12 +49,10 @@ function openPicker() {
     box.innerHTML = Array.from({ length: AVATARS }, (_, i) => `<button type="button" class="sn-opt" data-av="${i + 1}" aria-label="Avatar ${i + 1}"><img src="${avatarSrc(i + 1)}" alt="" width="44" height="44" decoding="async"></button>`).join('');
   }
   box.hidden = false;
-  $('#sn-pill').setAttribute('aria-expanded', 'true');
 }
 function closePicker() {
   const box = $('#sn-pick');
   if (box) box.hidden = true;
-  $('#sn-pill')?.setAttribute('aria-expanded', 'false');
 }
 
 function bind(form) {
@@ -59,13 +60,12 @@ function bind(form) {
   pick.bound = true;
   const repaint = () => form.dispatchEvent(new CustomEvent('seatname', { bubbles: false }));
   $('#sn-on').addEventListener('change', e => { pick.on = e.target.checked; repaint(); });
-  $('#sn-pill').addEventListener('click', () => ($('#sn-pick').hidden ? openPicker() : closePicker()));
+  // The characters are always shown under the pill: a tap on the pill goes to them.
+  $('#sn-pill').addEventListener('click', () => $('#sn-pick [aria-pressed="true"]')?.focus());
   $('#sn-pick').addEventListener('click', e => {
     const b = e.target.closest('[data-av]');
     if (!b) return;
     pick.avatar = avatarNo(Number(b.dataset.av));
-    closePicker();
     repaint();
-    $('#sn-pill').focus();
   });
 }

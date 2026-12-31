@@ -10,7 +10,7 @@ import { EVENTS, CITY, LISTED, getEvent, eventMeta, placeOf, timeKnown, minPrice
 import { cardImg, eventImg, kindCover, posterFig, posterImg, thumbImg, coverThumb } from './media.js';
 import { picker } from './picker.js';
 import { whenOf, startOf, venueClock, gapText, isOver } from './when.js';
-import { waTiles } from './fans.js';
+import { holdIg, waTiles } from './fans.js';
 import { justBought, buyUrl, buyAttrs, buyLink, travelUrl, TRAVEL, passes, activePass, upgradable, plusOnSale, claim, holdPass, refresh, passLink, clicksFor, STATUS, markVerified, sendCode, useCode } from './passes.js';
 import { checkClaim, formatFee } from './rules.js';
 import { PLUS_FEE, UPGRADE_FEE, PAY_MINUTES, line, email as cleanEmail, isEmail, planOf, feeOf, normalFee, promoOn } from './order.js';
@@ -27,7 +27,7 @@ import { looksFor } from './looks.js';
 import { matchSeat, ticketLabel, cleanTicket, parseLabel } from './ticket.js';
 import { forgetTeam } from './team.js';
 import { showBuzz, hideBuzz } from './buzz.js';
-import { paintSeatName, seatNameChoice } from './seatnameform.js';
+import { paintSeatName, seatNameChoice, igChoice } from './seatnameform.js';
 import { avatarSrc } from './seatname.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
 
@@ -1238,6 +1238,8 @@ function checkForm(form) {
   // The seat as typed from the ticket: the pass, the tour and the email name it so. An upgrade
   // keeps the seat pass's own.
   const ticket = up ? up.ticket || '' : ticketText(form);
+  // The Instagram (optional) goes on the seat once the pass is paid (fans.js loadMates).
+  if (!up) holdIg(form.eventId.value, igChoice(form));
   return { ...data, ...(ticket ? { ticket } : {}), plan: up ? 'plus' : unlock.plan, ...(up ? { upgrade: up.id, upgradeToken: up.token || '' } : { seatName: seatNameChoice() }) };
 }
 

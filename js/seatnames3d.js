@@ -157,7 +157,11 @@ function overviewItems(v) {
   const own = v.own;
   const blocks = [...v.blocks.values()].sort((a, b) => b.people.length - a.people.length);
   const room = MAX_OVERLAYS - (own?.seat ? 2 : 0);
-  for (const b of blocks.slice(0, Math.min(MAX_PINS, room))) {
+  // The fan's own block has one pin, their orange one: its other fans ride on it as +N, so a
+  // white pin with their own name never sits under it.
+  const ownSec = own?.seat ? own.seat.sec : null;
+  const shownBlocks = blocks.filter(b => b.sec !== ownSec);
+  for (const b of shownBlocks.slice(0, Math.min(MAX_PINS, room))) {
     const n = b.people.length, shown = b.people.slice(0, 2);
     const el = document.createElement('button');
     el.type = 'button';
@@ -179,7 +183,9 @@ function overviewItems(v) {
     el.dataset.block = s.sec;
     el.dataset.me = '1';
     const mine = own.avatar || v.people.find(x => x.seat.id === s.id)?.a || 1;
-    el.innerHTML = `<span class="sn-stack">${img(mine)}</span><b>You${own.cat ? ` · ${esc(own.cat)}` : ''}</b>`;
+    const others = (v.blocks.get(s.sec)?.people || []).filter(x => x.seat.id !== s.id).length;
+    el.setAttribute('aria-label', others ? `You, and ${others} more ${others === 1 ? 'fan' : 'fans'} in ${s.secName || 'your block'}` : 'You');
+    el.innerHTML = `<span class="sn-stack">${img(mine)}</span><b>You${own.cat ? ` · ${esc(own.cat)}` : ''}</b>${others ? `<small class="sn-more" data-no-i18n>+${others}</small>` : ''}`;
     v.items.push({ el, x: s.x, y: s.y + (s.standing ? 3.4 : 2.9), z: s.z });
   }
 }
