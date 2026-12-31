@@ -4639,3 +4639,18 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 .ff-list .ff-none { flex: 1; padding: 8px 0 4px; font-size: 14px; line-height: 1.45; color: rgba(244, 240, 238, 0.7); white-space: normal; }
 .sn-glass.is-found { border-color: #e8501e; box-shadow: 0 0 0 3px rgba(232, 80, 30, 0.28), 0 10px 30px rgba(0, 0, 0, 0.35); }
 @media (max-width: 960px) { .show-panel.find-panel { width: auto; } }
+/* The friend's card after Find friends: at the top under the seat chip, their Instagram to DM. */
+.ff-card { position: absolute; z-index: 7; top: calc(var(--bar-b, 72px) + 14px); left: 50%; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 22px; background: rgba(20, 18, 18, 0.9); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: #fff; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); animation: num-up .22s ease-out; }
+.ff-card[hidden] { display: none; }
+.ff-card-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
+.ff-card-x svg { width: 14px; height: 14px; }
+.ff-card-top { display: flex; align-items: center; gap: 12px; padding-right: 34px; }
+.ff-card-top .ff-ring { width: 52px; height: 52px; flex: none; }
+.ff-card-top div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ff-card-top b { font: 700 16px/1.1 var(--font); }
+.ff-card-top span { font-size: 12.5px; color: rgba(244, 240, 238, 0.65); }
+.ff-card-top .ff-card-ig { color: #ffb89c; font-weight: 600; }
+.ff-card-btns { display: flex; gap: 8px; }
+.ff-card-btns .btn { flex: 1; justify-content: center; }
+.ff-card-note { margin: 0; font-size: 13px; line-height: 1.4; color: rgba(244, 240, 238, 0.7); }
+@media (max-width: 960px) { .ff-card { top: calc(max(16px, env(safe-area-inset-top, 0px)) + 104px); } }

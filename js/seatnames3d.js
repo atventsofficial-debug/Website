@@ -100,7 +100,7 @@ export function friendsFor(q = '', max = 8) {
   else if (ref) list = list.map(p => ({ p, d: Math.hypot(p.seat.x - ref.x, p.seat.y - ref.y, p.seat.z - ref.z) })).sort((a, b) => a.d - b.d).map(x => x.p);
   return {
     total: list.length,
-    list: list.slice(0, max).map(p => ({ id: p.seat.id, name: p.n, avatar: avatarSrc(p.a), color: p.color, cat: v.venue.catById?.[p.seat.cat]?.name || '', where: whereFrom(ref, p.seat, focus) })),
+    list: list.slice(0, max).map(p => ({ id: p.seat.id, name: p.n, avatar: avatarSrc(p.a), color: p.color, cat: v.venue.catById?.[p.seat.cat]?.name || '', sameCat: !!ref && p.seat.cat === ref.cat, where: whereFrom(ref, p.seat, focus) })),
   };
 }
 // The camera goes to a friend found by name, and their label stays on them until another is found.
