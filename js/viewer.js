@@ -644,7 +644,7 @@ export function bindViewer() {
     if (act === 'next') tourNext();
     if (act === 'capture') capture();
     if (act === 'numopen' || act === 'numclose') { state.tour.igOpen = false; setNumOpen(act === 'numopen'); }
-    if (act === 'dockmin') { const t = state.tour; t.dockMin = !t.dockMin; try { localStorage.setItem('atv-dock-min', t.dockMin ? '1' : '0'); } catch {} paintTour(); $('#app-side [data-tour="dockmin"]')?.focus(); }
+    if (act === 'dockopen') { const t = state.tour; t.dockOpen = !t.dockOpen; const side = $('#app-side'); side.classList.toggle('is-open', t.dockOpen); side.querySelector('.dock-toggle')?.setAttribute('aria-expanded', String(t.dockOpen)); }
     if (act === 'mini') { state.tour.mini = !state.tour.mini; paintTour(); $('#app-side [data-tour="mini"]')?.focus(); }
     if (act === 'prev') tourBack();
     if (act === 'fanclear') clearFan();
@@ -1139,6 +1139,11 @@ function bindDock() {
     // The side dock shows icons alone: a tap shows the tool's name beside it for a moment.
     const b = e.target.closest('.is-dock .dock-b');
     if (b) { b.classList.remove('is-tap'); void b.offsetWidth; b.classList.add('is-tap'); clearTimeout(b._tap); b._tap = setTimeout(() => b.classList.remove('is-tap'), 1300); }
+    // A tool picked from the corner's column closes the column, so the view is clear again.
+    if (b && state.tour?.dockOpen) {
+      state.tour.dockOpen = false;
+      setTimeout(() => { const side = $('#app-side'); if (state.tour?.dockOpen || !side.classList.contains('is-dock')) return; side.classList.remove('is-open'); side.querySelector('.dock-toggle')?.setAttribute('aria-expanded', 'false'); }, 450);
+    }
   });
 }
 
@@ -1191,24 +1196,18 @@ function paintTour() {
       <span class="th-step">${mini ? `<b>${esc(where)}</b>` : ''}</span>
       <button class="th-btn th-min" type="button" data-tour="mini" aria-expanded="${!mini}" aria-label="${mini ? 'Show the panel' : 'Minimise the panel'}" title="${mini ? 'Show the panel' : 'Minimise the panel'}">${icon('i-down')}</button>
     </div>`;
-  // On a phone, in the seat: the tools stand in a dock down the left edge, like a Mac's, and the
-  // live chat takes the foot of the screen. The seat itself is named in the chip at the top
-  // (paintSeatChip), whose tap opens the seat position choices.
+  // On a phone, in the seat: the live chat takes the foot of the screen from the left, and the
+  // tools wait in one round glass button in the corner right of it. A tap opens them upward in a
+  // glass column (icons only, the open ones in a coral circle); another tap, or a tool, closes
+  // it. The seat itself is named in the chip at the top (paintSeatChip).
   const side = $('#app-side'), phoneDock = !WIDE?.matches && step === 3 && !t.fan && !t.fanBlock && !t.picking;
   side.classList.toggle('is-dock', phoneDock);
   $('#stage')?.classList.toggle('has-dock', phoneDock);
-  // The dock can be tucked away to a small tab on the left edge, so the view is clear; the
-  // choice is kept for the next visit.
-  if (t.dockMin === undefined) { try { t.dockMin = localStorage.getItem('atv-dock-min') === '1'; } catch { t.dockMin = false; } }
-  const tucked = phoneDock && t.dockMin;
-  side.classList.toggle('is-dock-min', tucked);
-  $('#stage')?.classList.toggle('dock-min', tucked);
+  side.classList.toggle('is-open', phoneDock && !!t.dockOpen);
   if (phoneDock) {
     side.classList.remove('is-mini');
-    side.innerHTML = tucked
-      ? `<button class="dock-tab" type="button" data-tour="dockmin" aria-expanded="false" aria-label="Show the seat tools">${icon('i-down')}</button>`
-      : dock([...SEAT_TOOLS, '|', ...(s.standing ? [] : ['numopen']), 'again'], p)
-        + `<button class="dock-min-b" type="button" data-tour="dockmin" aria-expanded="true" aria-label="Hide the seat tools">${icon('i-down')}</button>`;
+    side.innerHTML = dock([...SEAT_TOOLS, '|', ...(s.standing ? [] : ['numopen']), 'again'], p)
+      + `<button class="dock-toggle" type="button" data-tour="dockopen" aria-expanded="${!!t.dockOpen}" aria-label="Seat tools">${icon('i-tools')}${icon('i-x')}<i class="dock-on" aria-hidden="true"></i></button>`;
     syncDock();
     renderCats();
     state.scene?.setMine(markedIds());
