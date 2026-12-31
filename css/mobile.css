@@ -611,3 +611,5 @@
 .sn-ig-in { display: flex; align-items: center; gap: 8px; }
 .sn-ig-logo { flex: none; width: 17px; height: 17px; color: rgba(244, 240, 238, 0.7); }
 .sn-ig small { margin: 0; padding: 0 4px; font-size: 12px; }
+/* The small live chat in the right corner on a phone in the seat. */
+@media (max-width: 960px) { .stage.has-dock .live-chat.is-mini { align-items: flex-end; width: auto; } }

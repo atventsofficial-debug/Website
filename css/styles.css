@@ -4689,3 +4689,11 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 .fan-card.is-sheet .btn-coral[data-fancard="dm"] { background: var(--coral); }
 #app-side .dock-toggle .dm-badge { top: -3px; right: -3px; }
 @media (max-width: 960px) { .show-panel.dm-panel { width: auto; max-height: 72vh; } }
+/* The live chat small (js/chat.js paintPill): only its glass pill, the fans in the room beside it. */
+.live-chat.is-mini { align-items: flex-start; }
+.live-chat.is-mini > :not(.lc-pill) { display: none !important; }
+.lc-pill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: rgba(18, 16, 16, 0.6); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%); color: #fff; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }
+.lc-pill i { width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.3); }
+.lc-pill b { font: 700 12px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; }
+.lc-pill span { font: 600 12px/1 var(--font); color: rgba(255, 255, 255, 0.72); }
+.lc-pill:active { transform: scale(.97); }
