@@ -1129,9 +1129,9 @@ function paintPlusList(venue) {
   }
   // The lead under the price: the show round a concert, the match round a match.
   const lead = card.querySelector('.pl-lead')?.firstChild;
-  if (lead?.nodeType === 3) lead.textContent = kind === 'concert' ? 'The view from your seat, and the show around it. Have a seat pass? Upgrade for '
-    : kind === 'sport' ? 'The view from your seat, and the match around it. Have a seat pass? Upgrade for '
-      : 'The view from your seat, from your own eye height, and the way in. Have a seat pass? Upgrade for ';
+  if (lead?.nodeType === 3) lead.textContent = kind === 'concert' ? 'Your own seat in 3D at one event, and the show around it. Pay once, it stays yours.'
+    : kind === 'sport' ? 'Your own seat in 3D at one event, and the match around it. Pay once, it stays yours.'
+      : 'Your own seat in 3D, from your own eye height, and the way in. Pay once, it stays yours.';
   if (set) { set.dataset.line = 'setlist'; set.hidden = kind !== 'concert'; if (set.hidden) delete set.dataset.peek; else set.dataset.peek = 'setlist'; }
   const n = [...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length, more = card.querySelector('.pl-more span');
   if (more && !card.classList.contains('is-open')) more.textContent = `See what you get · ${n} features`;

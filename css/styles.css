@@ -4603,3 +4603,7 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 @media (min-width: 901px) {
   .pl-cards.is-one .pl-gets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
 }
+
+/* One pass on sale (31 Dec 2026, Organoo): a tool the fan cannot open is not shown at all,
+   rather than shown with a lock. */
+.sq.is-locked, .dock-b.is-locked { display: none !important; }
