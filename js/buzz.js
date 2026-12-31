@@ -100,7 +100,10 @@ function audio() {
     return ac;
   } catch { return null; }
 }
-for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, audio, { capture: true, passive: true });
+// A later click only wakes a context that is already there: making one costs a phone a quarter
+// of a second (it froze the first drag in the 3D), and the popup's own click makes it (showBuzz).
+const wake = () => { if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); };
+for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
 
 function chime() {
   if (muted) return;

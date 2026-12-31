@@ -374,6 +374,8 @@ export class SeatScene {
     this.renderer.domElement.remove();
     if (this.solo) { this.solo.r.dispose(); this.solo.r.forceContextLoss(); this.solo.r.domElement.remove(); this.solo = null; }
     this.labelRenderer.domElement.remove();
+    this.overlay?.drop?.();
+    this.overlay = null;
   }
 
   resize() {
@@ -381,6 +383,8 @@ export class SeatScene {
     const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.labelRenderer.setSize(w, h);
+    this._box = null;
+    if (this.overlay) this.overlay.dirty = true;
     this.labels?.forEach(l => { l.userData.box = null; });
     if (this.tagView) this.tagView.ok = false;
     this.composer?.setSize(w, h);
@@ -1097,6 +1101,19 @@ export class SeatScene {
     last.ok = measured;
   }
 
+  // Page elements over the 3D (names on seats, js/seatnames3d.js), placed from projected
+  // points here in the render loop, and only when the camera has moved since the last pass
+  // or the overlay asks (`dirty`). `overlay.place(camera, width, height)` moves them.
+  _placeOverlay() {
+    const cam = this.camera, o = this.overlay, last = this._ovView ||= { m: new THREE.Matrix4(), p: new THREE.Matrix4() };
+    if (!o.dirty && last.m.equals(cam.matrixWorld) && last.p.equals(cam.projectionMatrix)) return;
+    o.dirty = false;
+    last.m.copy(cam.matrixWorld);
+    last.p.copy(cam.projectionMatrix);
+    const { width, height } = this.labelRenderer.getSize();
+    o.place(cam, width, height);
+  }
+
   resetView() {
     if (this.mode !== 'overview' || !this.scene) return;
     const o = this.venue.overview;
@@ -1138,8 +1155,12 @@ export class SeatScene {
   _bindPointer() {
     const el = this.renderer.domElement;
     let down = null, drag = null;
+    // The canvas's box, read once and again only after a resize or a scroll: reading it on each
+    // move, after the names over the 3D moved, made the browser lay the page out every time.
+    const box = () => this._box ||= el.getBoundingClientRect();
+    addEventListener('scroll', () => { this._box = null; }, { capture: true, passive: true });
     const ndcOf = e => {
-      const r = el.getBoundingClientRect();
+      const r = box();
       return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     };
     const pick = e => this.pickSeat(ndcOf(e));
@@ -1156,7 +1177,8 @@ export class SeatScene {
         this.look.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * k, -1.9, 1.9);
         this.look.pitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * k, -0.7, 0.55);
       }
-      if (e.pointerType === 'touch' || this.anim) return;
+      // No hover while a button is held: that is a drag, and picking on each move only slowed it.
+      if (e.pointerType === 'touch' || this.anim || e.buttons) return;
       this._lastMove = e;
       if (this._hoverQueued) return;
       this._hoverQueued = true;
@@ -2023,6 +2045,7 @@ export class SeatScene {
       this.labelRenderer.render(this.scene, this.camera);
       if (this.mode === 'overview') this._declutter();
     }
+    if (this.overlay) this._placeOverlay();
     if (!this.shown) { this.shown = true; this.container.classList.add('scene-ready'); }
     this._watchPerf(dt, gap);
   }

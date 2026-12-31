@@ -27,6 +27,8 @@ import { looksFor } from './looks.js';
 import { matchSeat, ticketLabel, cleanTicket, parseLabel } from './ticket.js';
 import { forgetTeam } from './team.js';
 import { showBuzz, hideBuzz } from './buzz.js';
+import { paintSeatName, seatNameChoice } from './seatnameform.js';
+import { avatarSrc } from './seatname.js';
 import { $, $$, esc, icon, state, QUALITY, entranceTicket, share, copyText, bindSubscribe, toast, pageToTop, countdownHtml, tickCountdowns, spotStats } from './ui.js';
 
 const DAY = 864e5;
@@ -1053,6 +1055,13 @@ function paintWho(form) {
     <button class="link uf-change" type="button" id="uf-change">Change</button>` : '';
 }
 
+// The "Show my name on my seat" row (js/seatnameform.js): the first word of Full name, live,
+// with the avatar and the category chosen. Not for an upgrade: the seat pass keeps its own.
+function paintName(form) {
+  const e = eventMeta(form.eventId.value), opt = form.cat.value ? form.cat.selectedOptions[0] : null;
+  paintSeatName(form, { event: e?.title || '', cat: opt ? opt.textContent : '', hidden: !!unlock.upgrade });
+}
+
 // What is still to fill in, in the form's order. A row or seat counts once its section is
 // chosen (they are greyed out before), and the name and email as one when they sit behind
 // the sign-in buttons.
@@ -1088,6 +1097,7 @@ const boxOf = (form, k) => (k === 'who' ? $('#uf-sso') : k === 'consent' ? form.
 // Continue greys out until nothing is missing; a field marked as missing loses the mark
 // once it is filled, and the "still to fill in" line goes once nothing is.
 function ready(form) {
+  paintName(form);
   const left = missing(form);
   $('#pay-start').setAttribute('aria-disabled', left.length ? 'true' : 'false');
   for (const k of Object.keys(MISSING)) {
@@ -1228,7 +1238,7 @@ function checkForm(form) {
   // The seat as typed from the ticket: the pass, the tour and the email name it so. An upgrade
   // keeps the seat pass's own.
   const ticket = up ? up.ticket || '' : ticketText(form);
-  return { ...data, ...(ticket ? { ticket } : {}), plan: up ? 'plus' : unlock.plan, ...(up ? { upgrade: up.id, upgradeToken: up.token || '' } : {}) };
+  return { ...data, ...(ticket ? { ticket } : {}), plan: up ? 'plus' : unlock.plan, ...(up ? { upgrade: up.id, upgradeToken: up.token || '' } : { seatName: seatNameChoice() }) };
 }
 
 function startPayment(form) {
@@ -1340,7 +1350,7 @@ async function teamOpen(form, btn) {
   btn.disabled = true;
   err.hidden = true;
   try {
-    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name });
+    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name, ...(data.seatName ? { seatName: data.seatName } : {}) });
     const held = holdPass(p);
     // In the popup over the 3D: straight into the seat, nothing in between.
     if (buy.id && held.eventId === buy.id) buyDone(held);
@@ -1407,7 +1417,7 @@ async function chooseWay(form, method, btn) {
   err.hidden = true;
   let leaving = false;   // the buttons stay off while the next screen loads
   try {
-    const p = await state.store.pay({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name, email: data.email, consent: true, method, plan: data.plan, expect: orderFee(data), ...(data.upgrade ? { upgrade: data.upgrade, upgradeToken: data.upgradeToken } : {}) });
+    const p = await state.store.pay({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name, email: data.email, consent: true, method, plan: data.plan, expect: orderFee(data), ...(data.seatName ? { seatName: data.seatName } : {}), ...(data.upgrade ? { upgrade: data.upgrade, upgradeToken: data.upgradeToken } : {}) });
     // A promo slot may now be held for this order: the slots claimed go up for everyone.
     promoChanged();
     if (state.store.live) {
@@ -1761,6 +1771,7 @@ function bindUnlock(form) {
   form.row.addEventListener('input', () => seatNote(form));
   form.num.addEventListener('input', () => seatNote(form));
   form.addEventListener('input', () => ready(form));
+  form.addEventListener('seatname', () => paintName(form));
   form.addEventListener('click', ev => {
     const sso = ev.target.closest('[data-sso]');
     if (sso) { signInWith(form, sso); return; }
@@ -2078,7 +2089,7 @@ async function buyFree(form) {
   unlock.data = data;
   btn.setAttribute('aria-disabled', 'true');
   try {
-    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name });
+    const p = await state.store.teamPass({ eventId: data.eventId, cat: data.cat, seat: data.seat, ticket: data.ticket || '', name: data.name, ...(data.seatName ? { seatName: data.seatName } : {}) });
     buyDone(holdPass(p));
   } catch (e) {
     const err = $('#unlock-error');
@@ -2127,6 +2138,7 @@ function passCard(p, { actions = true } = {}) {
         <div><dt>${seats.length > 1 ? 'Seats' : 'Seat'}</dt><dd>${p.ticket ? esc(p.ticket) : seats.length ? seats.map(s => esc(seatText(s))).join(', ') : 'Not given'}</dd></div>
         ${p.route === 'paid' || p.route === 'outside' ? `<div><dt>Access</dt><dd>${formatFee(Number.isInteger(p.amount) ? p.amount : feeOf(p.plan, !!p.base))}, paid</dd></div>` : ''}
       </dl>
+      ${actions && p.status === 'confirmed' && !ended && !p.base && p.seat ? seatNameRow(p) : ''}
       ${actions ? `<div class="row-btns">
         ${p.status === 'rejected' ? `${ended ? '' : `<a class="btn btn-coral btn-sm" href="#unlock-${p.eventId}">Unlock again</a>`}<a class="btn btn-line btn-sm" href="#contact">Write to us</a>`
           : p.status === 'confirmed' ? `<a class="btn btn-coral btn-sm" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a>${p.seat ? `<button class="btn btn-line btn-sm" type="button" data-story-pass="${esc(p.id)}">${icon('i-share')}Story</button>` : ''}${!ended && upgradable(p.eventId)?.id === p.id ? `<a class="btn btn-line btn-sm pass-up" href="#upgrade-${esc(p.id)}">${icon('i-eye')}<span class="pass-up-t">Upgrade to Plus</span><b class="pass-up-fee">${formatFee(UPGRADE_FEE)}</b></a>` : ''}`
@@ -2136,6 +2148,53 @@ function passCard(p, { actions = true } = {}) {
 ` : ''}
     </div>
   </article>`;
+}
+
+// The name on the pass's seat (worker/seatnames.mjs), with a switch: filled once the store
+// says how it is (fillSeatNames), and kept for the visit so a repaint does not ask again.
+const seatNames = new Map();
+const seatNameRow = p => `<div class="pass-sn" data-sn-pass="${esc(p.id)}" hidden>
+        <img alt="" width="30" height="30" decoding="async">
+        <span class="pass-sn-t"><b>Name on my seat</b><small></small></span>
+        <label class="sn-switch"><input type="checkbox" data-sn-toggle aria-label="Show my name on my seat"><i aria-hidden="true"></i></label>
+      </div>`;
+function paintSeatNameRow(row, r) {
+  row.hidden = false;
+  row.querySelector('img').src = avatarSrc(r.avatar);
+  row.querySelector('small').textContent = r.visible ? `${r.name} · ${r.cat}` : 'Hidden. Only you see your seat.';
+  row.querySelector('small').toggleAttribute('data-no-i18n', !!r.visible);
+  row.querySelector('input').checked = !!r.visible;
+}
+function fillSeatNames(root) {
+  if (typeof state.store?.seatName !== 'function') return;
+  root.querySelectorAll('[data-sn-pass]').forEach(row => {
+    const p = passes.get(row.dataset.snPass);
+    if (!p || (state.store.live && !p.token)) return;
+    const cat = getEvent(p.eventId)?.catById[p.cat]?.name || p.cat;
+    const known = seatNames.get(p.id);
+    if (known) { paintSeatNameRow(row, { ...known, cat }); return; }
+    state.store.seatName(p).then(r => {
+      if (!r) return;
+      seatNames.set(p.id, r);
+      if (row.isConnected) paintSeatNameRow(row, { ...r, cat });
+    }).catch(() => {});
+  });
+}
+async function toggleSeatName(input) {
+  const row = input.closest('[data-sn-pass]'), p = passes.get(row?.dataset.snPass);
+  if (!p) return;
+  const on = input.checked, cat = getEvent(p.eventId)?.catById[p.cat]?.name || p.cat;
+  input.disabled = true;
+  try {
+    const r = await state.store.seatName(p, { visible: on });
+    seatNames.set(p.id, r);
+    paintSeatNameRow(row, { ...r, cat });
+    toast(r.visible ? 'Your name is on your seat.' : 'Your name is off your seat.');
+    import('./seatnames3d.js').then(m => m.forgetNames(p.eventId)).catch(() => {});
+  } catch {
+    input.checked = !on;
+    toast('Your name could not be changed. Please try again.');
+  } finally { input.disabled = false; }
 }
 
 // A paid pass open on two other devices: the code goes to the buyer's email, and the code
@@ -2331,6 +2390,7 @@ export function renderPasses({ check = false, after = false } = {}) {
     ? `<div class="pass-grid${after ? ' is-arriving' : ''}">${list.map(p => passCard(p)).join('')}</div>`
     : m && freeOn() ? freePick()
     : `<div class="empty-state"><h3>No 3D passes yet.</h3><p>Pick your event and your seat, pay ${formatFee()}, and the view from your seat opens here.</p><div class="row-btns"><a class="btn btn-coral" href="#unlock">Unlock my seat view ${icon('i-arrow')}</a><a class="btn btn-line" href="#concerts">Find an event</a></div></div>`;
+  fillSeatNames($('#passes-body'));
   // Ask the server how each check is going, once per visit to the page.
   if (check) list.forEach(p => refresh(p));
 }
@@ -2338,6 +2398,10 @@ export function renderPasses({ check = false, after = false } = {}) {
 // Pass buttons work wherever a pass card is drawn: copy its link, make its story video, or
 // take it off this device.
 export function bindPassButtons() {
+  document.addEventListener('change', ev => {
+    const sw = ev.target.closest?.('[data-sn-toggle]');
+    if (sw) toggleSeatName(sw);
+  });
   document.addEventListener('submit', async ev => {
     const form = ev.target.closest('[data-otp-pass]');
     if (!form) return;

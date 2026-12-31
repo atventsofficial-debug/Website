@@ -349,6 +349,7 @@ function seatView(ctx, lt, look, kit, seat) {
 
   tape(ctx, H * 0.19, -0.06, AMBER, INK, look.catLine, lt / 8, inn(lt, 520, 420), 56, 22);
   if (look.countRun) tape(ctx, H * 0.715, 0.035, INK, PAPER, look.countRun, -lt / 10, inn(lt, 760, 420), 56, 22);
+  if (look.me) signed(ctx, H * 0.3, look.me, look.mates, inn(lt, 640, 420), kit.accent);
 
   const cells = look.cells, gap = 40;
   ctx.font = `900 100px ${EXP}`;
@@ -456,6 +457,31 @@ function fitSize(ctx, lines, weight, maxW, max) {
   ctx.font = `${weight} 100px ${EXP}`;
   const w = Math.max(1, ...lines.map(l => ctx.measureText(l).width));
   return Math.max(18, Math.min(max, Math.floor(100 * maxW / w)));
+}
+
+// The fan's own name on their seat (js/seatname.js), "Agus · CAT 3", and the friends near
+// them: a dark glass pill with a dot in the show's colour, as the 3D view labels a seat.
+function signed(ctx, y, me, mates, k, accent) {
+  if (k <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, k);
+  ctx.translate(0, (1 - k) * 18);
+  ctx.textAlign = 'left';
+  ctx.font = `700 30px ${EXP}`;
+  const w1 = Math.min(W - 200, ctx.measureText(me).width);
+  ctx.font = `600 19px ${MONO}`;
+  const w2 = mates ? Math.min(W - 200, ctx.measureText(mates).width) : 0;
+  const pw = Math.max(w1, w2) + 92, ph = mates ? 104 : 72, x = (W - pw) / 2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y - ph / 2, pw, ph, 28); else ctx.rect(x, y - ph / 2, pw, ph);
+  ctx.fillStyle = 'rgba(14, 13, 15, 0.78)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + 34, y - (mates ? 16 : 0), 9, 0, Math.PI * 2);
+  ctx.fillStyle = accent; ctx.shadowColor = accent; ctx.shadowBlur = 16; ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = PAPER; ctx.font = `700 30px ${EXP}`;
+  ctx.fillText(me, x + 58, y - (mates ? 16 : 0) + 11, W - 200);
+  if (mates) { ctx.font = `600 19px ${MONO}`; ctx.fillStyle = 'rgba(246, 242, 238, 0.7)'; ctx.fillText(mates, x + 58, y + 30, W - 200); }
+  ctx.restore();
 }
 
 // Small wide type, letter-spaced, squeezed to fit if it must.
@@ -670,7 +696,7 @@ export function countdownText(ms, now = Date.now()) {
 }
 
 // What the frames say, worked out once: the promoter's details, the act, and the fan's seat.
-export function lookOf({ e, place, when, seat, cat, metres, artist, ticket = null, words = null, now = Date.now() }) {
+export function lookOf({ e, place, when, seat, cat, metres, artist, ticket = null, words = null, signed: sn = null, now = Date.now() }) {
   const d = new Date(when.ms), ok = Number.isFinite(when.ms);
   const pad = n => String(n).padStart(2, '0');
   const title = (e.title || '').toUpperCase(), sub = (e.subtitle || '').toUpperCase();
@@ -694,6 +720,8 @@ export function lookOf({ e, place, when, seat, cat, metres, artist, ticket = nul
     host: e.host && e.host !== 'TBA' ? e.host.toUpperCase() : '',
     cells,
     countRun: [countdownText(when.ms, now), title].filter(Boolean).join('  ·  '),
+    // "Agus · CAT 3" and "with Sekar + Dimas", only when the fan's name is on their seat.
+    me: sn?.me || '', mates: sn?.mates || '',
     catLine: [cat?.name ? cat.name.toUpperCase() : '', metres ? `${metres} M TO THE STAGE` : ''].filter(Boolean).join('  ·  '),
     cache: {},
   };

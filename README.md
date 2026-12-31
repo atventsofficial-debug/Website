@@ -100,6 +100,8 @@ The pin among the viewer's tools opens Getting there (`js/access.js`, painted by
 
 Each show's stage (`js/stagekit.js`) has the production round it: subs along the deck and front fills on its lip, flown subs and out-fills beside the main hangs, the photo pit with security in it behind the barricade, a camera crane, production wings, monitor world and road cases, and a covered front-of-house control position with its desks, racks and a camera riser. On top each show has its own look (`LOOKS`, by event id): angled LED wings, an LED arch, LED pillars, stepped LED risers, lighting pods with video on the deck's fascia, warm blinder columns, or a halo. Every rig also has open scaff wings, rows of moving heads and floor fixtures, wedges and amp stacks, and haze once the show is on. These are illustrations, not the tour's own drawings.
 
+At a stadium concert (GBK, JIS, Stadion Madya) the whole field is under the floor covering, out to the foot of the stands, so no grass or running track shows from above or from a seat: each stadium lays its own ground in the deck's material (`fieldCover` in `js/venues3d.js`) instead of drawing the grass, track and lines. A match keeps its pitch and track.
+
 The stage's fine dressing (haze, the rig's heads, the crane, the pit's security, backline) is drawn at the top quality only (`SeatScene.detail`), so phones and devices that step down skip it.
 
 ## December 2026 promo
@@ -130,6 +132,18 @@ Fans with a paid 3D pass for the same concert can find each other before the sho
 - Other fans see only the seat, the category, the name typed and the Instagram username: never the email, the name on the order or the order id.
 
 The server side is `GET/PUT/DELETE /api/passes/<id>/fans` in `worker/index.mjs` (the pass key in `x-pass-token`; the order must be paid, by the order book or Midtrans) and the `fans` table in D1 (`worker/fans.mjs`, made on first use). The rules for a profile are `checkFan` in `js/fanrules.js`, the same in the browser and the Worker. A month after the show the concert's rows are deleted the next time anyone asks, as the privacy policy says. In demo mode (no Worker) the profiles stay in the browser.
+
+## Name on your seat
+
+A fan can put their first name on their seat, for the other fans at the same concert to see in the 3D. It is not a list of names to search (a crowd search is what other ticket sites do); it lives on the map.
+
+- **At checkout** (`#sn-row` in `index.html`, `js/seatnameform.js`): one row under Full name, *Show my name on my seat*, on by default. There is no second name field: the pill shows the first word of Full name (14 characters at most, `firstNameOf` in `js/seatname.js`), the category, and an avatar. The avatar comes from a hash of the email until the fan taps the pill and picks one of ten illustrated ones (`assets/avatars/a1.webp` to `a10.webp`, 192 px, about 6 KB each). Upgrades keep the seat pass's own name.
+- **The order book**: the choice waits in `seat_name_asks` and becomes a row of `seat_names` (order id, event, block, seat, name, avatar, visible, created) only once the order is paid (`settle()` and team passes, `worker/seatnames.mjs`). The name is taken from the order on the server, so the page cannot send another one. Both tables are new and made on first use; nothing else in D1 changes.
+- **`GET /api/seat-names?event=<id>`**: the visible names, newest first, as `{ n, a, b, c, s }` (first name, avatar, block, category, seat) with totals per block. Never an email, full name or order id. Cached 60 s at the edge; a change from My Passes drops the cache. Names are cleaned to letters, digits, spaces and `. - ' @` on the way in and escaped on the way out.
+- **My Passes**: each paid pass has a switch, *Name on my seat* (`GET/PUT /api/passes/<id>/seat-name` with the pass key). Off takes the name out of the API at once; on puts it back.
+- **The 3D** (`js/seatnames3d.js`, a 4 KB chunk asked for only once the 3D is open): over the venue, one white pin per block with names (two avatars and +N, ten blocks at most) and an orange *You · CAT 3* pin with a pulsing dot over the fan's own seat. A tap flies to the block and opens a sheet: *N fans here*, a round search button, NEAR YOU (the four nearest, with "↑ 2 rows" or "← 5 seats" worked out from the seats, else the block) and who just joined. A tap on an avatar turns the camera to that seat. From a seat, dark glass labels float over up to six fans ahead, each with a thin line to a dot in their category's colour; the *N FRIENDS* button on the left shows or hides them.
+- **Light**: at most 12 page elements over the canvas, made once per change of mode and moved by the scene's own render loop (`SeatScene._placeOverlay`) only when the camera has moved, with whole-pixel transforms and their size read once (no layout per frame). Avatars load when first on screen.
+- **The story** (`js/story.js`, `js/trailer.js`): while the name is on, the seat part of the film carries "Agus · CAT 3" and, when friends signed seats nearby, "with Sekar + Dimas".
 
 ## Live chat
 
@@ -298,7 +312,7 @@ Add `?quality=low|medium|high` to force a render quality, and `?src=<campaign>` 
 
 ## API
 
-The Worker's routes are listed at the top of `worker/index.mjs` (payments, pass status, seat mates, devices, the team). Errors are `{ error, field? }` with a 4xx status.
+The Worker's routes are listed at the top of `worker/index.mjs` (payments, pass status, seat mates, names on seats, devices, the team). Errors are `{ error, field? }` with a 4xx status.
 
 ## Structure
 
@@ -331,6 +345,7 @@ js/                     front end, plain ES modules
   events.js             concerts and demo venues: dates, categories, prices, branding
   layouts.js            venue templates: seat positions and categories
   venues3d.js, scene3d.js   3D venues, lighting, picking, camera moves
+  seatname.js, seatnameform.js, seatnames3d.js   name on your seat: rules, checkout row, pins and labels in the 3D
   stagekit.js               the production round each show's stage, and its look
   media.js              cover images: a concert's own artwork, otherwise its venue's render
   when.js               the venue's clock in the fan's time zone
@@ -394,6 +409,7 @@ npm test
 No database needed: the Worker's tests play D1 with SQLite in memory, and Midtrans and Resend with stand-ins.
 
 - Venues: unique seat ids and known categories everywhere, every concert linked to tiket.com with every category priced, demos for every layout, seat counts, the home hero's seat on each concert's centre line.
+- Names on seats (`seatnames.test.mjs`): first names and avatars; a name written only once paid, never for an upgrade or when switched off; the API without emails, surnames or order ids, cached, cleaned of HTML and emoji; the switch in My Passes, its origin and pass-key checks; unpaid passes refused; the orders table untouched.
 - Time zones: the venue's clock read from Jakarta, Singapore and London, daylight saving, shows without times, times after midnight.
 - Payments (`pay.test.mjs`, Midtrans and Resend played by stand-ins, D1 by SQLite in memory): off until the key is set; `MIDTRANS_METHODS`; the client key, never a Sandbox one in production; the card's Snap order (card form only) and every other way's Core API charge at the fee whatever the browser sends, open for an hour, with the notification address, and what the page gets to pay with; ways switched off or unknown; a channel Midtrans refuses (409) and answers the page cannot safely show (502); closing an order for another way, an order paid before it could close, an order Midtrans would not close, and who may close one; the same field errors as the page; concerts that are over; origin, JSON and size rules; rate limits; Snap errors logged without the key; settled, pending, challenged, failed and refunded payments; wrong amounts; unpaid orders closing; forged, swapped and old-key pass keys; notifications refused without Midtrans' signature (the signature key's or the server key's) and checked again with Midtrans; keys from the newer Access keys page, with a '~'; the pass email sent once, from the notification or the page, with a link that opens that pass, the concert's poster, the way it was paid and the buyer's name escaped; a failed email tried again; payments working without the order book or the email key; the way back from Midtrans; the Worker's seat list equal to every venue's seats.
 

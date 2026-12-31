@@ -504,11 +504,22 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
               <label class="uf-field uf-half">Full name<input name="name" required autocomplete="name" maxlength="80" placeholder="As on your ticket"></label>
               <label class="uf-field uf-half">Email<input name="email" type="email" required autocomplete="email" maxlength="160" placeholder="you@example.com"></label>
             </div>
+            <div class="sn-row" id="sn-row">
+              <div class="sn-top">
+                <span class="sn-text"><b id="sn-title">Show my name on my seat</b><small id="sn-sub">Friends at the show see it in the 3D:</small></span>
+                <label class="sn-switch"><input type="checkbox" id="sn-on" checked aria-labelledby="sn-title"><i aria-hidden="true"></i></label>
+              </div>
+              <div class="sn-prev" id="sn-prev">
+                <button class="sn-pill" type="button" id="sn-pill" aria-haspopup="true" aria-expanded="false" aria-label="Choose your avatar"><img class="sn-av" id="sn-av" alt="" width="28" height="28" decoding="async"><b id="sn-name" data-no-i18n>Your name</b><span id="sn-cat"></span><svg class="sn-edit" aria-hidden="true"><use href="#i-down"/></svg></button>
+              </div>
+              <div class="sn-pick" id="sn-pick" role="group" aria-label="Avatars" hidden></div>
+            </div>
           </div>
           <label class="check"><input type="checkbox" name="consent" required><span>I understand the 3D is an illustration, and I agree to the <a class="u" href="#terms">terms</a> and the <a class="u" href="#privacy">privacy policy</a>.</span></label>
           <p class="form-error" id="unlock-error" role="alert" hidden></p>
           <p class="fine pay-test" id="pay-test" hidden>Test mode: this payment goes to the Midtrans Sandbox, and nothing is charged.</p>
           <button class="btn btn-coral btn-block" type="submit" id="pay-start" aria-disabled="true">Continue to payment<svg><use href="#i-arrow"/></svg></button>
+          <p class="fine sn-fine" id="sn-fine">Only the first name shows. Switch it off any time in My Passes.</p>
           <p class="fine pay-keep">Your pass is saved for good: the seat view and your story still open after the show.</p>
           <p class="fine">No ticket yet? Each event page links to its official seller. The 3D view does not include an event ticket.</p>
         </form>

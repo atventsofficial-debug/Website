@@ -31,6 +31,19 @@ const out = icon('i-out');
 // is tried again next time.
 let scene3d = null;
 export const loadScene3d = () => (scene3d ||= import('./scene3d.js').catch(err => { scene3d = null; throw err; }));
+// Names fans put on their seats (js/seatnames3d.js): a small chunk, asked for once the 3D is open.
+let names = null;
+function startNames(venue) {
+  if (venue.meta.demo) return;
+  import('./seatnames3d.js').then(m => {
+    names = m;
+    if (state.venue !== venue || !state.scene?.venue) return;
+    m.openNames(state.scene, {
+      eventId: venue.eventId, title: venue.meta.title, store: state.store, stage: $('#stage'),
+      own: () => { const s = ownSeat(); return s ? { seat: s, cat: venue.catById[s.cat]?.name || '' } : null; },
+    });
+  }).catch(() => {});
+}
 
 const seatOf = id => { const v = state.venue, i = v?.seatById.get(id); return i === undefined ? null : v.seats[i]; };
 const pass = () => (state.venue && !state.venue.meta.demo ? activePass(state.venue.eventId) : null);
@@ -301,6 +314,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   paintViewer();
   setMode('overview');
   loading.classList.add('gone');
+  startNames(venue);
   if (state.tour) { startTour(); arriveTour(); }
   showShared();
   paintCompare();
@@ -325,6 +339,7 @@ export function closeViewer() {
   closeFanCard();
   paintFocus();
   import('./capture.js').then(m => m.stopCapture());
+  names?.closeNames();
   tagKey = '';
   if (!state.scene) return;
   state.scene.dispose();
@@ -456,6 +471,7 @@ function setMode(mode, seat) {
   // Zoom above the venue too, not only in the seat: hidden only while the camera travels.
   $('#zoom').hidden = mode !== 'seat' && mode !== 'overview';
   showModeFor(mode);
+  names?.namesMode(mode, seat);
   syncPack();
   paintAccess({ tourSeat });
   if (mode === 'overview' && onOverview) { const go = onOverview; onOverview = null; go(); }
@@ -559,6 +575,11 @@ function fillSeatCard(seat) {
     <button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${esc(cmpLabel(seat))}</button>`;
 }
 
+// The stage's box for the tooltip, kept until a resize or scroll (read after writing the
+// tooltip, it laid the page out on each hover).
+let stageBox = null;
+for (const e of ['resize', 'scroll']) addEventListener(e, () => { stageBox = null; }, { capture: true, passive: true });
+
 function showTooltip(seat, ev) {
   const tt = $('#tooltip');
   if (!seat || !ev || state.peek) { tt.hidden = true; return; }
@@ -569,8 +590,8 @@ function showTooltip(seat, ev) {
     : seat.cat !== tp.cat ? ' · not your category'
       : state.tour.step === 1 ? ' · your category, tap to open'
         : seat.id === tourSeat()?.id ? ' · your seat, tap to sit' : ' · not your seat';
+  const r = stageBox ||= $('#stage').getBoundingClientRect();
   tt.innerHTML = `<b>${esc(seat.secName)} · ${esc(rowSeat(seat))}</b> <span>${esc(cat.name)}${state.tour ? '' : ` · ${esc(priceText(cat))}`}${note}</span>`;
-  const r = $('#stage').getBoundingClientRect();
   tt.style.left = `${Math.min(ev.clientX - r.left, r.width - 280)}px`;
   tt.style.top = `${ev.clientY - r.top}px`;
   tt.hidden = false;
