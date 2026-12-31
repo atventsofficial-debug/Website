@@ -1160,7 +1160,6 @@ function paintSeatChip(p, s, cat) {
   const text = parts.filter(Boolean).join(' · ');
   const label = chip.querySelector('.seat-chip-t');
   if (label && label.textContent !== text) label.textContent = text;
-  chip.style.setProperty('--cc', cat?.color || '#e8501e');
   chip.setAttribute('aria-label', `${id ? 'Kursimu' : 'Your seat'}: ${text}`);
 }
 
