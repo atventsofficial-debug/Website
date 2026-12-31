@@ -51,14 +51,14 @@ let calls, paid, snapFails, mails, mailFails, chargeAnswer, cancelCode;
 const API = 'https://api.sandbox.midtrans.com';
 function chargeOk(b) {
   const tid = 'a1b2c3d4-0000-4000-8000-123456789abc';
-  const base = { status_code: '201', status_message: 'Success', transaction_id: tid, order_id: b.transaction_details.order_id, gross_amount: '25000.00', currency: 'IDR', payment_type: b.payment_type, transaction_status: 'pending' };
+  const base = { status_code: '201', status_message: 'Success', transaction_id: tid, order_id: b.transaction_details.order_id, gross_amount: '35000.00', currency: 'IDR', payment_type: b.payment_type, transaction_status: 'pending' };
   const qr = kind => ({ name: 'generate-qr-code', method: 'GET', url: `${API}/v2/${kind}/${tid}/qr-code` });
   switch (b.payment_type) {
     case 'bank_transfer': return { ...base, va_numbers: [{ bank: b.bank_transfer.bank, va_number: '12345678901' }] };
     case 'permata': return { ...base, permata_va_number: '8562000011112222' };
     case 'echannel': return { ...base, biller_code: '70012', bill_key: '990011223344' };
     case 'qris': return { ...base, actions: [qr('qris')] };
-    case 'gopay': return { ...base, actions: [qr('gopay'), { name: 'deeplink-redirect', method: 'GET', url: `gojek://gopay/merchanttransfer?tref=${tid}&amount=25000` }] };
+    case 'gopay': return { ...base, actions: [qr('gopay'), { name: 'deeplink-redirect', method: 'GET', url: `gojek://gopay/merchanttransfer?tref=${tid}&amount=35000` }] };
     case 'shopeepay': return { ...base, actions: [{ name: 'deeplink-redirect', method: 'GET', url: `https://wsa.uat.wallet.airpay.co.id/universal-link/wallet/pay?token=${tid}` }] };
     case 'cstore': return { ...base, store: b.cstore.store, payment_code: b.cstore.store === 'alfamart' ? 'ALFA01234567' : '0123456789' };
     default: return { status_code: '402', status_message: 'Payment channel is not activated.' };
@@ -103,7 +103,7 @@ beforeEach(() => {
     const m = /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/.exec(String(url));
     if (m) {
       const t = paid[decodeURIComponent(m[1])];
-      return t ? Response.json({ status_code: '200', order_id: decodeURIComponent(m[1]), gross_amount: '25000.00', currency: 'IDR', ...t }) : Response.json({ status_code: '404', status_message: "Transaction doesn't exist." });
+      return t ? Response.json({ status_code: '200', order_id: decodeURIComponent(m[1]), gross_amount: '35000.00', currency: 'IDR', ...t }) : Response.json({ status_code: '404', status_message: "Transaction doesn't exist." });
     }
     throw new Error(`unexpected fetch ${url}`);
   };
@@ -132,7 +132,7 @@ test('payments stay off until the server key is set', async () => {
   const c = await (await req('/api/config')).json();
   assert.equal(c.promo.active, false);
   delete c.promo;
-  assert.deepEqual(c, { mode: 'pay', provider: 'midtrans', sandbox: true, fee: 25000, plus: 50000, upgrade: 25000, mail: false, methods: PAY_METHODS.map(m => m.id), sso: {} });
+  assert.deepEqual(c, { mode: 'pay', provider: 'midtrans', sandbox: true, fee: 35000, plus: 35000, upgrade: 20000, plusOn: true, mail: false, methods: PAY_METHODS.map(m => m.id), sso: {} });
   assert.equal((await (await req('/api/config', { env: env({ MIDTRANS_SERVER_KEY: 'Mid-server-LIVEKEY0123456789' }) })).json()).sandbox, false);
   assert.equal((await (await req('/api/config', { env: env({ MIDTRANS_ENV: 'production' }) })).json()).sandbox, false);
   const tilde = 'SB-Mid-server-abcdEFGH1234ijkl~mnopQRST';
@@ -164,15 +164,15 @@ test('a card order makes a Snap payment at the access fee and gives back a waiti
   assert.match(p.id, /^PAY-[A-Z2-9]{16}$/);
   assert.equal(p.url, 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-1');
   assert.equal(p.status, 'checking');
-  assert.equal(p.amount, 25000);
+  assert.equal(p.amount, 35000);
   assert.equal(p.seat, seat.id);
   assert.ok(p.token.length > 60 && !p.token.includes(KEY));
 
   const snap = calls.find(c => c.url.endsWith('/snap/v1/transactions'));
   assert.equal(snap.init.headers.authorization, `Basic ${btoa(`${KEY}:`)}`);
   const body = JSON.parse(snap.init.body);
-  assert.deepEqual(body.transaction_details, { order_id: p.id, gross_amount: 25000 });
-  assert.equal(body.item_details.reduce((a, i) => a + i.price * i.quantity, 0), 25000, 'items add up to the fee');
+  assert.deepEqual(body.transaction_details, { order_id: p.id, gross_amount: 35000 });
+  assert.equal(body.item_details.reduce((a, i) => a + i.price * i.quantity, 0), 35000, 'items add up to the fee');
   assert.ok(body.item_details[0].name.length <= 50);
   assert.deepEqual(body.customer_details, { first_name: 'Rani Putri', email: 'rani@example.com' });
   assert.equal(body.callbacks.finish, `${ORIGIN}/pay/done`);
@@ -229,7 +229,7 @@ test('the order is checked the way the page checks it', async () => {
 // What each way to pay sends Midtrans, and what the page gets back to pay with.
 const WAYS = {
   qris: [{ payment_type: 'qris', qris: { acquirer: 'gopay' } }, { qr: `${API}/v2/qris/a1b2c3d4-0000-4000-8000-123456789abc/qr-code` }],
-  gopay: [{ payment_type: 'gopay', gopay: { enable_callback: true, callback_url: `${ORIGIN}/pay/done` } }, { qr: `${API}/v2/gopay/a1b2c3d4-0000-4000-8000-123456789abc/qr-code`, app: 'gojek://gopay/merchanttransfer?tref=a1b2c3d4-0000-4000-8000-123456789abc&amount=25000' }],
+  gopay: [{ payment_type: 'gopay', gopay: { enable_callback: true, callback_url: `${ORIGIN}/pay/done` } }, { qr: `${API}/v2/gopay/a1b2c3d4-0000-4000-8000-123456789abc/qr-code`, app: 'gojek://gopay/merchanttransfer?tref=a1b2c3d4-0000-4000-8000-123456789abc&amount=35000' }],
   shopeepay: [{ payment_type: 'shopeepay', shopeepay: { callback_url: `${ORIGIN}/pay/done` } }, { qr: '', app: 'https://wsa.uat.wallet.airpay.co.id/universal-link/wallet/pay?token=a1b2c3d4-0000-4000-8000-123456789abc' }],
   bca: [{ payment_type: 'bank_transfer', bank_transfer: { bank: 'bca' } }, { va: '12345678901' }],
   bni: [{ payment_type: 'bank_transfer', bank_transfer: { bank: 'bni' } }, { va: '12345678901' }],
@@ -263,8 +263,8 @@ test('every way but the card is a Core API charge, and the page gets what to pay
       assert.deepEqual(body[k], v, `${method} ${k}`);
     }
     if (method === 'mandiri') assert.ok(body.echannel.bill_info1.length <= 10 && body.echannel.bill_info2.length <= 30, 'Mandiri’s bill lines fit');
-    assert.deepEqual(body.transaction_details, { order_id: p.id, gross_amount: 25000 });
-    assert.equal(body.item_details.reduce((a, i) => a + i.price * i.quantity, 0), 25000);
+    assert.deepEqual(body.transaction_details, { order_id: p.id, gross_amount: 35000 });
+    assert.equal(body.item_details.reduce((a, i) => a + i.price * i.quantity, 0), 35000);
     assert.deepEqual(body.customer_details, { first_name: 'Rani Putri', email: 'rani@example.com' });
     assert.equal(body.custom_expiry.expiry_duration, 60);
     assert.equal(body.custom_expiry.unit, 'minute');
@@ -356,7 +356,7 @@ test('the pass opens once Midtrans has the payment settled', async () => {
   assert.equal(await check(), 'checking');
   paid[p.id] = { transaction_status: 'settlement' };
   const r = await (await status(p.id, p.token)).json();
-  assert.deepEqual(r, { id: p.id, eventId: live.id, cat: seat.cat, qty: 1, seat: seat.id, route: 'paid', plan: 'seat', status: 'confirmed', createdAt: p.createdAt, expiresAt: p.expiresAt, wa: null });
+  assert.deepEqual(r, { id: p.id, eventId: live.id, cat: seat.cat, qty: 1, seat: seat.id, route: 'paid', plan: 'plus', status: 'confirmed', createdAt: p.createdAt, expiresAt: p.expiresAt, wa: null });
   paid[p.id] = { transaction_status: 'capture', fraud_status: 'accept' };
   assert.equal(await check(), 'confirmed');
   for (const s of ['expire', 'cancel', 'deny', 'failure', 'refund', 'partial_refund', 'chargeback']) {
@@ -451,7 +451,7 @@ const MAILING = { RESEND_API_KEY: 're_test_0123456789abcdef' };
 const sign = (n, key = KEY) => crypto.createHash('sha512').update(n.order_id + n.status_code + n.gross_amount + key).digest('hex');
 const notify = (n, more = {}) => req('/api/midtrans/notify', {
   method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ status_code: '200', gross_amount: '25000.00', transaction_status: 'settlement', ...n, signature_key: n.signature_key ?? sign({ status_code: '200', gross_amount: '25000.00', ...n }) }),
+  body: JSON.stringify({ status_code: '200', gross_amount: '35000.00', transaction_status: 'settlement', ...n, signature_key: n.signature_key ?? sign({ status_code: '200', gross_amount: '35000.00', ...n }) }),
   ...more,
 });
 // An order with the order book and email switched on.
@@ -521,7 +521,7 @@ test('Midtrans’ signed notification of a paid order sends the pass email, once
   assert.equal(m.from, 'Atvents <pass@atvents.com>');
   assert.equal(m.reply_to, 'halo@atvents.com');
   assert.equal(m.headers.authorization, `Bearer ${MAILING.RESEND_API_KEY}`);
-  assert.match(m.subject, new RegExp(`^Your 3D seat view is open: ${live.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  assert.match(m.subject, new RegExp(`^Your 3D Pass Plus is open: ${live.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
   // The button opens this very pass: its key checks out, for its own seat.
   const link = new RegExp(`${ORIGIN}/#pass-(${p.id})-([A-Za-z0-9_.-]+)`).exec(m.text);
   assert.ok(link, 'the pass link');
@@ -563,7 +563,7 @@ test('a notification counts only with Midtrans’ signature, and the status is r
   paid[p.id] = { transaction_status: 'pending' };
   calls = [];
   assert.equal((await notify({ order_id: p.id, signature_key: 'ab'.repeat(64) }, { env: e })).status, 401);
-  assert.equal((await notify({ order_id: p.id, signature_key: sign({ order_id: p.id, status_code: '200', gross_amount: '25000.00' }, 'SB-Mid-server-OTHER') }, { env: e })).status, 401);
+  assert.equal((await notify({ order_id: p.id, signature_key: sign({ order_id: p.id, status_code: '200', gross_amount: '35000.00' }, 'SB-Mid-server-OTHER') }, { env: e })).status, 401);
   assert.equal((await notify({ order_id: p.id, signature_key: '' }, { env: e })).status, 401);
   assert.equal(calls.length, 0, 'an unsigned notification reaches nobody');
   // Signed, saying settlement, while Midtrans itself still says pending: no email.
@@ -577,7 +577,7 @@ test('with a signature key set, a notification signed with it counts, and one si
   const SIG = 'SB-Mid-signature-abcd1234~efgh5678';
   const { e, p } = await mailedOrder({ MIDTRANS_SIGNATURE_KEY: SIG });
   paid[p.id] = { transaction_status: 'settlement' };
-  const n = { order_id: p.id, status_code: '200', gross_amount: '25000.00' };
+  const n = { order_id: p.id, status_code: '200', gross_amount: '35000.00' };
   assert.equal((await notify({ ...n, signature_key: sign(n, 'SB-Mid-signature-OTHER') }, { env: e })).status, 401);
   assert.equal((await notify({ ...n, signature_key: sign(n, SIG) }, { env: e })).status, 200);
   assert.equal((await notify({ ...n, signature_key: sign(n, KEY) }, { env: e })).status, 200);
@@ -988,95 +988,65 @@ test('a paid pass stays open after its show', async () => {
   } finally { Date.now = realNow; }
 });
 
-// ---------------------------------------------------------------- 3D Pass Plus
+// ---------------------------------------------------------------- 3D Pass Plus, the one pass on sale
 
-const PLUS = { PASS_PLUS: 'on' };
+const PLUS = {};
 
-test('3D Pass Plus is coming soon until PASS_PLUS is on', async () => {
-  assert.equal((await (await req('/api/config')).json()).plusOn, undefined);
-  assert.equal((await (await req('/api/config', { env: env(PLUS) })).json()).plusOn, true);
-  const r = await post(order({ plan: 'plus' }));
-  assert.equal(r.status, 400);
-  assert.equal((await r.json()).field, 'plan');
-  assert.equal((await post(order({ upgrade: 'PAY-AAAAAAAAAAAAAAAA', upgradeToken: 'x' }))).status, 400);
-  assert.ok(!calls.some(c => /midtrans/.test(c.url)), 'Midtrans never hears of it');
+test('every new order is 3D Pass Plus at Rp35.000, and its key says Plus', async () => {
+  assert.equal((await (await req('/api/config')).json()).plusOn, true);
+  for (const plan of ['plus', 'seat', 'gold', undefined]) {
+    calls.length = 0;
+    const r = await post(order({ plan, amount: 1 }));
+    assert.equal(r.status, 201);
+    const p = await r.json();
+    assert.equal(p.amount, 35000);
+    assert.equal(p.plan, 'plus');
+    const body = JSON.parse(calls.find(c => c.url.endsWith('/snap/v1/transactions')).init.body);
+    assert.deepEqual(body.transaction_details, { order_id: p.id, gross_amount: 35000 });
+    const k = await readPass(KEY, p.token);
+    assert.equal(k.plan, 'plus');
+    assert.equal(k.amount, 35000);
+  }
 });
 
-test('a Plus order is charged at the Plus fee, and its key says Plus', async () => {
-  const r = await post(order({ plan: 'plus', amount: 1 }), { env: env(PLUS) });
-  assert.equal(r.status, 201);
-  const p = await r.json();
-  assert.equal(p.amount, 50000);
-  assert.equal(p.plan, 'plus');
-  const body = JSON.parse(calls.find(c => c.url.endsWith('/snap/v1/transactions')).init.body);
-  assert.deepEqual(body.transaction_details, { order_id: p.id, gross_amount: 50000 });
-  assert.equal(body.item_details.reduce((a, i) => a + i.price * i.quantity, 0), 50000);
-  const k = await readPass(KEY, p.token);
-  assert.equal(k.plan, 'plus');
-  assert.equal(k.amount, 50000);
-  // Paid at the seat fee, a Plus order stays shut; at its own fee it opens, as Plus.
-  paid[p.id] = { transaction_status: 'settlement' };
-  assert.equal((await (await status(p.id, p.token, { env: env(PLUS) })).json()).status, 'rejected');
-  paid[p.id] = { transaction_status: 'settlement', gross_amount: '50000.00' };
+test('a Plus order opens only when paid at its own fee', async () => {
+  const p = await (await post(order({ plan: 'plus' }))).json();
+  paid[p.id] = { transaction_status: 'settlement', gross_amount: '15000.00' };
+  assert.equal((await (await status(p.id, p.token)).json()).status, 'rejected');
+  paid[p.id] = { transaction_status: 'settlement', gross_amount: '35000.00' };
   const s = await (await status(p.id, p.token)).json();
   assert.equal(s.status, 'confirmed');
   assert.equal(s.plan, 'plus');
 });
 
-test('any other plan is a seat pass', async () => {
-  const p = await (await post(order({ plan: 'gold' }), { env: env(PLUS) })).json();
-  assert.equal(p.plan, 'seat');
-  assert.equal(p.amount, 25000);
-});
-
-test('a key made before plans opens as a seat pass at the access fee', async () => {
+test('a key made before plans opens as a seat pass', async () => {
   const { signPass } = await import('../worker/passkey.mjs');
+  const { SEAT_PRICE } = await import('../js/order.js');
   const p = await newPass();
-  // The old key: five fields, no plan and no amount.
   const enc = s => Buffer.from(s).toString('base64url');
   const body = enc(JSON.stringify([p.id, live.id, seat.cat, seat.id, Date.parse(p.createdAt)]));
   const mac = crypto.createHmac('sha256', crypto.createHmac('sha256', KEY).update('atvents pass key v1').digest()).update(body).digest('base64url');
   const k = await readPass(KEY, `${body}.${mac}`);
   assert.equal(k.plan, 'seat');
-  assert.equal(k.amount, 25000);
+  assert.equal(k.amount, SEAT_PRICE);
   assert.ok(await signPass(KEY, { id: p.id, eventId: live.id, cat: seat.cat, seat: seat.id, createdAt: 1 }));
 });
 
-test('an upgrade to Plus costs the difference, keeps the seat, and needs a paid seat pass of the concert', async () => {
-  const DB = fakeD1(), e = env({ DB, ...PLUS });
+test('a Plus pass cannot be upgraded', async () => {
+  const DB = fakeD1(), e = env({ DB });
   const base = await (await post(order(), { env: e })).json();
-  const up = more => post(order({ plan: 'plus', upgrade: base.id, upgradeToken: base.token, cat: 'nope', seat: 'nope', ...more }), { env: e });
-  // Not paid yet: refused.
-  let r = await up();
+  paid[base.id] = { transaction_status: 'settlement', gross_amount: '35000.00' };
+  assert.equal((await (await status(base.id, base.token, { env: e })).json()).status, 'confirmed');
+  const r = await post(order({ plan: 'plus', upgrade: base.id, upgradeToken: base.token }), { env: e });
   assert.equal(r.status, 400);
   assert.equal((await r.json()).field, 'upgrade');
-  paid[base.id] = { transaction_status: 'settlement' };
-  // Another pass's key, or none: refused.
-  assert.equal((await up({ upgradeToken: 'x.y' })).status, 400);
-  const other = await (await post(order(), { env: e })).json();
-  assert.equal((await up({ upgradeToken: other.token })).status, 400);
-  r = await up();
-  assert.equal(r.status, 201);
-  const p = await r.json();
-  assert.equal(p.amount, 25000);
-  assert.equal(p.plan, 'plus');
-  assert.equal(p.base, base.id);
-  assert.equal(p.seat, seat.id, 'the seat of the pass it upgrades');
-  const row = DB.rows().find(x => x.id === p.id);
-  assert.equal(row.plan, 'plus');
-  assert.equal(row.base, base.id);
-  assert.equal(row.amount, 25000);
-  paid[p.id] = { transaction_status: 'settlement', gross_amount: '25000.00' };
-  assert.equal((await (await status(p.id, p.token)).json()).status, 'confirmed');
-  // A Plus pass cannot be upgraded again.
-  assert.equal((await up({ upgrade: p.id, upgradeToken: p.token })).status, 400);
 });
 
 test('a Plus notification is checked against the amount in the order book, and its email says Plus', async () => {
   const DB = fakeD1(), e = env({ DB, ...MAILING, ...PLUS });
   const p = await (await post(order({ plan: 'plus' }), { env: e })).json();
-  paid[p.id] = { transaction_status: 'settlement', gross_amount: '50000.00' };
-  const n = { order_id: p.id, gross_amount: '50000.00' };
+  paid[p.id] = { transaction_status: 'settlement', gross_amount: '35000.00' };
+  const n = { order_id: p.id, gross_amount: '35000.00' };
   assert.equal((await notify({ ...n, signature_key: sign({ status_code: '200', ...n }) }, { env: e })).status, 200);
   assert.equal(DB.rows()[0].status, 'confirmed');
   assert.equal(mails.length, 1);
@@ -1162,118 +1132,16 @@ test('MIDTRANS_SNAP sends the listed ways through Snap, showing that way alone',
   assert.ok(!body && charged, 'a way not listed still goes through the Core API');
 });
 
-// ---------------------------------------------------------------- the December promo
+// ---------------------------------------------------------------- the December promo has ended
 
-const { PROMO } = await import('../js/order.js');
-const PROMO_ON = { PROMO: 'on', PASS_PLUS: 'on' };
-const DEC = PROMO.from + 3 * 864e5;
-// Runs fn as if it were a day in December 2026 (or `at`), Jakarta time.
-async function inDecember(fn, at = DEC) {
-  const now = Date.now;
-  Date.now = () => at;
-  try { return await fn(); } finally { Date.now = now; }
-}
-const promoNow = async e => (await (await req('/api/promo', { env: e })).json());
-// Fills the quota but `left` slots with paid promo orders, straight into the order book.
-async function fill(DB, left) {
-  await promoNow(env({ DB, ...PROMO_ON }));   // the table is made on first use
-  for (let i = 0; i < PROMO.quota - left; i++) {
-    await DB.prepare("INSERT INTO promo_slots (order_id, promo, state, created_at, paid_at) VALUES (?, ?, 'paid', ?, ?)").bind(`PAY-FILL${i}`, PROMO.id, DEC - 864e5, DEC - 864e5).run();
-  }
-}
-
-test('promo: in December a seat pass is Rp15.000, Plus Rp35.000 and an upgrade Rp20.000', () => inDecember(async () => {
-  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
-  const c = await (await req('/api/config', { env: e })).json();
-  assert.equal(c.fee, 15000);
-  assert.equal(c.plus, 35000);
-  assert.equal(c.upgrade, 20000);
-  assert.equal(c.promo.active, true);
-  assert.equal(c.promo.left, PROMO.quota);
-  const p = await (await post(order(), { env: e })).json();
-  assert.equal(p.amount, 15000);
-  assert.equal(p.promo, true);
-  assert.equal(p.normal, 25000);
-  const body = JSON.parse(calls.find(x => x.url.endsWith('/snap/v1/transactions')).init.body);
-  assert.equal(body.transaction_details.gross_amount, 15000);
-  assert.equal((await readPass(KEY, p.token)).amount, 15000);
-  const plus = await (await post(order({ plan: 'plus' }), { env: e })).json();
-  assert.equal(plus.amount, 35000);
-  // Paid at the promo price, the pass opens; paid at the old price, it does not.
-  paid[p.id] = { transaction_status: 'settlement', gross_amount: '15000.00' };
-  assert.equal((await (await status(p.id, p.token, { env: e })).json()).status, 'confirmed');
-  const up = await (await post(order({ plan: 'plus', upgrade: p.id, upgradeToken: p.token }), { env: e })).json();
-  assert.equal(up.amount, 20000);
-  assert.equal(DB.rows().find(x => x.id === up.id).amount, 20000);
-}));
-
-test('promo: each order holds a slot, a paid one keeps it, a closed one gives it back', () => inDecember(async () => {
-  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
-  const a = await (await post(order(), { env: e })).json();
-  const b = await (await post(order({ method: 'qris' }), { env: e })).json();
-  assert.equal((await promoNow(e)).left, PROMO.quota - 2, 'held while they pay');
-  paid[a.id] = { transaction_status: 'settlement', gross_amount: '15000.00' };
-  await status(a.id, a.token, { env: e }); await settled();
-  assert.equal((await promoNow(e)).left, PROMO.quota - 2);
-  // The other way to pay: the order closes, its slot goes back.
-  await req(`/api/passes/${b.id}/cancel`, { method: 'POST', headers: { origin: ORIGIN, 'x-pass-token': b.token }, env: e }); await settled();
-  assert.equal((await promoNow(e)).left, PROMO.quota - 1);
-  // An order nobody pays gives its slot back once its hour is up, on its own.
-  await post(order(), { env: e });
-  assert.equal((await promoNow(e)).left, PROMO.quota - 2);
-  await inDecember(async () => assert.equal((await promoNow(e)).left, PROMO.quota - 1), DEC + 71 * 6e4);
-  // An upgrade takes no slot.
-  await post(order({ plan: 'plus', upgrade: a.id, upgradeToken: a.token }), { env: e });
-  assert.equal((await promoNow(e)).left, PROMO.quota - 2, 'the unpaid one above is still within its hour');
-}));
-
-test('promo: the last slot goes to one buyer only, however many press Pay at once', () => inDecember(async () => {
-  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
-  await fill(DB, 1);
-  assert.deepEqual([(await promoNow(e)).left, (await promoNow(e)).active], [1, true]);
-  const all = await Promise.all(Array.from({ length: 8 }, () => post(order(), { env: e }).then(r => r.json())));
-  assert.deepEqual(all.map(p => p.amount).sort(), [15000, ...Array(7).fill(25000)]);
-  const p = await promoNow(e);
-  assert.deepEqual([p.left, p.active], [0, false]);
-  // The page now shows the normal prices.
-  const c = await (await req('/api/config', { env: e })).json();
-  assert.deepEqual([c.fee, c.plus, c.upgrade], [25000, 50000, 25000]);
-}));
-
-test('promo: a fan shown the promo price is told before paying when the quota has just run out', () => inDecember(async () => {
-  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
-  await fill(DB, 0);
-  const n = calls.length;
-  const r = await post(order({ expect: 15000 }), { env: e });
-  assert.equal(r.status, 409);
-  const j = await r.json();
-  assert.equal(j.field, 'promo');
-  assert.equal(j.amount, 25000);
-  assert.equal(calls.length, n, 'Midtrans never hears of it');
-  // Pressing Pay again at the price now shown goes ahead.
-  assert.equal((await post(order({ expect: 25000 }), { env: e })).status, 201);
-}));
-
-test('promo: a slot goes back when Midtrans cannot make the order', () => inDecember(async () => {
-  const DB = fakeD1(), e = env({ DB, ...PROMO_ON });
-  snapFails = true;
-  assert.equal((await post(order(), { env: e })).status, 502);
-  chargeAnswer = () => Response.json({ status_code: '402', status_message: 'Payment channel is not activated.' });
-  assert.equal((await post(order({ method: 'qris' }), { env: e })).status, 409);
-  assert.equal((await promoNow(e)).left, PROMO.quota);
-}));
-
-test('promo: none before or after December, and none once PROMO is off', async () => {
+test('promo: over, whatever the date or the PROMO switch', async () => {
+  const { PROMO } = await import('../js/order.js');
   const DB = fakeD1();
-  for (const at of [PROMO.from - 1, PROMO.until]) {
-    await inDecember(async () => {
-      // (By January the test's concert may be over: the price is read from the config.)
-      assert.equal((await (await req('/api/config', { env: env({ DB, ...PROMO_ON }) })).json()).fee, 25000);
-      assert.equal((await promoNow(env({ DB, ...PROMO_ON }))).active, false);
-    }, at);
-  }
-  await inDecember(async () => {
-    assert.equal((await (await post(order(), { env: env({ DB, PROMO: 'off' }) })).json()).amount, 25000);
-    assert.equal((await promoNow(env({ DB, PROMO: undefined }))).active, true, 'on by default in December');
-  });
+  const now = Date.now;
+  try {
+    Date.now = () => PROMO.from + 3 * 864e5;
+    const c = await (await req('/api/config', { env: env({ DB, PROMO: 'on' }) })).json();
+    assert.deepEqual([c.fee, c.plus, c.upgrade, c.promo?.active], [35000, 35000, 20000, false]);
+    assert.equal((await (await req('/api/promo', { env: env({ DB, PROMO: 'on' }) })).json()).active, false);
+  } finally { Date.now = now; }
 });

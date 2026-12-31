@@ -751,7 +751,7 @@ let unlockBound = false;
 // concert was chosen on the page before, so it is shown, not asked again.
 // `plan`: the pass chosen ('seat' or 'plus', js/order.js); `upgrade`: the paid seat pass on
 // this device that is being upgraded to Plus (#upgrade-<pass id>), whose seat stays.
-const unlock = { payment: null, data: null, again: null, method: '', who: null, typing: false, fixed: false, plan: 'seat', upgrade: null };
+const unlock = { payment: null, data: null, again: null, method: '', who: null, typing: false, fixed: false, plan: 'plus', upgrade: null };
 
 // What the order costs, and what it is called on the checkout.
 const orderFee = d => (Number.isInteger(d?.amount) ? d.amount : feeOf(d?.plan, !!d?.upgrade));
@@ -855,6 +855,8 @@ const PLAN_TEXT = {
 // The pass chosen on the price list, in one row: its name, what it holds, the price, and Change.
 function planRow(change) {
   if (buy.id) return buyPlans();
+  // One pass on sale: no plan to choose, so no row (Organoo, 31 Dec 2026).
+  if (unlock.plan === 'plus') return '';
   const [name, what] = PLAN_TEXT[unlock.plan] || PLAN_TEXT.seat;
   return `<span class="uf-plan-t"><span class="uf-plan-name"><b>${name}</b><b class="uf-plan-fee">${wasFee(planOf(unlock.plan))}${formatFee(feeOf(unlock.plan, false))}</b></span><small>${what}</small></span>
     ${change ? `<a class="uf-plan-change" href="${change}">Change</a>` : ''}`;
@@ -887,11 +889,8 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
   const up = upgrade ? passes.get(upgrade) : null;
   unlock.upgrade = up && up.status === 'confirmed' && planOf(up.plan) === 'seat' && upgradable(up.eventId)?.id === up.id && upcoming(eventMeta(up.eventId)) ? up : null;
   if (unlock.upgrade) { eventId = up.eventId; unlock.again = { ...up, email: up.email || form.email.value }; }
-  if (plan || unlock.upgrade) unlock.plan = unlock.upgrade ? 'plus' : planOf(plan);
-  // Back to the form from the checkout: the pass that order was for.
-  else if (unlock.again?.plan) unlock.plan = planOf(unlock.again.plan);
-  // Plus not on sale yet: its card says Coming soon, and the order is a seat pass.
-  if (!plusOnSale()) unlock.plan = 'seat';
+  // One pass on sale: every order is 3D Pass Plus (js/order.js).
+  unlock.plan = 'plus';
   for (const k of SEAT_FIELDS) form[k].disabled = false;
   $('#unlock-done')?.remove();
   $('#unlock-body').hidden = false;
@@ -939,14 +938,14 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
         <label class="search uf-find">${icon('i-search')}<input type="search" placeholder="Search an event or venue" aria-label="Search an event"></label>
         ${monthChips(list)}
       </div>
-      <div class="uf-plan-sum">${planRow('#unlock')}</div>
+      ${planRow('#unlock') ? `<div class="uf-plan-sum">${planRow('#unlock')}</div>` : ''}
       <ul class="uf-pick-list">${list.map(e => `<li ${pickData(e)}><a class="uf-pick-row" href="#unlock-${esc(e.id)}--${unlock.plan}">
         ${posterImg(e)}<span class="uf-event-text"><b>${esc(e.title)}</b><small>${esc(pickLine(e))}</small></span>${icon('i-arrow')}</a></li>`).join('')}</ul>
       <p class="uf-none" hidden>No event matches your search.</p>
       <button type="button" class="btn btn-line uf-more" hidden></button></div>
       <div class="s3d-m">
         <figure class="s3d-hero"><img src="assets/tour/seat-640.webp" srcset="assets/tour/seat-640.webp 640w, assets/tour/seat.webp 1200w" sizes="92vw" alt="The stage seen from a seat in 3D" decoding="async">
-          <figcaption><span class="s3d-chip">${icon('i-seat')}Seat view in 3D</span><b>See the stage from any seat, before you buy or before the night.</b><small>${unlock.plan === 'plus' ? `3D Pass Plus · ${formatFee(PLUS_FEE)} · one seat, one event, and the show around it` : `3D seat view · ${formatFee()} · one seat, one event`} · <a class="u" href="#unlock">Change</a></small></figcaption></figure>
+          <figcaption><span class="s3d-chip">${icon('i-seat')}Seat view in 3D</span><b>See the stage from any seat, before you buy or before the night.</b><small>${unlock.plan === 'plus' ? `3D Pass Plus · ${formatFee(PLUS_FEE)} · one seat, one event, and the show around it` : `3D seat view · ${formatFee()} · one seat, one event`}</small></figcaption></figure>
         <ol class="s3d-steps" aria-label="Three steps">
           <li class="is-done"><i>1</i><span>Pass</span></li><li class="is-on"><i>2</i><span>Event</span></li><li><i>3</i><span>Seat &amp; pay</span></li>
         </ol>
@@ -1001,8 +1000,9 @@ const seatIn = (eventId, seatId) => { const venue = getEvent(eventId), i = venue
 function paintPlan(form) {
   const up = unlock.upgrade;
   // Chosen on the price list: shown here in one row, and Change goes back to it for this concert.
-  $('#uf-plans').hidden = !!up;
-  $('#uf-plans').innerHTML = up ? '' : planRow(`#unlock-${esc(form.eventId.value)}`);
+  const row = up ? '' : planRow(`#unlock-${esc(form.eventId.value)}`);
+  $('#uf-plans').hidden = !row;
+  $('#uf-plans').innerHTML = row;
   $$('.plan-soon').forEach(el => { el.hidden = plusOnSale(); });
   $$('[data-plan-fee="plus"]').forEach(el => { el.textContent = formatFee(PLUS_FEE); });
   const box = $('#uf-upgrade'), s = up ? seatIn(up.eventId, up.seat) : null;
@@ -1901,7 +1901,8 @@ function buyPlans() {
     return `<button type="button" class="buy-plan${on ? ' is-on' : ''}" data-buy-plan="${plan}" aria-pressed="${on}">
       <i class="buy-dot" aria-hidden="true"></i><span class="buy-plan-t"><b>${name}</b><small>${what}</small></span><b class="buy-plan-fee">${wasFee(plan)}${formatFee(feeOf(plan, false))}</b></button>`;
   };
-  return `<div class="buy-plans" role="group" aria-label="Your pass">${opt('seat')}${plusOnSale() ? opt('plus') : ''}</div>`;
+  // One pass on sale: no choice to make, so nothing to show (Organoo, 31 Dec 2026).
+  return unlock.plan === 'plus' ? '' : `<div class="buy-plans" role="group" aria-label="Your pass">${opt('seat')}${plusOnSale() ? opt('plus') : ''}</div>`;
 }
 
 // The checkout of an order made in the popup stays in the popup, over the 3D.
@@ -1957,7 +1958,7 @@ function buyModal() {
 // The concert's 3D has opened (#buy-<id>): the popup follows once the venue has loaded.
 export function startBuy(id, { fromViewer = false, plan = '' } = {}) {
   buyModal();
-  if (plan === 'seat' || plan === 'plus') unlock.plan = plan;
+  unlock.plan = 'plus';
   const again = buy.id === id;
   // The same address again while the venue turns or the popup is up: nothing to redo.
   if (again && (!buy.modal.hidden || document.documentElement.classList.contains('buy-intro'))) return;

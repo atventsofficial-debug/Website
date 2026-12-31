@@ -7,8 +7,11 @@
 // compare, show mode, the setlist, eye height and the way to the venue; a fan who has a paid
 // seat pass for the concert upgrades it for the difference. A pass key made before there were
 // plans carries no plan: it is a 'seat' pass.
-export const SEAT_PRICE = 25000;
-export const PLUS_PRICE = 50000;
+// From 1 January 2027 (Organoo, 31 Dec 2026) there is one pass on sale: 3D Pass Plus at
+// Rp35.000. The seat view is no longer sold; SEAT_PRICE stays only so a seat pass bought
+// before then can still go Plus for the difference (Rp20.000).
+export const SEAT_PRICE = 15000;
+export const PLUS_PRICE = 35000;
 export const PLANS = ['seat', 'plus'];
 export const planOf = v => (v === 'plus' ? 'plus' : 'seat');
 
@@ -25,7 +28,8 @@ export const PROMO = {
   seat: 15000,
   plus: 35000,
 };
-export const inPromoMonth = (now = Date.now()) => now >= PROMO.from && now < PROMO.until;
+// The promo has ended (Organoo, 31 Dec 2026): it no longer runs, whatever the date.
+export const inPromoMonth = () => false;
 // What an order costs: a seat pass, a Plus pass, or a Plus pass bought as an upgrade, at the
 // promo price or the normal one.
 export function priceOf(plan, upgrade = false, promo = false) {
@@ -38,12 +42,12 @@ export function priceOf(plan, upgrade = false, promo = false) {
 // says (/api/config, /api/promo) through setPromo, so the prices on the page change as soon
 // as the quota runs out.
 export let promoOn = inPromoMonth();
-export let ACCESS_FEE = priceOf('seat', false, promoOn);
+export let ACCESS_FEE = priceOf('plus', false, promoOn);
 export let PLUS_FEE = priceOf('plus', false, promoOn);
 export let UPGRADE_FEE = priceOf('plus', true, promoOn);
 export function setPromo(on) {
   promoOn = !!on;
-  ACCESS_FEE = priceOf('seat', false, promoOn);
+  ACCESS_FEE = priceOf('plus', false, promoOn);
   PLUS_FEE = priceOf('plus', false, promoOn);
   UPGRADE_FEE = priceOf('plus', true, promoOn);
 }

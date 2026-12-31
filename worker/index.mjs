@@ -146,7 +146,8 @@ export default {
 };
 
 // 3D Pass Plus on sale: PASS_PLUS = 'on' in the Cloudflare dashboard.
-const plusOn = env => String(env?.PASS_PLUS ?? '').trim().toLowerCase() === 'on';
+// 3D Pass Plus is the one pass on sale (31 Dec 2026), so it is always on; PASS_PLUS no longer matters.
+const plusOn = () => true;
 
 // The promo as the page shows it. A database that does not answer shows no promo rather than
 // a wrong count; the order is still priced by takeSlot.
@@ -172,7 +173,7 @@ async function config(env) {
   if (!pay) return fail(404, 'Payments are not switched on yet.');
   const p = await promoNow(env), on = !!p?.active;
   return json(200, {
-    mode: 'pay', provider: 'midtrans', sandbox: pay.sandbox, fee: priceOf('seat', false, on), plus: priceOf('plus', false, on), upgrade: priceOf('plus', true, on),
+    mode: 'pay', provider: 'midtrans', sandbox: pay.sandbox, fee: priceOf('plus', false, on), plus: priceOf('plus', false, on), upgrade: priceOf('plus', true, on),
     ...(p ? { promo: p } : {}),
     // 3D Pass Plus is on sale only once PASS_PLUS is 'on' (README); until then the page shows it
     // as coming soon.
@@ -241,7 +242,8 @@ async function createPayment(request, env, url) {
   const d = await readJson(request);
   if (d instanceof Response) return d;
 
-  const eventId = line(d.eventId), e = concert(eventId), plan = planOf(line(d.plan));
+  // One pass on sale (js/order.js): every new order is 3D Pass Plus, whatever the page sent.
+  const eventId = line(d.eventId), e = concert(eventId), plan = 'plus';
   if (!e || !onSale(e)) return fail(400, 'Choose your concert.', { field: 'eventId' });
   if ((plan === 'plus' || d.upgrade != null) && !plusOn(env)) return fail(400, '3D Pass Plus is coming soon.', { field: 'plan' });
   let base = null;

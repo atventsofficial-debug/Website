@@ -11,7 +11,7 @@ export const FAQ_FANS = [
   { id: 'promo', q: 'Is there a promo in December?', when: () => promoOn,
     a: 'Yes. The first 1,000 fans who pay in December get the 3D seat view for Rp15.000 instead of Rp25.000, and 3D Pass Plus for Rp35.000 instead of Rp50.000 (an upgrade costs Rp20.000). It runs until 31 December, 23:59 WIB, or until the slots run out, whichever comes first. How many slots have been claimed is on the price list and on each concert page, and goes up as fans pay. Your price is held the moment you press Pay, for as long as the payment is open.' },
   { id: 'price', q: 'How much is the view from my seat?',
-    a: 'Rp25.000 for one seat at one concert, or Rp50.000 for 3D Pass Plus, which adds show mode, the setlist, eye height, seat compare and directions to the venue to the view from your seat. A seat pass can go Plus later for the difference, Rp25.000. You pay once, and the pass is yours for good: the view, the seat tour and your story still open after the show.' },
+    a: 'Rp35.000 for 3D Pass Plus: the view from one seat at one event, with the seat tour, your story video, show mode, the setlist, eye height, seat compare and directions to the venue. You pay once, and the pass is yours for good: the view, the seat tour and your story still open after the show.' },
   { id: 'unlock', q: 'How do I get the view from my seat?',
     a: 'Open <a class="u" href="#unlock">Unlock 3D</a>, choose your concert, category, section, row and seat, add your name and email, and pay. Your pass opens straight away and the seat tour starts from there.' },
   { id: 'pay', q: 'How can I pay?',

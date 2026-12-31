@@ -4596,3 +4596,10 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 @media (prefers-reduced-motion: reduce) {
   .sn-dot.is-pulse::after, .sn-sheet { animation: none; }
 }
+
+/* One pass on sale (31 Dec 2026): the price list is a single card, its features in two columns
+   on wider screens. */
+.pl-cards.is-one { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 901px) {
+  .pl-cards.is-one .pl-gets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+}
