@@ -242,11 +242,12 @@ function setOpen(open, { focus = true, mini = false } = {}) {
 }
 
 // My Seat in the tour (viewer.js), for every concert: the fan lands in their seat with the
-// live chat already open, Admin Atvents' hello waiting. Only for a paid pass (the chat is
+// live chat already open, full and not as the small pill (Organoo, 31 Dec 2026), Admin
+// Atvents' hello waiting. Only for a paid pass (the chat is
 // theirs alone), and without focusing the box, so a phone's keyboard does not cover the view.
 export function openChat() {
   if (chat.open || !paidPass() || !$('#live-chat')) return;
-  setOpen(true, { focus: false, mini: true });
+  setOpen(true, { focus: false });
 }
 
 export function resetChat() {

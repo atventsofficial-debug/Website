@@ -589,7 +589,8 @@
 
   /* The live chat in the right corner, as on a live stream (31 Dec 2026): a column at the foot
      of the right edge, the corner button with the tools in the left corner. */
-  .stage.has-dock .live-chat { top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: min(68%, calc(100% - 24px - 58px)); max-height: 40%; }
+  .stage.has-dock .live-chat { top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: calc(100% - max(12px, env(safe-area-inset-right, 0px)) - 84px); max-height: 40%; }
+  /* The chat reaches left to just beside the tools button (48px from 24px in), not further. */
   /* Its title and close button in the right corner too, above the messages. */
   .stage.has-dock .lc-head { justify-content: flex-end; }
   .stage.has-dock:is(.show-open, .set-open, .eye-open, .pack-open, .find-open, .has-compare) .live-chat { display: none; }
@@ -613,3 +614,30 @@
 .sn-ig small { margin: 0; padding: 0 4px; font-size: 12px; }
 /* The small live chat in the right corner on a phone in the seat. */
 @media (max-width: 960px) { .stage.has-dock .live-chat.is-mini { align-items: flex-end; width: auto; } }
+
+/* Landscape on a phone that keeps its screen upright (js/viewer.js bindRotate): the 3D view
+   drawn a quarter turn round, filling the screen, for the fan to turn the phone on its side. */
+html.is-turned, html.is-turned body { overflow: hidden; }
+html.is-turned .stage { position: fixed; top: 0; left: 0; z-index: 60; width: 100vh; width: 100dvh; height: 100vw; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+
+/* Landscape on a phone, held sideways or turned by the rotate button (31 Dec 2026): the screen
+   is short, so the tools open as a row along the foot beside the corner button, the live chat
+   steps aside while they are open, and a tool's sheet sits on the right half, full height. */
+@media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+  body.in-tour .stage #app-side.is-dock { flex-direction: row-reverse; align-items: flex-end; }
+  #app-side.is-dock .dock { flex-direction: row; padding: 7px 10px; transform-origin: 0 100%; }
+  #app-side.is-dock .dock-sep { width: 1px; height: 22px; margin: 0 2px; }
+  #app-side.is-dock .dock-t { left: 50%; top: auto; bottom: calc(100% + 12px); margin: 0; translate: -50% 0; }
+  .stage.has-dock:has(#app-side.is-open) .live-chat { display: none; }
+  .stage.has-dock .live-chat { width: min(360px, 46%); max-height: calc(100% - 84px); }
+  .stage.has-dock :is(.show-panel, .compare, .access) { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: min(420px, 56%); top: 70px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); max-height: none; }
+  .show-panel.dm-panel, .show-panel.pack-panel { max-height: none; }
+}
+html.is-turned body.in-tour .stage #app-side.is-dock { flex-direction: row-reverse; align-items: flex-end; }
+html.is-turned #app-side.is-dock .dock { flex-direction: row; padding: 7px 10px; transform-origin: 0 100%; }
+html.is-turned #app-side.is-dock .dock-sep { width: 1px; height: 22px; margin: 0 2px; }
+html.is-turned #app-side.is-dock .dock-t { left: 50%; top: auto; bottom: calc(100% + 12px); margin: 0; translate: -50% 0; }
+html.is-turned .stage.has-dock:has(#app-side.is-open) .live-chat { display: none; }
+html.is-turned .stage.has-dock .live-chat { width: min(360px, 46%); max-height: calc(100% - 84px); }
+html.is-turned .stage.has-dock :is(.show-panel, .compare, .access) { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: min(420px, 56%); top: 70px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); max-height: none; }
+html.is-turned .show-panel.dm-panel, html.is-turned .show-panel.pack-panel { max-height: none; }

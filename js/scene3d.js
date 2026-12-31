@@ -1244,23 +1244,30 @@ export class SeatScene {
     // move, after the names over the 3D moved, made the browser lay the page out every time.
     const box = () => this._box ||= el.getBoundingClientRect();
     addEventListener('scroll', () => { this._box = null; }, { capture: true, passive: true });
+    // Turned to landscape by the rotate button on a phone that keeps its screen upright
+    // (viewer.js, html.is-turned): the stage is drawn a quarter turn round, so a finger's
+    // place on the glass is turned back into the stage's own.
+    const turned = () => document.documentElement.classList.contains('is-turned');
+    const at = e => (turned() ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
     const ndcOf = e => {
+      if (turned()) { const p = at(e); return new THREE.Vector2((p.x / el.clientWidth) * 2 - 1, -(p.y / el.clientHeight) * 2 + 1); }
       const r = box();
       return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     };
     const pick = e => this.pickSeat(ndcOf(e));
     const onDown = e => {
-      down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      const p = at(e);
+      down = { x: p.x, y: p.y, t: performance.now() };
       if (this.mode === 'seat' && !this.anim) {
-        drag = { x: e.clientX, y: e.clientY, yaw: this.look.yaw, pitch: this.look.pitch };
+        drag = { x: p.x, y: p.y, yaw: this.look.yaw, pitch: this.look.pitch };
         el.setPointerCapture?.(e.pointerId);
       }
     };
     const onMove = e => {
       if (drag) {
-        const k = (this.camera.fov / SEAT_FOV) * 0.0045;
-        this.look.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * k, -Math.max(1.9, Math.abs(drag.yaw)), Math.max(1.9, Math.abs(drag.yaw)));
-        this.look.pitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * k, -0.7, 0.55);
+        const k = (this.camera.fov / SEAT_FOV) * 0.0045, p = at(e);
+        this.look.yaw = THREE.MathUtils.clamp(drag.yaw + (p.x - drag.x) * k, -Math.max(1.9, Math.abs(drag.yaw)), Math.max(1.9, Math.abs(drag.yaw)));
+        this.look.pitch = THREE.MathUtils.clamp(drag.pitch + (p.y - drag.y) * k, -0.7, 0.55);
       }
       // No hover while a button is held: that is a drag, and picking on each move only slowed it.
       if (e.pointerType === 'touch' || this.anim || e.buttons) return;
@@ -1278,7 +1285,7 @@ export class SeatScene {
     const onUp = e => {
       drag = null;
       if (!down) return;
-      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      const up = at(e), moved = Math.hypot(up.x - down.x, up.y - down.y);
       const quick = performance.now() - down.t < 450;
       down = null;
       if (moved > 7 || !quick || this.anim) return;
