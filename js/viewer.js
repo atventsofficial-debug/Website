@@ -575,6 +575,11 @@ function fillSeatCard(seat) {
     <button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${esc(cmpLabel(seat))}</button>`;
 }
 
+// The stage's box for the tooltip, kept until a resize or scroll (read after writing the
+// tooltip, it laid the page out on each hover).
+let stageBox = null;
+for (const e of ['resize', 'scroll']) addEventListener(e, () => { stageBox = null; }, { capture: true, passive: true });
+
 function showTooltip(seat, ev) {
   const tt = $('#tooltip');
   if (!seat || !ev || state.peek) { tt.hidden = true; return; }
@@ -585,8 +590,8 @@ function showTooltip(seat, ev) {
     : seat.cat !== tp.cat ? ' · not your category'
       : state.tour.step === 1 ? ' · your category, tap to open'
         : seat.id === tourSeat()?.id ? ' · your seat, tap to sit' : ' · not your seat';
+  const r = stageBox ||= $('#stage').getBoundingClientRect();
   tt.innerHTML = `<b>${esc(seat.secName)} · ${esc(rowSeat(seat))}</b> <span>${esc(cat.name)}${state.tour ? '' : ` · ${esc(priceText(cat))}`}${note}</span>`;
-  const r = $('#stage').getBoundingClientRect();
   tt.style.left = `${Math.min(ev.clientX - r.left, r.width - 280)}px`;
   tt.style.top = `${ev.clientY - r.top}px`;
   tt.hidden = false;

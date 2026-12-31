@@ -4547,22 +4547,24 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 .sn-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c, #e8501e); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 0 14px 4px var(--c, #e8501e); pointer-events: none; }
 .sn-dot.is-pulse::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c, #e8501e); animation: sn-pulse 1.8s ease-out infinite; }
 @keyframes sn-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
-/* From the seat: dark glass labels over friends near and ahead, a thin line down to a dot. */
-.sn-glass { display: flex; align-items: center; gap: 11px; padding: 8px 18px 8px 8px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 20px; background: linear-gradient(rgba(28, 26, 30, .78), rgba(12, 12, 14, .72)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; font: 600 14px/1.15 var(--font); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); cursor: pointer; white-space: nowrap; text-align: left; }
+/* From the seat: dark glass labels over friends near and ahead, a thin line down to a dot.
+   No backdrop blur here or on the sheet: over a 3D picture that redraws every frame, each blur
+   is redone every frame too, and at this opacity it could not be seen anyway. */
+.sn-glass { display: flex; align-items: center; gap: 11px; padding: 8px 18px 8px 8px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 20px; background: linear-gradient(rgba(30, 28, 32, .9), rgba(12, 12, 14, .86)); color: #fff; font: 600 14px/1.15 var(--font); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); cursor: pointer; white-space: nowrap; text-align: left; }
 .sn-glass .sn-img { width: 32px; height: 32px; border-radius: 12px; }
 .sn-glass-t { display: flex; flex-direction: column; gap: 3px; }
 .sn-glass-t small { font: 500 10.5px/1.2 var(--font); color: rgba(255, 255, 255, 0.62); letter-spacing: .01em; }
 .sn-glass::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--line-h, 46px); background: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)); }
 .sn-glass:focus-visible { outline: 2px solid #e8501e; outline-offset: 2px; }
 /* The friends button on the left, from the seat. */
-.sn-friends { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 50%; z-index: 4; display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: linear-gradient(rgba(28, 26, 30, .78), rgba(12, 12, 14, .72)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; font: 700 11px/1 var(--font); letter-spacing: .08em; cursor: pointer; transform: translateY(-50%); }
+.sn-friends { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 50%; z-index: 4; display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: linear-gradient(rgba(30, 28, 32, .9), rgba(12, 12, 14, .86)); color: #fff; font: 700 11px/1 var(--font); letter-spacing: .08em; cursor: pointer; transform: translateY(-50%); }
 .sn-friends[hidden] { display: none; }
 .sn-friends .sn-stack { display: flex; }
 .sn-friends .sn-img { width: 26px; height: 26px; box-shadow: 0 0 0 2px #141214; }
 .sn-friends .sn-img + .sn-img { margin-left: -9px; }
 .sn-friends[aria-pressed="false"] { opacity: .72; }
 /* The sheet: "N fans here", a round search button, Near you, and who just joined. */
-.sn-sheet { position: absolute; z-index: 6; left: 50%; bottom: 16px; width: min(400px, calc(100% - 24px)); padding: 18px 18px 14px; border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(18, 17, 17, 0.94); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); color: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); transform: translateX(-50%); animation: sn-up .28s cubic-bezier(.2, .8, .2, 1); }
+.sn-sheet { position: absolute; z-index: 6; left: 50%; bottom: 16px; width: min(400px, calc(100% - 24px)); padding: 18px 18px 14px; border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(18, 17, 17, 0.96); color: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); transform: translateX(-50%); animation: sn-up .28s cubic-bezier(.2, .8, .2, 1); }
 .sn-sheet[hidden] { display: none; }
 @keyframes sn-up { from { transform: translate(-50%, 24px); opacity: 0; } }
 .sn-sheet-h { display: flex; align-items: flex-start; gap: 10px; }

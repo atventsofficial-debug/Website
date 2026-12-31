@@ -383,6 +383,7 @@ export class SeatScene {
     const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.labelRenderer.setSize(w, h);
+    this._box = null;
     if (this.overlay) this.overlay.dirty = true;
     this.labels?.forEach(l => { l.userData.box = null; });
     if (this.tagView) this.tagView.ok = false;
@@ -1154,8 +1155,12 @@ export class SeatScene {
   _bindPointer() {
     const el = this.renderer.domElement;
     let down = null, drag = null;
+    // The canvas's box, read once and again only after a resize or a scroll: reading it on each
+    // move, after the names over the 3D moved, made the browser lay the page out every time.
+    const box = () => this._box ||= el.getBoundingClientRect();
+    addEventListener('scroll', () => { this._box = null; }, { capture: true, passive: true });
     const ndcOf = e => {
-      const r = el.getBoundingClientRect();
+      const r = box();
       return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     };
     const pick = e => this.pickSeat(ndcOf(e));
@@ -1172,7 +1177,8 @@ export class SeatScene {
         this.look.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * k, -1.9, 1.9);
         this.look.pitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * k, -0.7, 0.55);
       }
-      if (e.pointerType === 'touch' || this.anim) return;
+      // No hover while a button is held: that is a drag, and picking on each move only slowed it.
+      if (e.pointerType === 'touch' || this.anim || e.buttons) return;
       this._lastMove = e;
       if (this._hoverQueued) return;
       this._hoverQueued = true;
