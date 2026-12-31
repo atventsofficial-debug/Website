@@ -563,14 +563,15 @@
 
   /* The glass, shared by the column and the button. */
   #app-side.is-dock :is(.dock, .dock-toggle) { background: rgba(18, 16, 16, 0.55); border: 1px solid rgba(255, 255, 255, 0.13); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.35); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
-  #app-side.is-dock .dock { display: none; flex-direction: column; align-items: center; gap: 2px; width: auto; padding: 5px; border-radius: 24px; transform-origin: 50% 100%; }
+  #app-side.is-dock .dock { display: none; flex-direction: column; align-items: center; gap: 10px; width: auto; padding: 10px 7px; border-radius: 28px; transform-origin: 50% 100%; }
   #app-side.is-dock.is-open .dock { display: flex; animation: dock-up .24s cubic-bezier(.2, .8, .2, 1); }
   #app-side.is-dock .dock-b { gap: 0; }
   #app-side.is-dock .dock-ic, #app-side.is-dock .dock:has(> :nth-child(9)) .dock-ic { width: 38px; height: 38px; margin: 0; border-radius: 50%; color: rgba(255, 255, 255, 0.86); background: none; box-shadow: none; transition: background .15s, color .15s; }
   #app-side.is-dock .dock-ic > svg { width: 19px; height: 19px; }
   #app-side.is-dock .dock-b:active .dock-ic { background: rgba(255, 255, 255, 0.12); }
   #app-side.is-dock .dock-b:is(.is-on, .is-playing, [aria-pressed="true"], [aria-expanded="true"]) .dock-ic { background: #e8501e; color: #fff; }
-  #app-side.is-dock .dock-sep { display: block; width: 22px; height: 1px; margin: 3px 0; background: rgba(255, 255, 255, 0.18); }
+  #app-side.is-dock .dock-b.is-locked .sq-lock { top: auto; bottom: -1px; right: -1px; width: 14px; height: 14px; box-shadow: 0 0 0 2px rgba(24, 22, 22, 0.95); }
+  #app-side.is-dock .dock-sep { display: block; width: 22px; height: 1px; margin: 2px 0; background: rgba(255, 255, 255, 0.18); }
   /* The tool's name, left of its icon for a moment after a tap (viewer.js bindDock). */
   #app-side.is-dock .dock-t { position: absolute; left: auto; right: calc(100% + 12px); top: 50%; margin-top: -14px; white-space: nowrap; max-width: none; padding: 6px 10px; border-radius: 8px; background: rgba(28, 26, 26, 0.9); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; font-size: 12px; opacity: 0; transform: translateX(4px); pointer-events: none; transition: opacity .15s, transform .15s; }
   #app-side.is-dock .dock-b.is-tap .dock-t { opacity: 1; transform: none; }
@@ -591,7 +592,7 @@
 }
 @keyframes dock-up { from { opacity: 0; transform: translateY(12px) scale(.92); } }
 /* A short phone: smaller icons, so the open column fits under the top bar. */
-@media (max-width: 960px) and (max-height: 720px) { #app-side.is-dock .dock-ic, #app-side.is-dock .dock:has(> :nth-child(9)) .dock-ic { width: 33px; height: 33px; } #app-side.is-dock .dock-ic > svg { width: 17px; height: 17px; } }
+@media (max-width: 960px) and (max-height: 720px) { #app-side.is-dock .dock { gap: 5px; } #app-side.is-dock .dock-ic, #app-side.is-dock .dock:has(> :nth-child(9)) .dock-ic { width: 33px; height: 33px; } #app-side.is-dock .dock-ic > svg { width: 17px; height: 17px; } }
 @media (prefers-reduced-motion: reduce) { #app-side.is-dock.is-open .dock { animation: none; } #app-side.is-dock .dock-toggle > svg { transition: none; } }
 
 /* ---------- the checkout: the character always in view, and the Instagram asked once here ---------- */
