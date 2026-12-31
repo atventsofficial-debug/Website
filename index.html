@@ -911,7 +911,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
       <div class="tools-g">
         <button class="sq" id="t-reset" aria-label="Reset view" title="Reset view"><svg><use href="#i-reset"/></svg><span class="sq-t" aria-hidden="true">Reset</span></button>
         <button class="sq is-on" id="t-crowd" aria-label="Show crowd" aria-pressed="true" title="Show crowd"><svg><use href="#i-people"/></svg><span class="sq-t" aria-hidden="true">Crowd</span></button>
-        <a class="sq" id="t-compare" href="#concerts" aria-label="Compare seats" title="Compare seats" hidden><svg><use href="#i-compare"/></svg><span class="sq-t" aria-hidden="true">Compare</span></a>
+        <button class="sq sq-drop" id="find-btn" type="button" aria-expanded="false" aria-controls="find-panel" aria-label="Find friends" title="Find friends" hidden><svg><use href="#i-search"/></svg><span class="sq-t" aria-hidden="true">Friends</span></button>
         <button class="sq sq-drop" id="t-access" type="button" aria-pressed="false" aria-controls="access" aria-label="Getting there" title="Getting there"><svg><use href="#i-pin"/></svg><span class="sq-lock" aria-hidden="true"><svg><use href="#i-lock"/></svg></span><span class="sq-t" aria-hidden="true">Directions</span></button>
         <button class="sq sq-drop" id="pack-btn" type="button" aria-expanded="false" aria-controls="pack-panel" aria-label="What to bring" title="What to bring" hidden><svg><use href="#i-bag"/></svg><span class="sq-t" aria-hidden="true">Checklist</span></button>
       </div>
@@ -961,6 +961,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     <section class="live-chat" id="live-chat" aria-label="Live chat" hidden></section>
     <section class="show-panel set-panel panel" id="set-panel" aria-label="Setlist" hidden></section>
     <section class="show-panel eye-panel panel" id="eye-panel" aria-label="Eye height" hidden></section>
+    <section class="show-panel find-panel panel" id="find-panel" aria-label="Find friends" hidden></section>
     <section class="show-panel pack-panel panel" id="pack-panel" aria-label="What to bring" hidden></section>
     <section class="compare panel" id="compare" aria-label="Compare seats" hidden></section>
     <section class="access panel" id="access" aria-label="Getting there" hidden></section>

@@ -21,6 +21,7 @@ import { plusList, plusKind } from './plusfeatures.js';
 import { bindPack, closePack, syncPack } from './packpanel.js';
 import { addCompare, autoPlaySet, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
+import { bindFind, syncFind } from './findfriend.js';
 import { startIntro, endIntro } from './coach.js';
 import { bindChat, closeChat, syncChat, openChat } from './chat.js';
 import { loadMates, matesBlock, bindMates, mateTags, resetMates, mates, startMatesLive, fanCardHtml, fillMatesList } from './fans.js';
@@ -423,7 +424,7 @@ export function paintViewer() {
     : p?.status === 'confirmed' && p.plan === 'plus' ? `
       <p class="eyebrow">Your 3D Pass Plus</p>
       <h2>Your seat is ready</h2>
-      <p>Take the tour to the view from your seat, with ${plusList(v)}. Tap any other seat, then Compare on its card, to set it beside yours.</p>
+      <p>Take the tour to the view from your seat, with ${plusList(v)}.</p>
       <div class="row-btns"><a class="btn btn-coral btn-sm" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a></div>
       ${matesBlock(p, { cats: v.catById })}`
     : p?.status === 'confirmed' ? `
@@ -503,6 +504,7 @@ function setMode(mode, seat) {
   $('#zoom').hidden = mode !== 'seat' && mode !== 'overview';
   showModeFor(mode);
   names?.namesMode(mode, seat);
+  syncFind();
   syncPack();
   paintAccess({ tourSeat });
   if (mode === 'overview' && onOverview) { const go = onOverview; onOverview = null; go(); }
@@ -595,15 +597,13 @@ function fillSeatCard(seat) {
       ? `<a class="btn btn-coral" href="#tour-${esc(p.id)}">Open my seat view ${icon('i-arrow')}</a>${up ? `<a class="btn btn-line" href="#upgrade-${esc(up.id)}">Upgrade to Plus · ${formatFee(UPGRADE_FEE)}</a>` : ''}`
       : p?.status === 'checking' ? `<a class="btn btn-line" href="#passes">${icon('i-clock')}Waiting for payment</a>`
         : `<a class="btn btn-coral" href="#buy-${e.id}">Unlock seat view · ${formatFee()} ${icon('i-arrow')}</a>${buyLink(e, `Tickets ${out}`, 'btn btn-line')}`;
-    $('#sc-actions').insertAdjacentHTML('beforeend', `<button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${esc(cmpLabel(seat))}</button>`);
-    if (p?.status === 'confirmed') $('#sc-dist').textContent = mine ? 'Your own seat. Tap another seat to compare it with this one.' : 'Your pass opens your own seat. Tap Compare to set this one beside it.';
+    if (p?.status === 'confirmed') $('#sc-dist').textContent = mine ? 'Your own seat.' : 'Your pass opens your own seat.';
     return;
   }
   $('#sc-actions').innerHTML = `
     <button class="btn btn-line" type="button" data-act="back">${icon('i-back')}Back to the map</button>
     ${p ? `<button class="btn ${mine ? 'btn-line' : 'btn-coral'}" type="button" data-act="mine" aria-pressed="${mine}">${icon(mine ? 'i-minus' : 'i-check', 'lead')}${mine ? 'Not my seat' : 'This is my seat'}</button>` : ''}
-    <button class="btn btn-line" type="button" data-act="share">${icon('i-share')}Share</button>
-    <button class="btn btn-line" type="button" data-act="compare">${icon('i-compare')}${esc(cmpLabel(seat))}</button>`;
+    <button class="btn btn-line" type="button" data-act="share">${icon('i-share')}Share</button>`;
 }
 
 // The stage's box for the tooltip, kept until a resize or scroll (read after writing the
@@ -694,6 +694,7 @@ export function bindViewer() {
   bindPack();
   bindChat({ pass: matesPass, chip: chatChip, here: chatHere, bubble: chatBubble });
   bindEye();
+  bindFind();
   bindDock();
   bindTabs();
   bindAccess({ tourSeat });
@@ -802,9 +803,6 @@ function tourPick(seat) {
   if (!p || !mine) return;
   // Looking at a fan from the list: only the fan's own seat sits them back down.
   if (state.tour.fanBlock) { if (seat.id === mine.id) state.scene.flyToSeat(mine); return; }
-  // With 3D Pass Plus a tap on any other seat leaves the tour for the view from above, with the
-  // fan's own seat as A in Compare and the tapped seat's card open, its Compare making it B.
-  if (p.plan === 'plus' && !state.tour.picking && seat.id !== mine.id) { compareFromTour(seat, mine); return; }
   if (state.tour.step === 1) {
     if (seat.cat === p.cat) tourCat(p.cat);
     else toast(`That is ${v.catById[seat.cat].name}. Your ticket is ${v.catById[p.cat].name}.`);
@@ -835,7 +833,7 @@ function compareFromTour(seat, mine) {
   cmpFrom = state.tour?.id || null;
   location.hash = `#seats-${state.venue.eventId}`;
 }
-const plusHint = p => (p?.plan === 'plus' ? '<p class="fine">With 3D Pass Plus, tap any other seat to compare it with yours.</p>' : '');
+const plusHint = () => '';
 // The way out of the tour to Compare, for a Plus pass: in the panel over the venue and in the seat.
 
 // The venue numbers another way: the fan's seat moves to where their ticket's row and number
@@ -1121,9 +1119,9 @@ function bindTabs() {
   const watch = new MutationObserver(placeTabs);
   const tools = $('#tools');
   if (tools) watch.observe(tools, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-  ['#access', '#set-panel', '#show-panel', '#eye-panel', '#pack-panel'].forEach(p => { const el = $(p); if (el) watch.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  ['#access', '#set-panel', '#show-panel', '#eye-panel', '#pack-panel', '#find-panel'].forEach(p => { const el = $(p); if (el) watch.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
   const chip = $('#app-chip');
-  if (window.ResizeObserver) { const ro = new ResizeObserver(queueTabs); [chip, tools, $('#app-side'), $('#access'), $('#set-panel'), $('#show-panel'), $('#eye-panel'), $('#pack-panel')].forEach(el => el && ro.observe(el)); }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(queueTabs); [chip, tools, $('#app-side'), $('#access'), $('#set-panel'), $('#show-panel'), $('#eye-panel'), $('#pack-panel'), $('#find-panel')].forEach(el => el && ro.observe(el)); }
   window.addEventListener('resize', queueTabs);
   WIDE?.addEventListener?.('change', queueTabs);
 }
@@ -1134,16 +1132,15 @@ function bindTabs() {
 // and there is no rail on the left in the tour (css/styles.css). The row's buttons
 // stand in for the rail's (which keep the state and open the panels) and copy how those look:
 // on, locked, playing or hidden. Compare is a link of its own, for a Plus pass.
-const DOCK = { crowd: '#t-crowd', chat: '#chat-btn', set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access', pack: '#pack-btn' };
-const TILE = { crowd: ['i-people', 'Crowd'], chat: ['i-livechat', 'Chat'], set: ['i-music', 'Setlist'], show: ['i-show', 'Show'], eye: ['i-eye', 'Height'], access: ['i-pin', 'Directions'], pack: ['i-bag', 'Checklist'] };
-const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'compare', 'set', 'show', 'eye', 'access', 'pack'];
+const DOCK = { crowd: '#t-crowd', chat: '#chat-btn', find: '#find-btn', set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access', pack: '#pack-btn' };
+const TILE = { crowd: ['i-people', 'Crowd'], chat: ['i-livechat', 'Chat'], find: ['i-search', 'Find friends'], set: ['i-music', 'Setlist'], show: ['i-show', 'Show'], eye: ['i-eye', 'Height'], access: ['i-pin', 'Directions'], pack: ['i-bag', 'Checklist'] };
+const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'find', 'set', 'show', 'eye', 'access', 'pack'];
 function dock(keys = ['set', 'show', 'eye', 'access', 'pack'], p = null) {
   const tile = key => {
     if (key === 'capture') return `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>`;
     if (key === '|') return '<i class="dock-sep" aria-hidden="true"></i>';
     if (key === 'numopen') return `<button class="dock-b is-pos" type="button" data-tour="numopen" aria-label="See other seat position options"><span class="dock-ic">${icon('i-seat')}</span><span class="dock-t" aria-hidden="true">Seat position</span></button>`;
     if (key === 'again') return `<button class="dock-b is-venue" type="button" data-tour="again" aria-label="See the whole venue"><span class="dock-ic">${icon('i-venue')}</span><span class="dock-t" aria-hidden="true">Whole venue</span></button>`;
-    if (key === 'compare') return p?.plan === 'plus' ? `<a class="dock-b" href="#seats-${esc(p.eventId)}" data-cmp-go aria-label="Compare seats"><span class="dock-ic">${icon('i-compare')}</span><span class="dock-t" aria-hidden="true">Compare</span></a>` : '';
     const [ic, label] = TILE[key];
     return `<button class="dock-b is-${key}" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span>${key === 'chat' ? '<span class="chat-badge" aria-hidden="true" hidden></span>' : ''}</span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
   };
@@ -1210,6 +1207,7 @@ function paintSeatChip(p, s, cat) {
 
 function paintTour() {
   const p = tourPass(), v = state.venue, s = ticketSeat();
+  syncFind();
   if (!p || !s) return;
   const cat = v.catById[p.cat], step = state.tour.step, e = v.meta;
   syncCapture();
