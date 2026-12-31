@@ -39,10 +39,10 @@ const RUDE_RE = new RegExp(`(^|[^\\p{L}\\p{N}])(${RUDE.join('|')})(?=$|[^\\p{L}\
 const cut = (s, n) => [...s].slice(0, n).join('');
 
 // The text as it will show, or '' when nothing is left to say.
-export function cleanText(v) {
+export function cleanText(v, max = MAX_TEXT) {
   let s = line(v).replace(URLISH, ' ').replace(/\s+/g, ' ').trim();
   s = s.replace(RUDE_RE, (m, pre, word) => pre + word[0] + '*'.repeat([...word].length - 1));
-  return cut(s, MAX_TEXT);
+  return cut(s, max);
 }
 
 // The name other fans see beside the message.

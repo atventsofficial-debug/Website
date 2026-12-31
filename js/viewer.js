@@ -158,6 +158,7 @@ function blockPins(p) {
 }
 function paintMates() {
   syncChat();
+  syncDm();
   syncPack();
   const p = matesPass();
   if (p) {
@@ -202,6 +203,28 @@ function focusFriend(fr) {
   showFanOnMap(mate ? { ...mate, avatar: fr.avatar } : { seat: fr.id, cat: s.cat, name: fr.name, avatar: fr.avatar, sameCat: fr.sameCat });
   return true;
 }
+// ---------------------------------------------------------------- messages between fans
+//
+// js/dm.js, loaded only once a paid pass is in the tour and messages are on (PayStore): the
+// Messages button in the seat tools, its red count, and "Send a message" on a fan's card.
+let dmMod = null;
+const dmOpts = { pass: () => matesPass() };
+const dmOn = () => { const p = matesPass(); return !!(p && p.status === 'confirmed' && p.route === 'paid' && p.token && state.store?.dmTicket && state.tour); };
+const loadDm = () => (dmMod ||= import('./dm.js').catch(() => { dmMod = null; return null; }));
+function syncDm() {
+  const btn = $('#dm-btn'), on = dmOn();
+  if (btn) btn.hidden = !on;
+  if (on) loadDm().then(m => m?.syncDm(dmOpts));
+  else if (dmMod) dmMod.then(m => m?.closeDm());
+}
+// Only a fan of the same category as this paid pass, never their own card.
+function canDm(f) {
+  const p = matesPass();
+  return !!(dmOn() && f && !f.mine && !f.locked && f.seat && f.cat === p.cat && f.seat !== p.seat);
+}
+// The avatar's number from its picture's address (js/seatname.js avatarSrc), for the message.
+const avatarNoOf = f => Number(/a(\d+)\.webp/.exec(String(f?.avatar || ''))?.[1]) || 1;
+
 // While a fan is lit up the screen is theirs: the panels and buttons step aside and their
 // card sits at the bottom as the one thing to read and tap (css: .stage.is-fanfocus).
 function paintFocus() {
@@ -246,7 +269,7 @@ function openFanCard(f) {
   const v = state.venue, s = seatOf(f.seat), box = $('#fan-card');
   if (!v || !box) return;
   box.classList.toggle('is-sheet', !f.locked && state.tour?.fan === f);
-  box.innerHTML = fanCardHtml(f, { cat: v.catById[f.cat]?.name || '', seat: s ? seatText(s) : '', unlock: `#buy-${v.eventId}`, fee: formatFee() });
+  box.innerHTML = fanCardHtml(f, { cat: v.catById[f.cat]?.name || '', seat: s ? seatText(s) : '', unlock: `#buy-${v.eventId}`, fee: formatFee(), dm: canDm(f) });
   box.hidden = false;
   box.querySelector('.fan-card-in')?.focus?.();
   // Their real Instagram picture over the first letter, once it arrives.
@@ -706,6 +729,7 @@ export function bindViewer() {
   bindEye();
   bindFind({ onPick: focusFriend });
   bindDock();
+  $('#dm-btn')?.addEventListener('click', () => loadDm().then(m => m?.toggleDm(dmOpts)));
   bindTabs();
   bindAccess({ tourSeat });
   $('#fan-card').addEventListener('click', e => {
@@ -713,6 +737,13 @@ export function bindViewer() {
     // Closing a lit-up fan's card ends looking at them: colours and panels come back.
     if (e.target === e.currentTarget || act === 'close') { if (state.tour?.fan && e.currentTarget.classList.contains('is-sheet')) clearFan(); else closeFanCard(); }
     if (act === 'edit') { closeFanCard(); $('#app-side [data-mates="edit"]')?.click(); }
+    // A message to this fan (js/dm.js): their card and the green go, the conversation opens.
+    if (act === 'dm') {
+      const f = state.tour?.fan;
+      const s = f && seatOf(f.seat), who = f && { seat: f.seat, name: f.name, avatar: avatarNoOf(f) };
+      if (state.tour?.fan) clearFan(); else closeFanCard();
+      if (who && s) loadDm().then(m => m?.openDmWith(dmOpts, who));
+    }
     if (e.target.closest('a[href^="#unlock-"], a[href^="#buy-"]')) closeFanCard();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (state.tour?.fan) clearFan(); else closeFanCard(); if (state.tour?.numOpen) setNumOpen(false); } });
@@ -1142,9 +1173,9 @@ function bindTabs() {
 // and there is no rail on the left in the tour (css/styles.css). The row's buttons
 // stand in for the rail's (which keep the state and open the panels) and copy how those look:
 // on, locked, playing or hidden. Compare is a link of its own, for a Plus pass.
-const DOCK = { crowd: '#t-crowd', chat: '#chat-btn', find: '#find-btn', set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access', pack: '#pack-btn' };
-const TILE = { crowd: ['i-people', 'Crowd'], chat: ['i-livechat', 'Chat'], find: ['i-search', 'Find friends'], set: ['i-music', 'Setlist'], show: ['i-show', 'Show'], eye: ['i-eye', 'Height'], access: ['i-pin', 'Directions'], pack: ['i-bag', 'Checklist'] };
-const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'find', 'set', 'show', 'eye', 'access', 'pack'];
+const DOCK = { crowd: '#t-crowd', chat: '#chat-btn', find: '#find-btn', dm: '#dm-btn', set: '#set-btn', show: '#show-btn', eye: '#eye-btn', access: '#t-access', pack: '#pack-btn' };
+const TILE = { crowd: ['i-people', 'Crowd'], chat: ['i-livechat', 'Chat'], find: ['i-search', 'Find friends'], dm: ['i-send', 'Messages'], set: ['i-music', 'Setlist'], show: ['i-show', 'Show'], eye: ['i-eye', 'Height'], access: ['i-pin', 'Directions'], pack: ['i-bag', 'Checklist'] };
+const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'find', 'dm', 'set', 'show', 'eye', 'access', 'pack'];
 function dock(keys = ['set', 'show', 'eye', 'access', 'pack'], p = null) {
   const tile = key => {
     if (key === 'capture') return `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>`;
@@ -1152,7 +1183,7 @@ function dock(keys = ['set', 'show', 'eye', 'access', 'pack'], p = null) {
     if (key === 'numopen') return `<button class="dock-b is-pos" type="button" data-tour="numopen" aria-label="See other seat position options"><span class="dock-ic">${icon('i-seat')}</span><span class="dock-t" aria-hidden="true">Seat position</span></button>`;
     if (key === 'again') return `<button class="dock-b is-venue" type="button" data-tour="again" aria-label="See the whole venue"><span class="dock-ic">${icon('i-venue')}</span><span class="dock-t" aria-hidden="true">Whole venue</span></button>`;
     const [ic, label] = TILE[key];
-    return `<button class="dock-b is-${key}" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span>${key === 'chat' ? '<span class="chat-badge" aria-hidden="true" hidden></span>' : ''}</span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
+    return `<button class="dock-b is-${key}" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span>${key === 'chat' || key === 'dm' ? '<span class="chat-badge" aria-hidden="true" hidden></span>' : ''}</span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
   };
   return `<div class="dock" role="group" aria-label="Seat tools">${keys.map(tile).join('')}</div>`;
 }
@@ -1252,6 +1283,7 @@ function paintSeatChip(p, s, cat) {
 function paintTour() {
   const p = tourPass(), v = state.venue, s = ticketSeat();
   syncFind();
+  syncDm();
   if (!p || !s) return;
   const cat = v.catById[p.cat], step = state.tour.step, e = v.meta;
   syncCapture();
@@ -1288,7 +1320,7 @@ function paintTour() {
   if (phoneDock) {
     side.classList.remove('is-mini');
     side.innerHTML = dock([...SEAT_TOOLS, '|', ...(s.standing ? [] : ['numopen']), 'again'], p)
-      + `<button class="dock-toggle" type="button" data-tour="dockopen" aria-expanded="${!!t.dockOpen}" aria-label="Seat tools">${icon('i-tools')}${icon('i-x')}<i class="dock-on" aria-hidden="true"></i></button>`;
+      + `<button class="dock-toggle" type="button" data-tour="dockopen" aria-expanded="${!!t.dockOpen}" aria-label="Seat tools">${icon('i-tools')}${icon('i-x')}<i class="dock-on" aria-hidden="true"></i><span class="chat-badge dm-badge" hidden></span></button>`;
     syncDock();
     renderCats();
     state.scene?.setMine(markedIds());
