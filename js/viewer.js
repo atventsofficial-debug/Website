@@ -684,9 +684,13 @@ export function bindViewer() {
     apply(state[key]);
   });
   toggle($('#t-crowd'), 'crowd', on => state.scene?.setCrowd(on));
+  // On a phone the corner button turns the view to landscape (Organoo, 31 Dec 2026): wider,
+  // like a video. On a computer it hides the panels as before.
+  if (PHONE.matches) bindRotate($('#t-min'));
   // Hides every panel over the venue, so the view fills the screen; the same button brings
   // them back. It stays that way for the visit, from one venue or seat to the next.
   $('#t-min').addEventListener('click', e => {
+    if (PHONE.matches) return;
     const btn = e.currentTarget, on = !$('#stage').classList.contains('is-min');
     $('#stage').classList.toggle('is-min', on);
     btn.setAttribute('aria-pressed', on);
@@ -1039,6 +1043,52 @@ function seatNote(p, s) {
 
 function capture() {
   import('./capture.js').then(m => m.startCapture(state.scene, { title: state.venue?.meta?.title, seat: mineText(ticketSeat()) })).catch(() => toast('The camera could not start. Please try again.'));
+}
+
+// ---------------------------------------------------------------- landscape on a phone
+//
+// Where the browser can turn the screen (Android), the page goes full screen and locks to
+// landscape. Where it cannot (an iPhone, or a phone with its rotation locked), the stage is
+// drawn a quarter turn round (html.is-turned, css/mobile.css) so the fan turns the phone on
+// its side; scene3d.js turns a finger's place back. Turning the phone itself to landscape
+// with auto-rotate on needs neither, so the quarter turn comes off by itself then.
+const PHONE = window.matchMedia?.('(pointer: coarse) and (max-width: 960px), (pointer: coarse) and (max-height: 500px)') || { matches: false };
+const LANDSCAPE = window.matchMedia?.('(orientation: landscape)');
+function bindRotate(btn) {
+  if (!btn) return;
+  const root = document.documentElement;
+  const paint = () => {
+    const on = root.classList.contains('is-turned') || !!document.fullscreenElement;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', on ? 'Back to portrait' : 'Rotate to landscape');
+    btn.title = btn.getAttribute('aria-label');
+    btn.querySelector('use')?.setAttribute('href', '#i-rotate');
+  };
+  const turn = on => { root.classList.toggle('is-turned', on); paint(); state.scene?.resize?.(); };
+  btn.addEventListener('click', async () => {
+    if (root.classList.contains('is-turned')) { turn(false); return; }
+    if (document.fullscreenElement) { try { screen.orientation?.unlock?.(); await document.exitFullscreen(); } catch { /* left as it is */ } paint(); return; }
+    if (LANDSCAPE?.matches) return;   // already on its side
+    try {
+      await root.requestFullscreen({ navigationUI: 'hide' });
+      await screen.orientation.lock('landscape');
+      paint();
+    } catch {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      turn(true);
+    }
+  });
+  document.addEventListener('fullscreenchange', paint);
+  LANDSCAPE?.addEventListener?.('change', () => { if (LANDSCAPE.matches && root.classList.contains('is-turned')) turn(false); });
+  // Typing while turned: the phone's keyboard comes up along the upright screen's foot, across
+  // the turned view, so the view comes back upright for the typing (chat, friend search, DM).
+  document.addEventListener('focusin', e => {
+    if (root.classList.contains('is-turned') && e.target.matches?.('input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable]')) turn(false);
+  });
+  // Leaving the 3D view always comes back upright.
+  addEventListener('hashchange', () => { if (root.classList.contains('is-turned')) turn(false); });
+  paint();
 }
 
 // On a computer the buttons sit in the bar along the top (css/styles.css), either side of the
