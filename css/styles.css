@@ -2620,8 +2620,6 @@ body { font-family: var(--font); font-feature-settings: "cv11", "ss01"; }
    the right, in light cards on the dark page. The form's side panel steps aside meanwhile. */
 .host.is-paying, .host.is-form { grid-template-columns: minmax(0, 1fr); }
 /* The price list is a page of its own, the first step: the concerts and the form leave it out. */
-.host:not(.is-plans) .price-list { display: none; }
-.host.is-plans .price-list { margin-top: 0; padding-top: 0; border-top: 0; }
 .pay-sheet {
   --c-bg: #fff; --c-bg-2: #f7f5f2; --c-line: #e6e1da; --c-line-2: #cdc6bc;
   --c-text: #0e0e0e; --c-muted: #6b6560; --c-soft: #fff3ec;
