@@ -919,8 +919,8 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
       <div class="s3d-m">
         <figure class="s3d-hero"><img src="assets/tour/seat-640.webp" srcset="assets/tour/seat-640.webp 640w, assets/tour/seat.webp 1200w" sizes="92vw" alt="The stage seen from a seat in 3D" decoding="async">
           <figcaption><span class="s3d-chip">${icon('i-seat')}Seat view in 3D</span><b>See the stage from any seat, before you buy or before the night.</b><small>${unlock.plan === 'plus' ? `3D Pass Plus · ${formatFee(PLUS_FEE)} · one seat, one event, and the show around it` : `3D seat view · ${formatFee()} · one seat, one event`}</small></figcaption></figure>
-        <ol class="s3d-steps" aria-label="Three steps">
-          <li class="is-done"><i>1</i><span>Pass</span></li><li class="is-on"><i>2</i><span>Event</span></li><li><i>3</i><span>Seat &amp; pay</span></li>
+        <ol class="s3d-steps" aria-label="Two steps">
+          <li class="is-on"><i>1</i><span>Event</span></li><li><i>2</i><span>Seat &amp; pay</span></li>
         </ol>
         <button type="button" class="uf-field s3d-select" id="s3d-ev" aria-haspopup="dialog"><small>Which event?</small><b>Choose your event</b>${icon('i-down')}</button>
         <p class="s3d-note">${icon('i-seat')}<span>Next you pick the seat: the one on your ticket, or one you are thinking of buying. Category, section, row and seat, then pay.</span></p>
