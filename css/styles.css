@@ -1197,7 +1197,7 @@ html.menu-lock body { overflow: hidden; }
   .in-tour .tools #t-reset, .in-tour .tour-end { display: none; }
   /* The panels open under their buttons, as see-through as the bar, above the categories. */
   .stage { --glass-2: rgba(24, 21, 21, 0.86); }
-  .stage:is(.show-open, .set-open, .eye-open, .pack-open, .access-open) .pov-hint { opacity: 0; }
+  .stage:is(.show-open, .set-open, .eye-open, .pack-open, .find-open, .access-open) .pov-hint { opacity: 0; }
   .stage .show-panel, .stage .access { top: calc(var(--bar-b) + 14px); left: var(--drop-x, 14px); right: auto; max-height: calc(100% - var(--bar-b) - 14px - 104px); background: rgba(20, 18, 18, 0.95); border-color: rgba(255, 255, 255, 0.12); border-radius: 22px; }
   .stage.is-seat .show-panel, .stage.is-seat .access, .stage.map-open .access { max-height: calc(100% - var(--bar-b) - 14px - 18px); }
   .stage :is(.event-card, .compare, .pov-hint) { top: calc(var(--bar-b) + 14px); }
@@ -1405,7 +1405,7 @@ html.menu-lock body { overflow: hidden; }
   .ig-panel .mates-scroll { max-height: 48svh; }
   .ig-panel .mates-form .btn-line { background: transparent; color: var(--text); border-color: rgba(255, 255, 255, 0.24); }
   /* A sheet from the bottom (show mode, the setlist) takes the panel's place while open. */
-  .stage:is(.show-open, .set-open, .eye-open, .pack-open) .app-side, .in-tour .stage.is-seat:is(.show-open, .set-open, .eye-open, .pack-open) .app-side { opacity: 0; pointer-events: none; }
+  .stage:is(.show-open, .set-open, .eye-open, .pack-open, .find-open) .app-side, .in-tour .stage.is-seat:is(.show-open, .set-open, .eye-open, .pack-open, .find-open) .app-side { opacity: 0; pointer-events: none; }
   .tools .sq { width: 42px; height: 42px; }
   .tools .sq svg { width: 19px; height: 19px; }
   .stage.is-seat .tools { top: calc(max(16px, env(safe-area-inset-top, 0px)) + 62px); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + var(--seat-h, 0px) + 28px); }
@@ -4614,3 +4614,28 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 /* One pass on sale (31 Dec 2026, Organoo): a tool the fan cannot open is not shown at all,
    rather than shown with a lock. */
 .sq.is-locked, .dock-b.is-locked { display: none !important; }
+
+/* ---------- Find friends (js/findfriend.js, 31 Dec 2026, in place of Compare) ----------
+   One search field and the friends as avatars in a row that scrolls sideways; a tap takes the
+   camera to them. A found friend's glass label wears a coral edge. */
+.show-panel.find-panel { width: 380px; }
+.ff-field { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.6); }
+.ff-field:focus-within { border-color: #e8501e; }
+.ff-field > svg { flex: none; width: 18px; height: 18px; }
+.ff-field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: #fff; font: 500 16px var(--font); outline: none; }
+.ff-field input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.ff-field input::-webkit-search-cancel-button { filter: invert(1); opacity: .6; }
+.ff-k { margin: 2px 0 -6px; font: 700 11px/1 var(--font); letter-spacing: .12em; color: rgba(255, 255, 255, 0.5); }
+.ff-k:empty { display: none; }
+.ff-list { display: flex; gap: 6px; margin: 0 calc(var(--s4) * -1); padding: 4px var(--s4) 2px; list-style: none; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.ff-list::-webkit-scrollbar { display: none; }
+.ff-list > li { flex: none; scroll-snap-align: start; }
+.ff-list button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; padding: 4px 0; border: 0; border-radius: 16px; background: none; color: #fff; cursor: pointer; }
+.ff-list button:active { background: rgba(255, 255, 255, 0.08); }
+.ff-ring { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; padding: 3px; background: conic-gradient(var(--c, #e8501e) 0 75%, rgba(255, 255, 255, 0.14) 0); }
+.ff-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #121111; }
+.ff-list b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 13.5px/1.1 var(--font); }
+.ff-list small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: rgba(244, 240, 238, 0.6); white-space: nowrap; }
+.ff-list .ff-none { flex: 1; padding: 8px 0 4px; font-size: 14px; line-height: 1.45; color: rgba(244, 240, 238, 0.7); white-space: normal; }
+.sn-glass.is-found { border-color: #e8501e; box-shadow: 0 0 0 3px rgba(232, 80, 30, 0.28), 0 10px 30px rgba(0, 0, 0, 0.35); }
+@media (max-width: 960px) { .show-panel.find-panel { width: auto; } }

@@ -88,6 +88,33 @@ export function namesMode(mode, seat) {
   if (v.layer) paintItems(v);
 }
 
+// Find friends (js/findfriend.js): the names that match `q` (or, with none, the fans nearest the
+// fan's own seat), each with where they sit from it. `null` while the names have not loaded.
+export function friendsFor(q = '', max = 8) {
+  const v = V;
+  if (!v?.people) return null;
+  const ref = v.own?.seat || v.seat || null, focus = v.sc.focus;
+  const k = String(q).trim().toLowerCase().replace(/^@/, '');
+  let list = v.people.filter(p => !ref || p.seat.id !== ref.id);
+  if (k) list = list.filter(p => p.n.toLowerCase().includes(k)).sort((a, b) => a.n.toLowerCase().indexOf(k) - b.n.toLowerCase().indexOf(k));
+  else if (ref) list = list.map(p => ({ p, d: Math.hypot(p.seat.x - ref.x, p.seat.y - ref.y, p.seat.z - ref.z) })).sort((a, b) => a.d - b.d).map(x => x.p);
+  return {
+    total: list.length,
+    list: list.slice(0, max).map(p => ({ id: p.seat.id, name: p.n, avatar: avatarSrc(p.a), color: p.color, cat: v.venue.catById?.[p.seat.cat]?.name || '', where: whereFrom(ref, p.seat, focus) })),
+  };
+}
+// The camera goes to a friend found by name, and their label stays on them until another is found.
+export function goFriend(seatId) {
+  const v = V;
+  const p = v?.people?.find(x => x.seat.id === seatId);
+  if (!p) return false;
+  v.found = seatId;
+  v.labels = true;
+  turnTo(v, p);
+  if (v.layer) paintItems(v);
+  return true;
+}
+
 // The fan's own pass changed (paid, switched off in My Passes): the pins again.
 export function namesRefresh({ refetch = false } = {}) {
   const v = V;
@@ -171,6 +198,8 @@ function overviewItems(v) {
     el.innerHTML = `<span class="sn-stack">${shown.map(p => img(p.a)).join('')}</span><b data-no-i18n>${n === 1 ? esc(shown[0].n) : n === 2 ? '2' : `+${n - 2}`}</b>`;
     v.items.push({ el, x: b.x, y: b.y, z: b.z });
   }
+  const found = v.found && v.people.find(p => p.seat.id === v.found);
+  if (found) foundItem(v, found);
   if (own?.seat) {
     const s = own.seat;
     const dot = document.createElement('span');
@@ -211,10 +240,13 @@ function seatItems(v) {
   }
   near.sort((a, b) => a.d - b.d);
   const list = near.slice(0, MAX_GLASS);
+  // A friend found by name (Find friends) always has their label, wherever they sit.
+  const found = v.found && v.people.find(p => p.seat.id === v.found);
+  if (found && found.seat.id !== ref.id && !list.some(x => x.p === found)) list.unshift({ p: found, d: 0 });
   v.near = list;
   if (!list.length) return;
   showFriends(v, list);
-  if (!v.labels) return;
+  if (!v.labels && !found) return;
   for (const { p } of list) {
     const s = p.seat, y = s.y + (s.standing ? 1.75 : 1.2);
     const dot = document.createElement('span');
@@ -223,11 +255,26 @@ function seatItems(v) {
     v.items.push({ el: dot, x: s.x, y, z: s.z });
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = 'sn-o sn-glass';
+    el.className = `sn-o sn-glass${p.seat.id === v.found ? ' is-found' : ''}`;
     el.dataset.seat = s.id;
     el.innerHTML = `${img(p.a)}<span class="sn-glass-t"><b data-no-i18n>${esc(p.n)}</b><small>${esc(whereFrom(ref, s, f) + (s.sec === ref.sec && s.ri !== ref.ri ? (whereFrom(ref, s, f).startsWith('↑') ? ' ahead' : ' behind') : ''))}</small></span>`;
     v.items.push({ el, x: s.x, y, z: s.z });
   }
+}
+
+// The friend found by name over the venue: their glass label and a dot on their seat.
+function foundItem(v, p) {
+  const s = p.seat, y = s.y + (s.standing ? 1.75 : 1.2);
+  const dot = document.createElement('span');
+  dot.className = 'sn-o sn-dot is-pulse';
+  dot.style.setProperty('--c', p.color);
+  v.items.push({ el: dot, x: s.x, y, z: s.z });
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'sn-o sn-glass is-found';
+  el.dataset.seat = s.id;
+  el.innerHTML = `${img(p.a)}<span class="sn-glass-t"><b data-no-i18n>${esc(p.n)}</b><small>${esc(blockName(s))}</small></span>`;
+  v.items.push({ el, x: s.x, y, z: s.z });
 }
 
 function showFriends(v, list) {
@@ -247,7 +294,16 @@ function showFriends(v, list) {
   // On the left, clear of the view's tools: beside their column on a phone, under their bar on
   // a computer.
   const t = document.getElementById('tools')?.getBoundingClientRect(), h = host.getBoundingClientRect();
-  if (t?.width) {
+  // A phone in the seat (laid out like a live stream): the tools are in the left corner at the
+  // foot and the chat at the right, so the button sits up top, under the back arrow.
+  const top = host.classList.contains('has-dock') && document.querySelector('.app-top')?.getBoundingClientRect();
+  if (top?.height) {
+    v.friends.style.left = '';
+    v.friends.style.top = `${Math.round(top.bottom - h.top + 10)}px`;
+    v.friends.style.transform = 'none';
+    v.friends.classList.add('is-top');
+  } else if (t?.width) {
+    v.friends.classList.remove('is-top');
     const col = t.height > t.width;
     v.friends.style.left = `${Math.round(col ? t.right - h.left + 10 : 14)}px`;
     v.friends.style.top = `${Math.round(col ? t.top - h.top + 4 : t.bottom - h.top + 12)}px`;

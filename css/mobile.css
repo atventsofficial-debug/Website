@@ -540,9 +540,9 @@
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size: max(16px, 1em); }
 }
 
-/* ---------- the seat on a phone (31 Dec 2026): the chat at the foot, the tools in the corner ----------
-   In the seat the live chat takes the foot of the screen from the left edge, and the tools wait
-   in one round glass button in the corner right of it. A tap opens them upward in a dark glass
+/* ---------- the seat on a phone (31 Dec 2026): laid out like a live stream ----------
+   In the seat the live chat stands in the right corner at the foot, and the tools wait in one
+   round glass button in the left corner. A tap opens them upward in a dark glass
    column: white icons with no tiles, the open ones in a coral circle, and the tool's name beside
    it for a moment after a tap. The seat itself is named in the chip at the top (#seat-chip). */
 .seat-chip { display: none; }
@@ -552,14 +552,16 @@
   body.in-tour .app-top .ig-chip { display: none !important; }
 
   body.in-tour .stage #app-side.is-dock {
-    left: auto; right: max(12px, env(safe-area-inset-right, 0px)); top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); margin: 0; transform: none;
+    left: max(12px, env(safe-area-inset-left, 0px)); right: auto; top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); margin: 0; transform: none;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     width: auto; height: auto; max-height: none; padding: 0; border: 0; border-radius: 0; overflow: visible;
     background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   /* The tool sheets (setlist, show mode…) leave the corner button in sight. */
-  body.in-tour .stage.has-dock:is(.show-open, .set-open, .eye-open, .pack-open) #app-side.is-dock { opacity: 1; pointer-events: auto; }
-  .stage.has-dock :is(.show-panel, .compare, .access) { right: calc(max(12px, env(safe-area-inset-right, 0px)) + 58px); }
+  body.in-tour .stage.has-dock:is(.show-open, .set-open, .eye-open, .pack-open, .find-open) #app-side.is-dock { opacity: 1; pointer-events: auto; }
+  /* A tool's sheet takes the whole width, above the corner button (31 Dec 2026, like a live
+     stream's sheets): the button stays in reach to switch to another tool. */
+  .stage.has-dock :is(.show-panel, .compare, .access) { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: auto; max-width: none; top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 58px); max-height: 60%; }
 
   /* The glass, shared by the column and the button. */
   #app-side.is-dock :is(.dock, .dock-toggle) { background: rgba(18, 16, 16, 0.55); border: 1px solid rgba(255, 255, 255, 0.13); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.35); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
@@ -573,7 +575,7 @@
   #app-side.is-dock .dock-b.is-locked .sq-lock { top: auto; bottom: -1px; right: -1px; width: 14px; height: 14px; box-shadow: 0 0 0 2px rgba(24, 22, 22, 0.95); }
   #app-side.is-dock .dock-sep { display: block; width: 22px; height: 1px; margin: 2px 0; background: rgba(255, 255, 255, 0.18); }
   /* The tool's name, left of its icon for a moment after a tap (viewer.js bindDock). */
-  #app-side.is-dock .dock-t { position: absolute; left: auto; right: calc(100% + 12px); top: 50%; margin-top: -14px; white-space: nowrap; max-width: none; padding: 6px 10px; border-radius: 8px; background: rgba(28, 26, 26, 0.9); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; font-size: 12px; opacity: 0; transform: translateX(4px); pointer-events: none; transition: opacity .15s, transform .15s; }
+  #app-side.is-dock .dock-t { position: absolute; right: auto; left: calc(100% + 12px); top: 50%; margin-top: -14px; white-space: nowrap; max-width: none; padding: 6px 10px; border-radius: 8px; background: rgba(28, 26, 26, 0.9); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; font-size: 12px; opacity: 0; transform: translateX(-4px); pointer-events: none; transition: opacity .15s, transform .15s; }
   #app-side.is-dock .dock-b.is-tap .dock-t { opacity: 1; transform: none; }
 
   /* The round button in the corner: four squares closed, a cross open, a coral dot while a tool is on. */
@@ -585,9 +587,10 @@
   #app-side.is-dock .dock-on { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #e8501e; border: 2px solid rgba(18, 16, 16, 0.9); display: none; }
   #app-side.is-dock:not(.is-open):has(.dock-b:is(.is-on, .is-playing, [aria-pressed="true"], [aria-expanded="true"])) .dock-on { display: block; }
 
-  /* The live chat at the foot from the left edge, the corner button right of it. */
-  .stage.has-dock .live-chat { top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); right: calc(max(12px, env(safe-area-inset-right, 0px)) + 58px); width: auto; max-height: 36%; }
-  .stage.has-dock:is(.show-open, .set-open, .eye-open, .pack-open, .has-compare) .live-chat { display: none; }
+  /* The live chat in the right corner, as on a live stream (31 Dec 2026): a column at the foot
+     of the right edge, the corner button with the tools in the left corner. */
+  .stage.has-dock .live-chat { top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: min(68%, calc(100% - 24px - 58px)); max-height: 40%; }
+  .stage.has-dock:is(.show-open, .set-open, .eye-open, .pack-open, .find-open, .has-compare) .live-chat { display: none; }
   .stage.has-dock:has(#access:not([hidden])) .live-chat { display: none; }
 }
 @keyframes dock-up { from { opacity: 0; transform: translateY(12px) scale(.92); } }
