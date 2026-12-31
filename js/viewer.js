@@ -1324,7 +1324,9 @@ function paintTour() {
   side.classList.toggle('is-open', phoneDock && !!t.dockOpen);
   if (phoneDock) {
     side.classList.remove('is-mini');
-    side.innerHTML = dock([...SEAT_TOOLS, '|', ...(s.standing ? [] : ['numopen']), 'again'], p)
+    // No Whole venue at the foot of the column (Organoo, 31 Dec 2026): the back arrow at the
+    // top leaves the seat.
+    side.innerHTML = dock([...SEAT_TOOLS, ...(s.standing ? [] : ['|', 'numopen'])], p)
       + `<button class="dock-toggle" type="button" data-tour="dockopen" aria-expanded="${!!t.dockOpen}" aria-label="Seat tools">${icon('i-tools')}${icon('i-x')}<i class="dock-on" aria-hidden="true"></i><span class="chat-badge dm-badge" hidden></span></button>`;
     syncDock();
     renderCats();
