@@ -905,7 +905,7 @@ function sitDown() {
   chatOnArrive = setTimeout(() => {
     const mode = state.scene?.mode;
     chatOnArrive = mode === 'flying' ? -1 : 0;
-    if (mode === 'seat') openChat();
+    if (mode === 'seat') { openChat(); rotateInvite.start?.(); }
   }, 6000);
   autoPlaySet();
 }
@@ -914,6 +914,7 @@ function chatAfterLanding() {
   if (chatOnArrive > 0) clearTimeout(chatOnArrive);
   chatOnArrive = 0;
   openChat();
+  rotateInvite.start?.();
 }
 
 // Fly to the fan's category; My Category and My Seat stay, My Seat sits them down.
@@ -1088,7 +1089,47 @@ function bindRotate(btn) {
   });
   // Leaving the 3D view always comes back upright.
   addEventListener('hashchange', () => { if (root.classList.contains('is-turned')) turn(false); });
-  paint();
+  paint();  inviteRotate(btn);
+}
+
+// The rotate button asks to be tapped (Organoo, 1 Jan 2027): once the fan sits down, the phone
+// on it tips over to landscape and back with a soft coral ring, three times six seconds apart,
+// and the first time a small "Rotate" label slides out beside it. Once the fan has used the
+// button it never asks again; nor while the view is already wide; with reduced motion, only
+// the label shows, once.
+const ROTATE_SEEN = 'atvents-rotate-seen';
+const rotateInvite = {};
+function inviteRotate(btn) {
+  const root = document.documentElement, stage = $('#stage');
+  if (!stage) return;
+  const seen = () => { try { return localStorage.getItem(ROTATE_SEEN) === '1'; } catch { return false; } };
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const wide = () => root.classList.contains('is-turned') || !!document.fullscreenElement || LANDSCAPE?.matches;
+  let timers = [], played = false;
+  // Only touching a class that is there: removing an absent one still rewrites the attribute,
+  // which would wake the stage's observer below again and again.
+  const off = (el, c) => { if (el.classList.contains(c)) el.classList.remove(c); };
+  const stop = () => { timers.forEach(clearTimeout); timers = []; off(btn, 'is-inviting'); off(stage, 'rot-hint'); };
+  btn.addEventListener('click', () => { try { localStorage.setItem(ROTATE_SEEN, '1'); } catch { /* private mode */ } stop(); });
+  if (!btn.querySelector('.rot-tip')) btn.insertAdjacentHTML('beforeend', '<span class="rot-tip" aria-hidden="true">Rotate</span>');
+  const play = k => {
+    if (seen() || wide() || !stage.classList.contains('is-seat')) { stop(); return; }
+    if (!still) {
+      btn.classList.remove('is-inviting'); void btn.offsetWidth; btn.classList.add('is-inviting');
+      timers.push(setTimeout(() => off(btn, 'is-inviting'), 1300));
+    }
+    if (k === 0) {
+      stage.classList.add('rot-hint');
+      timers.push(setTimeout(() => off(stage, 'rot-hint'), 3200));
+    }
+    if (!still && k < 2) timers.push(setTimeout(() => play(k + 1), 6000));
+  };
+  // Started with the live chat, when the camera has landed in the seat (sitDown), once a visit.
+  rotateInvite.start = () => { if (!played && !seen()) { played = true; timers.push(setTimeout(() => play(0), 1800)); } };
+  new MutationObserver(() => {
+    if (stage.classList.contains('is-seat')) return;
+    if (timers.length || btn.classList.contains('is-inviting') || stage.classList.contains('rot-hint')) stop();
+  }).observe(stage, { attributes: true, attributeFilter: ['class'] });
 }
 
 // On a computer the buttons sit in the bar along the top (css/styles.css), either side of the

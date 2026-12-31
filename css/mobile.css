@@ -641,3 +641,16 @@ html.is-turned .stage.has-dock:has(#app-side.is-open) .live-chat { display: none
 html.is-turned .stage.has-dock .live-chat { width: min(360px, 46%); max-height: calc(100% - 84px); }
 html.is-turned .stage.has-dock :is(.show-panel, .compare, .access) { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: min(420px, 56%); top: 70px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); max-height: none; }
 html.is-turned .show-panel.dm-panel, html.is-turned .show-panel.pack-panel { max-height: none; }
+
+/* The rotate button asking to be tapped (js/viewer.js inviteRotate): the phone tips over to
+   landscape and back, a coral ring breathes out, and the first time a label slides out. */
+.app-top .sq-min { position: relative; overflow: visible; }
+.sq-min .rot-tip { position: absolute; right: calc(100% + 10px); top: 50%; translate: 8px -50%; opacity: 0; pointer-events: none; white-space: nowrap; padding: 7px 12px; border-radius: 999px; font: 600 13px/1 var(--font); color: #fff; background: rgba(18, 16, 16, 0.6); border: 1px solid rgba(255, 255, 255, 0.16); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); transition: opacity .35s, translate .35s cubic-bezier(.2, .8, .2, 1); }
+.stage.rot-hint .sq-min .rot-tip { opacity: 1; translate: 0 -50%; }
+.stage.rot-hint .seat-chip { opacity: 0; transition: opacity .3s; }
+.stage .seat-chip { transition: opacity .3s; }
+.sq-min.is-inviting > svg { animation: rot-tip-over 1.2s cubic-bezier(.45, 0, .25, 1); }
+.sq-min.is-inviting::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; animation: rot-ring 1.2s ease-out; }
+@keyframes rot-tip-over { 0%, 100% { transform: none; } 35%, 65% { transform: rotate(90deg); } }
+@keyframes rot-ring { 0% { box-shadow: 0 0 0 0 rgba(232, 80, 30, 0.7); } 100% { box-shadow: 0 0 0 16px rgba(232, 80, 30, 0); } }
+@media (min-width: 961px) and (pointer: fine) { .sq-min .rot-tip { display: none; } }
