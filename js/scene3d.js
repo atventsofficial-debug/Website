@@ -1004,7 +1004,7 @@ export class SeatScene {
       if (i !== undefined) rows.push({ f, s: this.venue.seats[i] });
     }
     if (!rows.length) return;
-    const geo = new THREE.SphereGeometry(0.32, 12, 8);
+    const geo = new THREE.SphereGeometry(0.42, 12, 8);
     const mat = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false });
     const U = this.fanU ||= { uTime: { value: 0 }, uHover: { value: -1 } };
     mat.onBeforeCompile = sh => {
@@ -1016,7 +1016,7 @@ export class SeatScene {
           vPulse = 0.5 + 0.5 * sin(uTime * 2.2 + hc.x * 0.61 + hc.z * 0.37);
           // About the same size on screen near and far; none right round the camera.
           float dh = distance(hc, cameraPosition);
-          transformed *= clamp(dh * 0.014, 0.4, 1.6) * smoothstep(4.0, 9.0, dh) * (0.85 + 0.3 * vPulse);`);
+          transformed *= clamp(dh * 0.014, 0.4, 2.0) * smoothstep(4.0, 9.0, dh) * (0.85 + 0.3 * vPulse);`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vPulse;')
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 0.55 + 0.4 * vPulse;');
