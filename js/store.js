@@ -315,6 +315,9 @@ export class PayStore extends LocalStore {
   // A paid pass open on two other devices: a code to the buyer's email, then the code back.
   // Live chat (js/chat.js): a short-lived ticket into the concert's chat, with the name to show.
   chatTicket(p, name) { return call(`api/passes/${encodeURIComponent(p.id)}/chat`, { method: 'POST', body: { name }, headers: { 'x-pass-token': p.token, 'x-device': deviceId() } }); }
+  // Messages between fans (worker/dm.mjs): a ticket for the socket, and leave to write to a seat.
+  dmTicket(p) { return call(`api/passes/${encodeURIComponent(p.id)}/dm`, { method: 'POST', headers: { 'x-pass-token': p.token, 'x-device': deviceId() } }); }
+  dmTo(p, seat) { return call(`api/passes/${encodeURIComponent(p.id)}/dm/to`, { method: 'POST', body: { seat }, headers: { 'x-pass-token': p.token, 'x-device': deviceId() } }); }
   passCode(id, token) { return call(`api/passes/${encodeURIComponent(id)}/code`, { method: 'POST', headers: { 'x-pass-token': token, 'x-device': deviceId() } }); }
   passDevice(id, token, code) { return call(`api/passes/${encodeURIComponent(id)}/device`, { method: 'POST', body: { code }, headers: { 'x-pass-token': token, 'x-device': deviceId() } }); }
 }

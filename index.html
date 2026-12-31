@@ -103,6 +103,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
   <symbol id="i-hanger" viewBox="0 0 24 24"><path d="M9.6 6.4A2.4 2.4 0 1 1 12 8.8V10l8.3 6.1c.8.6.4 1.9-.6 1.9H4.3c-1 0-1.4-1.3-.6-1.9L12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 3.5 10.6l6.8 2.9 2.9 6.8 7.3-16.8ZM10.3 13.5l4.4-4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5Z M8.8 9.2c.3 2.6 2.4 4.7 5 5l1.2-1.1 1.6.8-.4 1.6c-3.6.3-7.6-3.6-7.3-7.3l1.6-.4.8 1.6-1.1 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-tiktok" viewBox="0 0 24 24"><path fill="currentColor" d="M16.6 3c.4 2.2 1.9 3.9 4.1 4.2v3.1c-1.5 0-2.9-.4-4.1-1.2v6.3c0 3.2-2.6 5.6-5.7 5.6S5.2 18.6 5.2 15.4s2.6-5.7 5.8-5.6c.3 0 .6 0 .9.1v3.2c-.3-.1-.6-.2-.9-.2-1.4 0-2.6 1.1-2.6 2.5s1.2 2.5 2.6 2.5 2.5-1.1 2.5-2.6V3h3.1z"/></symbol>
@@ -912,6 +913,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
         <button class="sq" id="t-reset" aria-label="Reset view" title="Reset view"><svg><use href="#i-reset"/></svg><span class="sq-t" aria-hidden="true">Reset</span></button>
         <button class="sq is-on" id="t-crowd" aria-label="Show crowd" aria-pressed="true" title="Show crowd"><svg><use href="#i-people"/></svg><span class="sq-t" aria-hidden="true">Crowd</span></button>
         <button class="sq sq-drop" id="find-btn" type="button" aria-expanded="false" aria-controls="find-panel" aria-label="Find friends" title="Find friends" hidden><svg><use href="#i-search"/></svg><span class="sq-t" aria-hidden="true">Friends</span></button>
+        <button class="sq sq-drop" id="dm-btn" type="button" aria-expanded="false" aria-controls="dm-panel" aria-label="Messages" title="Messages" hidden><svg><use href="#i-send"/></svg><span class="chat-badge" hidden></span><span class="sq-t" aria-hidden="true">Messages</span></button>
         <button class="sq sq-drop" id="t-access" type="button" aria-pressed="false" aria-controls="access" aria-label="Getting there" title="Getting there"><svg><use href="#i-pin"/></svg><span class="sq-lock" aria-hidden="true"><svg><use href="#i-lock"/></svg></span><span class="sq-t" aria-hidden="true">Directions</span></button>
         <button class="sq sq-drop" id="pack-btn" type="button" aria-expanded="false" aria-controls="pack-panel" aria-label="What to bring" title="What to bring" hidden><svg><use href="#i-bag"/></svg><span class="sq-t" aria-hidden="true">Checklist</span></button>
       </div>
@@ -962,6 +964,7 @@ html:not(.atv-seen) #nav .logo-img{animation:ai-show 0s 2.57s both}
     <section class="show-panel set-panel panel" id="set-panel" aria-label="Setlist" hidden></section>
     <section class="show-panel eye-panel panel" id="eye-panel" aria-label="Eye height" hidden></section>
     <section class="show-panel find-panel panel" id="find-panel" aria-label="Find friends" hidden></section>
+    <section class="show-panel dm-panel panel" id="dm-panel" aria-label="Messages" hidden></section>
     <section class="show-panel pack-panel panel" id="pack-panel" aria-label="What to bring" hidden></section>
     <section class="compare panel" id="compare" aria-label="Compare seats" hidden></section>
     <section class="access panel" id="access" aria-label="Getting there" hidden></section>

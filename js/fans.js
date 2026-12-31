@@ -121,7 +121,7 @@ export function stopMatesLive() {
 
 // The card a tap on a seat mate's tag opens: who sits there, and a way to their Instagram.
 // Nothing opens Instagram until the fan asks for it here.
-export function fanCardHtml(f, { cat = '', seat = '', unlock = '', fee = '' } = {}) {
+export function fanCardHtml(f, { cat = '', seat = '', unlock = '', fee = '', dm = false } = {}) {
   if (f.locked) {
     return `<div class="fan-card-in" role="dialog" aria-labelledby="fc-name">
       <button class="fan-card-x" type="button" data-fancard="close" aria-label="Close">${icon('i-x')}</button>
@@ -151,7 +151,7 @@ export function fanCardHtml(f, { cat = '', seat = '', unlock = '', fee = '' } = 
         ${seat ? `<div><dt>Seat</dt><dd>${esc(seat)}</dd></div>` : ''}
       </dl>
       <p class="fine">${f.sameCat ? 'They have not added their Instagram.' : `Only fans in ${esc(cat || 'their category')} can see their Instagram.`}</p>
-      <div class="fan-card-btns"><button class="btn btn-line btn-sm" type="button" data-fancard="close">Back</button></div>
+      <div class="fan-card-btns">${dm ? '<button class="btn btn-coral btn-sm" type="button" data-fancard="dm">Send a message</button>' : ''}<button class="btn btn-line btn-sm" type="button" data-fancard="close">Back</button></div>
     </div>`;
   }
   return `<div class="fan-card-in" role="dialog" aria-labelledby="fc-name">
@@ -165,8 +165,10 @@ export function fanCardHtml(f, { cat = '', seat = '', unlock = '', fee = '' } = 
         ${seat ? `<div><dt>Seat</dt><dd>${esc(seat)}</dd></div>` : ''}
       </dl>
       ${f.mine ? '<p class="fine">This is how fans in your category see you.</p>' : ''}
-      <div class="fan-card-btns">
+      <div class="fan-card-btns${dm && !f.mine ? ' is-three' : ''}">
         ${f.mine ? `<button class="btn btn-line btn-sm" type="button" data-fancard="edit">Edit my info</button>`
+          // With messages on (js/dm.js): their Instagram to look at, and a message here.
+          : dm ? `<a class="btn btn-line btn-sm" href="${esc(igUrl(f.instagram))}" target="_blank" rel="noopener noreferrer">${icon('i-ig')}See IG</a><button class="btn btn-coral btn-sm" type="button" data-fancard="dm">${icon('i-send')}Send a message</button>`
           : `<a class="btn btn-coral btn-sm" href="https://ig.me/m/${encodeURIComponent(f.instagram)}" target="_blank" rel="noopener noreferrer">DM on Instagram</a>`}
         <button class="btn btn-line btn-sm" type="button" data-fancard="close">Back</button>
       </div>

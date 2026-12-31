@@ -23,14 +23,17 @@
   "d1_databases": [{ "binding": "DB", "database_name": "atvents-orders" }],
   // The live chat in the 3D view (worker/chat.mjs): one room per concert and its shards, each
   // a Durable Object of ChatRoom, made on first use. Its sockets hibernate when quiet.
-  "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "ChatRoom" }] },
-  "migrations": [{ "tag": "chat-v1", "new_sqlite_classes": ["ChatRoom"] }],
+  "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "ChatRoom" }, { "name": "DM", "class_name": "FanDM" }] },
+  // The messages between fans (worker/dm.mjs): one object per concert and category, a class
+  // of its own so it never shares a room with the chat. DM_DAY_LIMIT (vars) caps the day's
+  // messages for the whole account, below the free plan's daily limits.
+  "migrations": [{ "tag": "chat-v1", "new_sqlite_classes": ["ChatRoom"] }, { "tag": "dm-v1", "new_sqlite_classes": ["FanDM"] }],
   // Preview builds (`wrangler preview`, run by Workers Builds for pull requests) need their
   // own rate-limit namespaces and their own order book, so a preview never shares
   // production's counters or writes to its orders.
   "previews": {
     "d1_databases": [{ "binding": "DB", "database_name": "atvents-orders-preview", "database_id": "b5d7c503-f92e-47a0-a2d9-08bbd9815b30" }],
-    "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "ChatRoom" }] },
+    "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "ChatRoom" }, { "name": "DM", "class_name": "FanDM" }] },
     "ratelimits": [
       { "name": "PAY_LIMIT", "namespace_id": "3001", "simple": { "limit": 30, "period": 60 } },
       { "name": "STATUS_LIMIT", "namespace_id": "3002", "simple": { "limit": 60, "period": 60 } },
@@ -45,7 +48,7 @@
   "keep_vars": true,
   // 3D Pass Plus is on sale (README, 3D Pass Plus). Set here, so every deploy and preview
   // has it; "off" takes it off sale again.
-  "vars": { "PASS_PLUS": "on" },
+  "vars": { "PASS_PLUS": "on", "DM_DAY_LIMIT": "20000" },
   "observability": { "enabled": true },
   // The staging copy (README, Staging): `npx wrangler deploy --env staging` makes a second
   // Worker, website-staging, with its own order book and its own variables, so it never
@@ -55,14 +58,14 @@
     "staging": {
       "name": "website-staging",
       "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": true },
-      "vars": { "STAGING": "1", "PASS_PLUS": "on" },
+      "vars": { "STAGING": "1", "PASS_PLUS": "on", "DM_DAY_LIMIT": "20000" },
       "ratelimits": [
         { "name": "PAY_LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
         { "name": "STATUS_LIMIT", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } },
         { "name": "FANS_LIMIT", "namespace_id": "2003", "simple": { "limit": 40, "period": 60 } }
       ],
       "d1_databases": [{ "binding": "DB", "database_name": "atvents-orders-staging" }],
-      "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "ChatRoom" }] },
+      "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "ChatRoom" }, { "name": "DM", "class_name": "FanDM" }] },
       "observability": { "enabled": true }
     }
   }

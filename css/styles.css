@@ -4642,3 +4642,50 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 /* A friend lit up from Find friends: the card's one button full width, and nothing else over the picture. */
 .fan-card-btns:has(> :only-child) { grid-template-columns: 1fr; }
 .stage.is-fanfocus :is(.sn-friends, .live-chat) { display: none !important; }
+
+/* Messages between fans (js/dm.js): a sheet like Find friends, its list, and a conversation. */
+.show-panel.dm-panel { width: 380px; max-height: min(78vh, 640px); display: flex; flex-direction: column; }
+.dm-tabs { display: flex; gap: 6px; }
+.dm-tabs button { flex: 1; height: 38px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: none; color: rgba(244, 240, 238, 0.75); font: 700 13px var(--font); cursor: pointer; }
+.dm-tabs button[aria-selected="true"] { background: #fff; border-color: #fff; color: #141212; }
+.dm-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--coral); color: #fff; font-size: 10.5px; }
+.dm-list { display: flex; flex-direction: column; gap: 2px; margin: 0 calc(var(--s4) * -1); padding: 0; list-style: none; overflow-y: auto; min-height: 0; }
+.dm-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px var(--s4); border: 0; background: none; color: #fff; text-align: left; cursor: pointer; }
+.dm-list button:active, .dm-list button:hover { background: rgba(255, 255, 255, 0.06); }
+.dm-av { flex: none; border-radius: 50%; object-fit: cover; background: #2a2626; }
+.dm-li { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.dm-li b { font: 700 14.5px/1.2 var(--font); }
+.dm-li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: rgba(244, 240, 238, 0.6); }
+.dm-list time { flex: none; font-size: 11px; color: rgba(244, 240, 238, 0.5); }
+.dm-dot { flex: none; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--coral); color: #fff; font: 700 11px/1 var(--font); font-style: normal; }
+.dm-empty { margin: 0; font-size: 14px; line-height: 1.5; color: rgba(244, 240, 238, 0.7); }
+.dm-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 13px; line-height: 1.45; color: rgba(244, 240, 238, 0.85); }
+.dm-note.is-err { background: rgba(232, 80, 30, 0.16); color: #ffb39a; }
+.dm-note.is-ok { background: rgba(62, 224, 122, 0.12); color: #9ff0bd; }
+.dm-top { display: flex; align-items: center; gap: 10px; }
+.dm-top .dm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px var(--font); color: #fff; }
+.dm-top .set-x { position: static; }
+.dm-actions { display: flex; gap: 8px; }
+.dm-actions button { flex: 1; height: 38px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; background: none; color: #fff; font: 700 13px var(--font); cursor: pointer; }
+.dm-actions button[data-dm="report"] { color: #ff8a6b; border-color: rgba(255, 138, 107, 0.4); }
+.dm-msgs { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 140px; max-height: 46vh; margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; }
+.dm-msgs li { align-self: flex-start; max-width: 80%; }
+.dm-msgs li.is-mine { align-self: flex-end; text-align: right; }
+.dm-msgs li p { margin: 0; padding: 9px 13px; border-radius: 18px 18px 18px 6px; background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 14.5px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+.dm-msgs li.is-mine p { border-radius: 18px 18px 6px 18px; background: var(--coral); }
+.dm-msgs time { display: block; margin: 3px 6px 0; font-size: 10.5px; color: rgba(244, 240, 238, 0.45); }
+.dm-msgs .dm-start { align-self: stretch; max-width: none; padding: 18px 8px; font-size: 13.5px; line-height: 1.5; color: rgba(244, 240, 238, 0.6); text-align: center; }
+.dm-say { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 6px 0 16px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; background: rgba(0, 0, 0, 0.3); }
+.dm-say:focus-within { border-color: #e8501e; }
+.dm-say input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: #fff; font: 500 16px var(--font); outline: none; }
+.dm-say input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.dm-send { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--coral); color: #fff; cursor: pointer; }
+.dm-send svg { width: 18px; height: 18px; }
+.stage.is-fanfocus .dm-panel { display: none !important; }
+/* A fan's card with messages on: See IG and Send a message side by side, Back under them. */
+.fan-card-btns.is-three > :last-child { grid-column: 1 / -1; }
+.fan-card-btns .btn svg { width: 16px; height: 16px; margin-right: 6px; }
+/* Send a message is this site's own: coral, never Instagram's colours. */
+.fan-card.is-sheet .btn-coral[data-fancard="dm"] { background: var(--coral); }
+#app-side .dock-toggle .dm-badge { top: -3px; right: -3px; }
+@media (max-width: 960px) { .show-panel.dm-panel { width: auto; max-height: 72vh; } }
