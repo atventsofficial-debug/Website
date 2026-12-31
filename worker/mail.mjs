@@ -290,7 +290,7 @@ export function freeAccessEmail({ origin }) {
       'Isi kategori, section, baris dan kursi sesuai tiketmu, centang persetujuan, lalu tekan <b>Buka gratis</b>. Kamu langsung melihat panggung dari kursimu dalam 3D.'],
   ];
   const features = ['Setelah itu, coba semua fiturnya: Setlist, Show, Chat, Penonton, Tinggi dan Rute.',
-    'Yang paling seru, pasang Instagram-mu dan lihat siapa saja yang duduk di dekatmu, biar bisa cari teman ngonser sebelum hari H. Di HP, tekan "Tambah Instagram" di atas layar. Di laptop, buka bagian "Kenalan dengan fans satu section" di panel kursimu, lalu tekan "Tambahkan Instagram-ku".'];
+    'Yang paling seru, pasang Instagram-mu dan lihat siapa saja yang duduk di dekatmu, biar bisa cari teman ngonser sebelum hari H. Isi Instagram-mu di form waktu memilih kursi (boleh dikosongkan). Di laptop, kamu juga bisa menambahkannya nanti lewat "Kenalan dengan fans satu section" di panel kursimu.'];
   const text = [
     'Halo!',
     '',
@@ -319,7 +319,7 @@ ${p('Cara membukanya:', ';font-weight:700')}
 <ol style="margin:0 0 18px;padding-left:20px">${steps.map(([t, , d]) => `<li style="margin:0 0 10px"><b>${esc(t)}.</b> ${d}</li>`).join('')}</ol>
 ${p(`<a href="${esc(link)}" style="display:inline-block;background:#ff5a1f;color:#0c0c0c;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:999px">Buka atvents.com</a>`, ';padding:0 0 6px')}
 ${p(esc(features[0]))}
-${p(esc(features[1]).replace('&quot;Tambah Instagram&quot;', '<b>Tambah Instagram</b>').replace('&quot;Kenalan dengan fans satu section&quot;', '<b>Kenalan dengan fans satu section</b>').replace('&quot;Tambahkan Instagram-ku&quot;', '<b>Tambahkan Instagram-ku</b>'))}
+${p(esc(features[1]).replace('&quot;Kenalan dengan fans satu section&quot;', '<b>Kenalan dengan fans satu section</b>'))}
 ${p('Kalau nanti keluar sendiri, masuk lagi dengan cara yang sama.')}
 ${p(`Masih bingung? DM kami di <a href="${IG}" style="color:#ff5a1f">Instagram @atvents</a> atau <a href="${THREADS}" style="color:#ff5a1f">Threads @atvents</a>. Email ini tidak dipantau untuk balasan.`, ';color:#9a9a9a')}
 <p style="margin:0;color:#9a9a9a">Salam,<br>Tim Atvents</p>

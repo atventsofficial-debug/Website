@@ -584,7 +584,43 @@ function paintSet() {
   paintPlaying(player.audio && player.audio.duration ? player.audio.currentTime / player.audio.duration : 0);
 }
 
-async function playSong(i) {
+// My Seat starts the setlist from its first song with a preview (viewer.js sitDown). Called in
+// the tap itself: a phone only lets a page play sound from a tap, and the preview is found over
+// the network first, so the player is woken here with a moment of silence and keeps that leave.
+let silence = '';
+function silentUrl() {
+  if (silence) return silence;
+  const n = 800, b = new ArrayBuffer(44 + n), d = new DataView(b), w = (o, t) => [...t].forEach((c, k) => d.setUint8(o + k, c.charCodeAt(0)));
+  w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true);
+  for (let k = 0; k < n; k++) d.setUint8(44 + k, 128);
+  return (silence = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+}
+export function autoPlaySet() {
+  if (!state.venue || !showOpen() || !setlistFor(state.venue.meta?.id)) return;
+  const a = audioEl();
+  if (player.i >= 0 && !a.paused) return;   // already playing
+  try { a.src = silentUrl(); a.play().catch(() => {}); } catch { /* no sound on this device */ }
+  playSong(0, { auto: true });
+}
+
+function audioEl() {
+  if (player.audio) return player.audio;
+  const a = player.audio = new Audio();
+  a.preload = 'auto';
+  a.addEventListener('timeupdate', () => paintPlaying(a.duration && player.i >= 0 ? a.currentTime / a.duration : 0));
+  a.addEventListener('play', () => { if (player.i >= 0) $('#set-btn')?.classList.add('is-playing'); });
+  a.addEventListener('pause', () => { $('#set-btn')?.classList.remove('is-playing'); });
+  a.addEventListener('ended', () => {
+    if (player.i < 0) return;   // the moment of silence
+    // On to the next song with a preview, as a setlist plays.
+    const next = player.i + 1, list = setlistFor(state.venue?.meta?.id);
+    if (list && next < list.songs.length) playSong(next, { auto: true }); else stopPreview();
+  });
+  return a;
+}
+
+async function playSong(i, { auto = false } = {}) {
   const l = setlistFor(state.venue?.meta?.id), title = l?.songs[i];
   if (!title) return;
   if (player.i === i && player.audio && !player.audio.paused) { player.audio.pause(); return; }
@@ -604,19 +640,10 @@ async function playSong(i) {
     $(`#set-panel li[data-i="${i}"]`)?.classList.remove('is-loading');
   }
   if (player.i !== i) return;   // another song was tapped meanwhile
-  if (!f?.url) { player.i = -1; paintSet(); if (f === undefined) toast('The preview could not load. Please try again.'); return; }
-  if (!player.audio) {
-    const a = player.audio = new Audio();
-    a.preload = 'auto';
-    a.addEventListener('timeupdate', () => paintPlaying(a.duration ? a.currentTime / a.duration : 0));
-    a.addEventListener('play', () => $('#set-btn')?.classList.add('is-playing'));
-    a.addEventListener('pause', () => { $('#set-btn')?.classList.remove('is-playing'); });
-    a.addEventListener('ended', () => {
-      // On to the next song with a preview, as a setlist plays.
-      const next = player.i + 1, list = setlistFor(state.venue?.meta?.id);
-      if (list && next < list.songs.length) playSong(next); else stopPreview();
-    });
-  }
+  // Playing on by itself, a song with no preview is skipped; a failed lookup stops quietly.
+  if (!f?.url && auto && f === null && i + 1 < l.songs.length && i < 12) { playSong(i + 1, { auto }); return; }
+  if (!f?.url) { player.i = -1; paintSet(); if (f === undefined && !auto) toast('The preview could not load. Please try again.'); return; }
+  audioEl();
   player.audio.src = f.url;
   player.audio.play().catch(() => { stopPreview(); });
   paintSet();

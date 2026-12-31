@@ -3734,7 +3734,7 @@ html.lang-swap body { opacity: .35; }
 .live-chat > * { pointer-events: auto; }
 .lc-head { display: flex; align-items: center; gap: 8px; }
 .lc-live { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); font: 700 11px/1 var(--font); letter-spacing: 0.04em; text-transform: uppercase; }
-.lc-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 3px rgba(236, 84, 70, 0.3); }
+.lc-live i { width: 7px; height: 7px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.3); }
 .lc-x { width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; }
 .lc-x svg { width: 13px; height: 13px; }
 .lc-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 9px; overflow: hidden; -webkit-mask-image: linear-gradient(transparent 0, #000 34%); mask-image: linear-gradient(transparent 0, #000 34%); pointer-events: none; }

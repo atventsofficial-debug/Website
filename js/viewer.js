@@ -15,10 +15,11 @@ import { whenOf, isOver } from './when.js';
 import { buyLink, activePass, openPass, passes, canView, plusPass, plusOnSale, upgradable, toggleSeat, STATUS, refresh } from './passes.js';
 import { placeSeat, cleanNumbering, isDefault, numberingOf, numberingSource } from './seatflip.js';
 import { matchSeat, parseLabel } from './ticket.js';
+import { lang } from './i18n.js';
 import { $, esc, icon, state, QUALITY, spotStats, rowSeat, share, toast } from './ui.js';
 import { plusList, plusKind } from './plusfeatures.js';
 import { bindPack, closePack, syncPack } from './packpanel.js';
-import { addCompare, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
+import { addCompare, autoPlaySet, bindAccess, bindCompare, bindEye, bindSetlist, bindShow, closeAccess, closeEye, closeSetlist, paintAccess, compareIds, paintCompare, placeDrops, setCompare, showModeFor, stopPreview } from './seatplus.js';
 import { pairOf } from './compare.js';
 import { startIntro, endIntro } from './coach.js';
 import { bindChat, closeChat, syncChat, openChat } from './chat.js';
@@ -380,7 +381,8 @@ export function paintViewer() {
         : `${icon('i-lock')}<span>View from above · seat views locked</span>`;
   $('#app-chip').className = `app-chip${open || state.tour ? ' is-open' : ''}`;
   document.body.classList.toggle('in-tour', !!state.tour);
-  $('#ig-chip').hidden = !state.tour;
+  $('#ig-chip').hidden = true;
+  $('#seat-chip').hidden = !state.tour;
   if (!state.tour) { const ig = $('#ig-panel'); if (ig) { ig.hidden = true; ig.innerHTML = ''; } $('#stage').classList.remove('ig-open'); }
   $('#app-side').classList.remove('is-mini');
   if (state.tour) { paintTour(); return; }
@@ -636,12 +638,13 @@ export function bindViewer() {
     if (act === 'cat' || act === 'seat') state.tour.numOpen = false;
     if (act === 'cat') tourCat(tourPass()?.cat);
     // My Seat sits the fan down with the live chat open (chat.js).
-    if (act === 'seat') { const s = tourSeat(); if (s) { tourPick(s); openChat(); } }
+    if (act === 'seat') { const s = tourSeat(); if (s) { tourPick(s); sitDown(); } }
     if (act === 'again') startTour();
     if (act === 'framecat') showCat();
     if (act === 'next') tourNext();
     if (act === 'capture') capture();
     if (act === 'numopen' || act === 'numclose') { state.tour.igOpen = false; setNumOpen(act === 'numopen'); }
+    if (act === 'dockopen') { const t = state.tour; t.dockOpen = !t.dockOpen; const side = $('#app-side'); side.classList.toggle('is-open', t.dockOpen); side.querySelector('.dock-toggle')?.setAttribute('aria-expanded', String(t.dockOpen)); }
     if (act === 'mini') { state.tour.mini = !state.tour.mini; paintTour(); $('#app-side [data-tour="mini"]')?.focus(); }
     if (act === 'prev') tourBack();
     if (act === 'fanclear') clearFan();
@@ -819,6 +822,13 @@ function setNumbering(key, value) {
   paintViewer();
 }
 
+// Sitting down with My Seat: the live chat opens and the setlist starts playing, in the tap
+// itself so the phone lets the sound play (seatplus.js autoPlaySet).
+function sitDown() {
+  openChat();
+  autoPlaySet();
+}
+
 // Fly to the fan's category; My Category and My Seat stay, My Seat sits them down.
 function showCat() {
   const p = tourPass();
@@ -843,7 +853,7 @@ function tourNext() {
   const t = state.tour;
   if (!t || t.step !== 2 || t.picking) return;
   if (!t.framed) showCat();
-  else { const s = tourSeat(); if (s) { tourPick(s); openChat(); } }
+  else { const s = tourSeat(); if (s) { tourPick(s); sitDown(); } }
 }
 
 // The sheet with the numbering choices, over the panel. Focus goes into it, and back to the
@@ -1058,6 +1068,14 @@ function bindTabs() {
     t.igOpen = !t.igOpen;
     paintTour();
   });
+  $('#seat-chip')?.addEventListener('click', () => {
+    const t = state.tour;
+    if (!t) return;
+    if (t.fan || t.fanBlock) clearFan();
+    if (t.step === 3 && !tourSeat()?.standing) { t.igOpen = false; setNumOpen(!t.numOpen); return; }
+    const s = tourSeat();
+    if (s) { tourPick(s); sitDown(); }
+  });
   $('#seats-back')?.addEventListener('click', e => { if (backToTour()) e.preventDefault(); });
   $('#t-capture')?.addEventListener('click', () => { if (state.tour && state.scene?.mode !== 'seat') sitFor('capture'); else capture(); });
   document.addEventListener('atv:sit', e => sitFor(e.detail));
@@ -1083,9 +1101,12 @@ const SEAT_TOOLS = ['capture', 'crowd', 'chat', 'compare', 'set', 'show', 'eye',
 function dock(keys = ['set', 'show', 'eye', 'access', 'pack'], p = null) {
   const tile = key => {
     if (key === 'capture') return `<button class="dock-b is-capture" type="button" data-tour="capture" aria-label="Capture this moment: a photo or video of your view"><span class="dock-ic">${icon('i-camera')}</span><span class="dock-t" aria-hidden="true">Capture</span></button>`;
+    if (key === '|') return '<i class="dock-sep" aria-hidden="true"></i>';
+    if (key === 'numopen') return `<button class="dock-b is-pos" type="button" data-tour="numopen" aria-label="See other seat position options"><span class="dock-ic">${icon('i-seat')}</span><span class="dock-t" aria-hidden="true">Seat position</span></button>`;
+    if (key === 'again') return `<button class="dock-b is-venue" type="button" data-tour="again" aria-label="See the whole venue"><span class="dock-ic">${icon('i-venue')}</span><span class="dock-t" aria-hidden="true">Whole venue</span></button>`;
     if (key === 'compare') return p?.plan === 'plus' ? `<a class="dock-b" href="#seats-${esc(p.eventId)}" data-cmp-go aria-label="Compare seats"><span class="dock-ic">${icon('i-compare')}</span><span class="dock-t" aria-hidden="true">Compare</span></a>` : '';
     const [ic, label] = TILE[key];
-    return `<button class="dock-b" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span>${key === 'chat' ? '<span class="chat-badge" aria-hidden="true" hidden></span>' : ''}</span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
+    return `<button class="dock-b is-${key}" type="button" data-dock="${key}"><span class="dock-ic">${icon(ic)}<span class="sq-lock" aria-hidden="true">${icon('i-lock')}</span>${key === 'chat' ? '<span class="chat-badge" aria-hidden="true" hidden></span>' : ''}</span><span class="dock-t" aria-hidden="true">${label}</span></button>`;
   };
   return `<div class="dock" role="group" aria-label="Seat tools">${keys.map(tile).join('')}</div>`;
 }
@@ -1115,7 +1136,37 @@ function bindDock() {
   $('#app-side').addEventListener('click', e => {
     const key = e.target.closest('[data-dock]')?.dataset.dock;
     if (key) $(DOCK[key])?.click();
+    // The side dock shows icons alone: a tap shows the tool's name beside it for a moment.
+    const b = e.target.closest('.is-dock .dock-b');
+    if (b) { b.classList.remove('is-tap'); void b.offsetWidth; b.classList.add('is-tap'); clearTimeout(b._tap); b._tap = setTimeout(() => b.classList.remove('is-tap'), 1300); }
+    // A tool picked from the corner's column closes the column, so the view is clear again.
+    if (b && state.tour?.dockOpen) {
+      state.tour.dockOpen = false;
+      setTimeout(() => { const side = $('#app-side'); if (state.tour?.dockOpen || !side.classList.contains('is-dock')) return; side.classList.remove('is-open'); side.querySelector('.dock-toggle')?.setAttribute('aria-expanded', 'false'); }, 450);
+    }
   });
+}
+
+// The top of the tour on a phone: the fan's seat as their ticket reads (category, then section,
+// row and seat), where Add Instagram used to be. The Instagram is asked once, in the checkout.
+function paintSeatChip(p, s, cat) {
+  const chip = $('#seat-chip');
+  if (!chip) return;
+  const name = cat?.name || '', id = lang === 'id';
+  const t = p.ticket ? parseLabel(p.ticket) : null;
+  const sec = t?.sec || '', row = t ? t.row : s.rowName || s.row, num = t ? t.num : s.num;
+  const parts = [name];
+  // A short section from the ticket (113, B) reads with the rest; a long one would crowd it out.
+  if (sec && sec.length <= 6 && sec.toLowerCase() !== name.toLowerCase()) parts.push(`${id ? 'Sek' : 'Sec'} ${sec}`);
+  if (s.standing) { const w = mineText(s); if (w && !w.toLowerCase().startsWith(name.toLowerCase())) parts.push(w); }
+  else {
+    if (row) parts.push(`${id ? 'Baris' : 'Row'} ${row}`);
+    if (num) parts.push(`${id ? 'Kursi' : 'Seat'} ${num}`);
+  }
+  const text = parts.filter(Boolean).join(' · ');
+  const label = chip.querySelector('.seat-chip-t');
+  if (label && label.textContent !== text) label.textContent = text;
+  chip.setAttribute('aria-label', `${id ? 'Kursimu' : 'Your seat'}: ${text}`);
 }
 
 function paintTour() {
@@ -1123,9 +1174,11 @@ function paintTour() {
   if (!p || !s) return;
   const cat = v.catById[p.cat], step = state.tour.step, e = v.meta;
   syncCapture();
-  paintIg(p, !!state.tour.igOpen && !state.tour.fan && !state.tour.fanBlock);
+  paintSeatChip(p, s, cat);
+  paintIg(p, false);
   if (state.tour.numOpen && step >= 2 && !state.tour.picking && !s.standing) {
-    $('#app-side').classList.remove('is-mini');
+    $('#app-side').classList.remove('is-mini', 'is-dock');
+    $('#stage')?.classList.remove('has-dock');
     $('#app-side').innerHTML = numberingSheet(p, s);
     if (state.tour.numIn) { $('#app-side .num-sheet').classList.add('is-in'); state.tour.numIn = false; }
     renderCats();
@@ -1143,6 +1196,23 @@ function paintTour() {
       <span class="th-step">${mini ? `<b>${esc(where)}</b>` : ''}</span>
       <button class="th-btn th-min" type="button" data-tour="mini" aria-expanded="${!mini}" aria-label="${mini ? 'Show the panel' : 'Minimise the panel'}" title="${mini ? 'Show the panel' : 'Minimise the panel'}">${icon('i-down')}</button>
     </div>`;
+  // On a phone, in the seat: the live chat takes the foot of the screen from the left, and the
+  // tools wait in one round glass button in the corner right of it. A tap opens them upward in a
+  // glass column (icons only, the open ones in a coral circle); another tap, or a tool, closes
+  // it. The seat itself is named in the chip at the top (paintSeatChip).
+  const side = $('#app-side'), phoneDock = !WIDE?.matches && step === 3 && !t.fan && !t.fanBlock && !t.picking;
+  side.classList.toggle('is-dock', phoneDock);
+  $('#stage')?.classList.toggle('has-dock', phoneDock);
+  side.classList.toggle('is-open', phoneDock && !!t.dockOpen);
+  if (phoneDock) {
+    side.classList.remove('is-mini');
+    side.innerHTML = dock([...SEAT_TOOLS, '|', ...(s.standing ? [] : ['numopen']), 'again'], p)
+      + `<button class="dock-toggle" type="button" data-tour="dockopen" aria-expanded="${!!t.dockOpen}" aria-label="Seat tools">${icon('i-tools')}${icon('i-x')}<i class="dock-on" aria-hidden="true"></i></button>`;
+    syncDock();
+    renderCats();
+    state.scene?.setMine(markedIds());
+    return;
+  }
   if (mini) {
     $('#app-side').innerHTML = bar;
     $('#app-side').classList.add('is-mini');

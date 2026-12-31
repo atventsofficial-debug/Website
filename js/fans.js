@@ -18,13 +18,33 @@ const can = () => typeof state.store?.fans === 'function';
 // form, no tags and no list, on phones and on desktop alike.
 const paid = p => !!p && p.status === 'confirmed' && p.route === 'paid' && !!p.token;
 
+// The Instagram typed in the checkout, kept on this device per concert until the paid pass can
+// put it on the seat (the seat mates list needs the pass's key, which comes with the payment).
+const IG_WAIT = 'atvents:ig-pending';
+const igWaiting = () => { try { return JSON.parse(localStorage.getItem(IG_WAIT)) || {}; } catch { return {}; } };
+export function holdIg(eventId, value) {
+  const handle = igHandle(value), all = igWaiting();
+  if (handle) all[eventId] = handle; else delete all[eventId];
+  try { localStorage.setItem(IG_WAIT, JSON.stringify(all)); } catch { /* private mode */ }
+}
+async function sendHeldIg(p, d) {
+  const handle = igWaiting()[p.eventId];
+  if (!handle) return d;
+  if (d?.me) { holdIg(p.eventId, ''); return d; }   // already on the seat
+  try {
+    const out = await state.store.fans(p, { name: String(p.name || 'Fan').trim().slice(0, 40), instagram: handle, consent: true });
+    holdIg(p.eventId, '');
+    return out || d;
+  } catch { return d; }
+}
+
 // Ask for the concert's seat mates once per pass; `after` paints the panel and the tags.
 export async function loadMates(p, after) {
   if (!paid(p) || !can()) return;
   if (mates.passId === p.id && (mates.data || mates.loading)) return;
   Object.assign(mates, { passId: p.id, data: null, loading: true, error: '', editing: false, draft: null });
   try {
-    const d = await state.store.fans(p);
+    const d = await sendHeldIg(p, await state.store.fans(p));
     if (mates.passId === p.id) mates.data = d;
   } catch (err) {
     if (mates.passId === p.id) mates.error = err?.status === 503 ? '' : err?.message || 'Seat mates could not load.';
