@@ -683,7 +683,7 @@ export function bindViewer() {
     if (act === 'next') tourNext();
     if (act === 'capture') capture();
     if (act === 'numopen' || act === 'numclose') { state.tour.igOpen = false; setNumOpen(act === 'numopen'); }
-    if (act === 'dockopen') { const t = state.tour; t.dockOpen = !t.dockOpen; const side = $('#app-side'); side.classList.toggle('is-open', t.dockOpen); side.querySelector('.dock-toggle')?.setAttribute('aria-expanded', String(t.dockOpen)); }
+    if (act === 'dockopen') { const t = state.tour; t.dockReturn = false; setDockOpen(!t.dockOpen); }
     if (act === 'mini') { state.tour.mini = !state.tour.mini; paintTour(); $('#app-side [data-tour="mini"]')?.focus(); }
     if (act === 'prev') tourBack();
     if (act === 'fanclear') clearFan();
@@ -1185,12 +1185,46 @@ function bindDock() {
     // The side dock shows icons alone: a tap shows the tool's name beside it for a moment.
     const b = e.target.closest('.is-dock .dock-b');
     if (b) { b.classList.remove('is-tap'); void b.offsetWidth; b.classList.add('is-tap'); clearTimeout(b._tap); b._tap = setTimeout(() => b.classList.remove('is-tap'), 1300); }
-    // A tool picked from the corner's column closes the column, so the view is clear again.
+    // A tool picked from the corner's column closes the column, so the view is clear again;
+    // once the tool is closed the column comes back by itself (dockReturn). A tool that opens
+    // nothing (Crowd, a locked tool's note) leaves the column as it is.
     if (b && state.tour?.dockOpen) {
-      state.tour.dockOpen = false;
-      setTimeout(() => { const side = $('#app-side'); if (state.tour?.dockOpen || !side.classList.contains('is-dock')) return; side.classList.remove('is-open'); side.querySelector('.dock-toggle')?.setAttribute('aria-expanded', 'false'); }, 450);
+      const t = state.tour;
+      t.dockReturn = true;
+      setTimeout(() => {
+        if (state.tour !== t || !t.dockReturn || !$('#app-side').classList.contains('is-dock')) return;
+        if (toolOpen()) setDockOpen(false); else t.dockReturn = false;
+      }, 450);
     }
   });
+  // Every tool's sheet, the friend's card and the camera: when the last of them closes, the
+  // column that a tool closed opens again.
+  const back = new MutationObserver(() => {
+    clearTimeout(back.timer);
+    // A moment's wait, so a tool that hands over to another (Find friends to a friend's card,
+    // a card to Messages) does not open the column in between.
+    back.timer = setTimeout(() => {
+      const t = state.tour;
+      if (!t?.dockReturn || t.dockOpen || toolOpen()) return;
+      t.dockReturn = false;
+      if ($('#app-side').classList.contains('is-dock') && $('#stage').classList.contains('is-seat')) setDockOpen(true);
+    }, 300);
+  });
+  for (const el of [...dockSheets(), $('#stage')]) back.observe(el, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+  back.observe($('#stage'), { childList: true });
+}
+// The tools column in the corner, open or closed.
+function setDockOpen(open) {
+  const t = state.tour, side = $('#app-side');
+  if (t) t.dockOpen = open;
+  side.classList.toggle('is-open', open);
+  side.querySelector('.dock-toggle')?.setAttribute('aria-expanded', String(open));
+}
+// What a tool opens: the panels its rail button controls, a friend's card, the camera.
+const dockSheets = () => [...new Set(Object.values(DOCK).map(sel => $(sel)?.getAttribute('aria-controls')).filter(Boolean))].map(id => document.getElementById(id)).concat($('#fan-card')).filter(Boolean);
+function toolOpen() {
+  if ($('#stage')?.classList.contains('is-fanfocus') || document.querySelector('#stage > .cap')) return true;
+  return dockSheets().some(el => !el.hidden && getComputedStyle(el).display !== 'none');
 }
 
 // The top of the tour on a phone: the fan's seat as their ticket reads (category, then section,
