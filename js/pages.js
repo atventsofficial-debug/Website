@@ -17,8 +17,7 @@ import { PLUS_FEE, UPGRADE_FEE, PAY_MINUTES, line, email as cleanEmail, isEmail,
 import { promo, taken, wasFee, promoTag, takePromo, promoChanged } from './promo.js';
 import { signIn, PROVIDERS } from './sso.js';
 import { TIERS, STAR } from './logomotion.js';
-import { bindPeek } from './peek.js';
-import { plusKind, plusList } from './plusfeatures.js';
+import { plusList } from './plusfeatures.js';
 import { PAY_GROUPS, PAY_METHODS, payMethod, payDetails, wayName } from './paymethods.js';
 import { loadSnap, embedSnap, hideSnap } from './snap.js';
 import { FAQ_FANS, faqHtml } from './content.js';
@@ -751,7 +750,7 @@ let unlockBound = false;
 // concert was chosen on the page before, so it is shown, not asked again.
 // `plan`: the pass chosen ('seat' or 'plus', js/order.js); `upgrade`: the paid seat pass on
 // this device that is being upgraded to Plus (#upgrade-<pass id>), whose seat stays.
-const unlock = { payment: null, data: null, again: null, method: '', who: null, typing: false, fixed: false, plan: 'seat', upgrade: null };
+const unlock = { payment: null, data: null, again: null, method: '', who: null, typing: false, fixed: false, plan: 'plus', upgrade: null };
 
 // What the order costs, and what it is called on the checkout.
 const orderFee = d => (Number.isInteger(d?.amount) ? d.amount : feeOf(d?.plan, !!d?.upgrade));
@@ -855,28 +854,11 @@ const PLAN_TEXT = {
 // The pass chosen on the price list, in one row: its name, what it holds, the price, and Change.
 function planRow(change) {
   if (buy.id) return buyPlans();
+  // One pass on sale: no plan to choose, so no row (Organoo, 31 Dec 2026).
+  if (unlock.plan === 'plus') return '';
   const [name, what] = PLAN_TEXT[unlock.plan] || PLAN_TEXT.seat;
   return `<span class="uf-plan-t"><span class="uf-plan-name"><b>${name}</b><b class="uf-plan-fee">${wasFee(planOf(unlock.plan))}${formatFee(feeOf(unlock.plan, false))}</b></span><small>${what}</small></span>
     ${change ? `<a class="uf-plan-change" href="${change}">Change</a>` : ''}`;
-}
-
-// The price list's own page (#unlock, #unlock-<id>): the two passes, what each holds with a
-// clip of every feature, and Choose. For a concert already chosen (its page's Unlock button),
-// it is named on top and Choose goes straight to the seat form; otherwise to the concerts.
-function paintPriceList(eventId) {
-  const e = isConcert(eventId) ? eventMeta(eventId) : null, soon = !plusOnSale(), box = $('#pl-for');
-  box.hidden = !e;
-  box.innerHTML = e ? `${thumbImg(e)}<span class="uf-event-text"><small>Your pass for</small><b>${esc(e.title)}</b><small>${esc(whenOf(e).date)} · ${esc(placeOf(e).name)}</small></span><a class="link uf-change" href="#unlock">Change</a>` : '';
-  $$('.plan-soon').forEach(el => { el.hidden = !soon; });
-  // Plus lists what it adds for this event: a match's match mode, a concert's show mode.
-  paintPlusList(e ? getEvent(e.id) : null);
-  $$('[data-pl-go]').forEach(a => {
-    const plan = a.dataset.plGo, off = plan === 'plus' && soon;
-    if (off) a.removeAttribute('href');
-    else a.href = e ? `#unlock-${e.id}--${plan}` : `#unlock-${plan}`;
-    a.setAttribute('aria-disabled', String(off));
-    a.querySelector('span').textContent = off ? 'Coming soon' : plan === 'plus' ? 'Choose 3D Pass Plus' : 'Choose 3D seat view';
-  });
 }
 
 export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = {}) {
@@ -887,11 +869,8 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
   const up = upgrade ? passes.get(upgrade) : null;
   unlock.upgrade = up && up.status === 'confirmed' && planOf(up.plan) === 'seat' && upgradable(up.eventId)?.id === up.id && upcoming(eventMeta(up.eventId)) ? up : null;
   if (unlock.upgrade) { eventId = up.eventId; unlock.again = { ...up, email: up.email || form.email.value }; }
-  if (plan || unlock.upgrade) unlock.plan = unlock.upgrade ? 'plus' : planOf(plan);
-  // Back to the form from the checkout: the pass that order was for.
-  else if (unlock.again?.plan) unlock.plan = planOf(unlock.again.plan);
-  // Plus not on sale yet: its card says Coming soon, and the order is a seat pass.
-  if (!plusOnSale()) unlock.plan = 'seat';
+  // One pass on sale: every order is 3D Pass Plus (js/order.js).
+  unlock.plan = 'plus';
   for (const k of SEAT_FIELDS) form[k].disabled = false;
   $('#unlock-done')?.remove();
   $('#unlock-body').hidden = false;
@@ -902,25 +881,18 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
   // cards; one tap opens the form for it (#unlock-<id>), poster and all.
   // A concert that has taken place sells no more passes: its link opens the list instead.
   if (isConcert(eventId) && !upcoming(eventMeta(eventId))) { eventId = ''; unlock.again = null; }
-  // Three steps. The price list first (#unlock, or #unlock-<id> from a concert's page), where
-  // the fan chooses the pass; then the concerts for it (#unlock-seat, #unlock-plus) when none
-  // is chosen yet; then the seat form (#unlock-<id>--<plan>, #plus-<id>). Back from the
-  // checkout or upgrading a pass, the form at once: the pass is known.
+  // Two steps, with one pass on sale and no price list (Organoo, 31 Dec 2026): the events
+  // (#unlock, #unlock-plus) when none is chosen yet, then the seat form for the one chosen
+  // (#unlock-<id>, #unlock-<id>--plus). Back from the checkout or upgrading a pass, the form at once.
   const concert = isConcert(eventId);
-  const step = unlock.again || unlock.upgrade || (concert && stage === 'form') ? 'form' : !concert && stage === 'list' ? 'list' : 'plans';
+  const step = unlock.again || unlock.upgrade || concert ? 'form' : 'list';
   // The heading's right column follows the step: the intro on the price list and the concerts,
   // the note that the 3D is an illustration on the seat form.
   $('#view-unlock').dataset.step = step;
   const body = $('#unlock-body');
-  body.classList.toggle('is-plans', step === 'plans');
   body.classList.toggle('is-form', step === 'form');
   $('#uf-pick').hidden = step !== 'list';
   form.hidden = step !== 'form';
-  if (step === 'plans') {
-    $('#unlock-note').hidden = true;
-    paintPriceList(eventId);
-    return;
-  }
   if (step === 'list') {
     $('#unlock-note').hidden = true;
     // Wider screens: the events as rows, one tap opens the form for it. Phones ("My seat 3D",
@@ -939,16 +911,16 @@ export function renderUnlock(eventId, { plan = '', upgrade = '', stage = '' } = 
         <label class="search uf-find">${icon('i-search')}<input type="search" placeholder="Search an event or venue" aria-label="Search an event"></label>
         ${monthChips(list)}
       </div>
-      <div class="uf-plan-sum">${planRow('#unlock')}</div>
+      ${planRow('#unlock') ? `<div class="uf-plan-sum">${planRow('#unlock')}</div>` : ''}
       <ul class="uf-pick-list">${list.map(e => `<li ${pickData(e)}><a class="uf-pick-row" href="#unlock-${esc(e.id)}--${unlock.plan}">
         ${posterImg(e)}<span class="uf-event-text"><b>${esc(e.title)}</b><small>${esc(pickLine(e))}</small></span>${icon('i-arrow')}</a></li>`).join('')}</ul>
       <p class="uf-none" hidden>No event matches your search.</p>
       <button type="button" class="btn btn-line uf-more" hidden></button></div>
       <div class="s3d-m">
         <figure class="s3d-hero"><img src="assets/tour/seat-640.webp" srcset="assets/tour/seat-640.webp 640w, assets/tour/seat.webp 1200w" sizes="92vw" alt="The stage seen from a seat in 3D" decoding="async">
-          <figcaption><span class="s3d-chip">${icon('i-seat')}Seat view in 3D</span><b>See the stage from any seat, before you buy or before the night.</b><small>${unlock.plan === 'plus' ? `3D Pass Plus · ${formatFee(PLUS_FEE)} · one seat, one event, and the show around it` : `3D seat view · ${formatFee()} · one seat, one event`} · <a class="u" href="#unlock">Change</a></small></figcaption></figure>
-        <ol class="s3d-steps" aria-label="Three steps">
-          <li class="is-done"><i>1</i><span>Pass</span></li><li class="is-on"><i>2</i><span>Event</span></li><li><i>3</i><span>Seat &amp; pay</span></li>
+          <figcaption><span class="s3d-chip">${icon('i-seat')}Seat view in 3D</span><b>See the stage from any seat, before you buy or before the night.</b><small>${unlock.plan === 'plus' ? `3D Pass Plus · ${formatFee(PLUS_FEE)} · one seat, one event, and the show around it` : `3D seat view · ${formatFee()} · one seat, one event`}</small></figcaption></figure>
+        <ol class="s3d-steps" aria-label="Two steps">
+          <li class="is-on"><i>1</i><span>Event</span></li><li><i>2</i><span>Seat &amp; pay</span></li>
         </ol>
         <button type="button" class="uf-field s3d-select" id="s3d-ev" aria-haspopup="dialog"><small>Which event?</small><b>Choose your event</b>${icon('i-down')}</button>
         <p class="s3d-note">${icon('i-seat')}<span>Next you pick the seat: the one on your ticket, or one you are thinking of buying. Category, section, row and seat, then pay.</span></p>
@@ -1001,8 +973,9 @@ const seatIn = (eventId, seatId) => { const venue = getEvent(eventId), i = venue
 function paintPlan(form) {
   const up = unlock.upgrade;
   // Chosen on the price list: shown here in one row, and Change goes back to it for this concert.
-  $('#uf-plans').hidden = !!up;
-  $('#uf-plans').innerHTML = up ? '' : planRow(`#unlock-${esc(form.eventId.value)}`);
+  const row = up ? '' : planRow(`#unlock-${esc(form.eventId.value)}`);
+  $('#uf-plans').hidden = !row;
+  $('#uf-plans').innerHTML = row;
   $$('.plan-soon').forEach(el => { el.hidden = plusOnSale(); });
   $$('[data-plan-fee="plus"]').forEach(el => { el.textContent = formatFee(PLUS_FEE); });
   const box = $('#uf-upgrade'), s = up ? seatIn(up.eventId, up.seat) : null;
@@ -1053,6 +1026,19 @@ function paintWho(form) {
   box.innerHTML = who ? `<span class="uf-av" aria-hidden="true">${esc((who.name || who.email).trim().charAt(0).toUpperCase())}</span>
     <span class="uf-who-text"><b>${esc(who.name)}</b><small>${esc(who.email)}</small><span class="uf-ok"><svg><use href="#i-${who.provider}"/></svg>Verified by ${esc(p.name)}</span></span>
     <button class="link uf-change" type="button" id="uf-change">Change</button>` : '';
+  // Already signed in to My 3D passes (Google, on the site): the pass goes to that email, so
+  // the form does not ask for it again, nor offer Google a second time (Organoo, 31 Dec 2026).
+  const acct = !who && accountOn() ? me() : null, mailField = form.email.closest('label');
+  if (mailField) mailField.hidden = !!acct?.email;
+  if (acct?.email) {
+    form.email.value = acct.email;
+    $('#uf-sso').hidden = true;
+    $('#uf-or').hidden = true;
+    $('#uf-details').hidden = false;
+    box.hidden = false;
+    box.innerHTML = `<span class="uf-av" aria-hidden="true">${esc(acct.email.trim().charAt(0).toUpperCase())}</span>
+      <span class="uf-who-text"><b>${esc(acct.email)}</b><span class="uf-ok"><svg><use href="#i-check"/></svg>Signed in · the pass goes to this email</span></span>`;
+  }
 }
 
 // The "Show my name on my seat" row (js/seatnameform.js): the first word of Full name, live,
@@ -1111,35 +1097,8 @@ function ready(form) {
 // sits (fillSecs, chosenSeat).
 const seatsIn = (venue, cat) => venue.seats.filter(s => s.cat === cat);
 
-// The Plus card's features for the event chosen: a concert's show mode and setlist, a
-// match's match mode (no light sticks, no setlist), a film's neither (plusfeatures.js).
-function paintPlusList(venue) {
-  const kind = plusKind(venue), card = $('#price-list .pl-card.is-plus');
-  if (!card) return;
-  // data-line, not data-was: promo.js writes the struck-out price into every [data-was].
-  const show = card.querySelector('li[data-peek="show"], li[data-line="show"]'), set = card.querySelector('li[data-peek="setlist"], li[data-line="setlist"]');
-  if (show) {
-    show.dataset.line = 'show';
-    show.hidden = kind === 'cinema';
-    // The clip is a concert's: a match shows none.
-    if (kind === 'concert') show.dataset.peek = 'show'; else delete show.dataset.peek;
-    show.querySelector('.pl-watch').hidden = kind !== 'concert';
-    show.querySelector('b').textContent = kind === 'sport' ? 'Match mode' : 'Show mode';
-    show.querySelector('small').textContent = kind === 'sport' ? 'The crowd on its feet or cheering, the athletes in play or holding still' : 'Lights down, lightsticks on the beat, the artist walking the stage';
-  }
-  // The lead under the price: the show round a concert, the match round a match.
-  const lead = card.querySelector('.pl-lead')?.firstChild;
-  if (lead?.nodeType === 3) lead.textContent = kind === 'concert' ? 'The view from your seat, and the show around it. Have a seat pass? Upgrade for '
-    : kind === 'sport' ? 'The view from your seat, and the match around it. Have a seat pass? Upgrade for '
-      : 'The view from your seat, from your own eye height, and the way in. Have a seat pass? Upgrade for ';
-  if (set) { set.dataset.line = 'setlist'; set.hidden = kind !== 'concert'; if (set.hidden) delete set.dataset.peek; else set.dataset.peek = 'setlist'; }
-  const n = [...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length, more = card.querySelector('.pl-more span');
-  if (more && !card.classList.contains('is-open')) more.textContent = `See what you get · ${n} features`;
-}
-
 function fillCats(form) {
   const venue = getEvent(form.eventId.value), prev = form.cat.value;
-  paintPlusList(venue);
   form.cat.innerHTML = `<option value="">Choose</option>${venue.categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}`;
   if (venue.catById[prev]) form.cat.value = prev;
   fillSecs(form);
@@ -1757,16 +1716,6 @@ async function paid(form) {
 }
 
 function bindUnlock(form) {
-  bindPeek($('#price-list'));
-  // Phones: each pass shows its name, price and Choose; its features open on a tap.
-  $('#price-list').addEventListener('click', ev => {
-    const more = ev.target.closest('.pl-more');
-    if (!more) return;
-    const card = more.closest('.pl-card'), open = !card.classList.contains('is-open');
-    card.classList.toggle('is-open', open);
-    more.setAttribute('aria-expanded', String(open));
-    more.querySelector('span').textContent = open ? 'Hide the features' : `See what you get · ${[...card.querySelectorAll('.pl-gets li')].filter(li => !li.hidden).length} features`;
-  });
   form.eventId.addEventListener('change', () => fillCats(form));
   form.cat.addEventListener('change', () => { fillSecs(form); buyLight(form); });
   form.sec.addEventListener('change', () => buyLight(form));
@@ -1826,7 +1775,9 @@ async function signInWith(form, btn) {
     // In the popup over the 3D, a Google account with free access (FREE_EMAILS) or on the
     // team (ADMIN_EMAILS) turns the form into Open free there and then: the Worker signs it in
     // to My 3D passes and hands back the free key. Anyone else just carries on to pay.
-    if (provider === 'google' && who.token && buy.id && accountOn() && !freeOn()) {
+    // One sign-in (Organoo, 31 Dec 2026): Google on the form also signs in to My 3D passes, on
+    // the page as in the popup, so the fan is never asked to sign in a second time.
+    if (provider === 'google' && who.token && accountOn() && !freeOn()) {
       signInWithToken(who.token).then(() => {
         if (!freeOn() || !buy.id) return;
         paintPlan(form);
@@ -1901,7 +1852,8 @@ function buyPlans() {
     return `<button type="button" class="buy-plan${on ? ' is-on' : ''}" data-buy-plan="${plan}" aria-pressed="${on}">
       <i class="buy-dot" aria-hidden="true"></i><span class="buy-plan-t"><b>${name}</b><small>${what}</small></span><b class="buy-plan-fee">${wasFee(plan)}${formatFee(feeOf(plan, false))}</b></button>`;
   };
-  return `<div class="buy-plans" role="group" aria-label="Your pass">${opt('seat')}${plusOnSale() ? opt('plus') : ''}</div>`;
+  // One pass on sale: no choice to make, so nothing to show (Organoo, 31 Dec 2026).
+  return unlock.plan === 'plus' ? '' : `<div class="buy-plans" role="group" aria-label="Your pass">${opt('seat')}${plusOnSale() ? opt('plus') : ''}</div>`;
 }
 
 // The checkout of an order made in the popup stays in the popup, over the 3D.
@@ -1957,7 +1909,7 @@ function buyModal() {
 // The concert's 3D has opened (#buy-<id>): the popup follows once the venue has loaded.
 export function startBuy(id, { fromViewer = false, plan = '' } = {}) {
   buyModal();
-  if (plan === 'seat' || plan === 'plus') unlock.plan = plan;
+  unlock.plan = 'plus';
   const again = buy.id === id;
   // The same address again while the venue turns or the popup is up: nothing to redo.
   if (again && (!buy.modal.hidden || document.documentElement.classList.contains('buy-intro'))) return;

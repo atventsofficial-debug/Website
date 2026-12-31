@@ -160,8 +160,10 @@ export const plusOpen = venue => canView(venue) || !!plusPass(venue.eventId);
 // On sale with PASS_PLUS on. A member of the team signed in on #admin sees it on sale before
 // that, to check the form and the pass first: the team's own passes are Plus and free, and the
 // Worker still refuses a paid Plus order until PASS_PLUS is on.
-export const plusOnSale = () => !!(state.store?.plusOn || state.store?.teamKey);
-export const upgradable = eventId => (!plusOnSale() || plusPass(eventId) ? null : passes.all().filter(p => p.eventId === eventId && p.status === 'confirmed' && p.plan !== 'plus').at(-1) || null);
+// 3D Pass Plus is the one pass on sale (31 Dec 2026): always on sale.
+export const plusOnSale = () => true;
+// One pass on sale (31 Dec 2026, Organoo): no upgrade is offered anywhere any more.
+export const upgradable = () => null;
 
 // The seats on the fan's e-tickets, marked in the 3D view: as many as the booking has.
 // Marking one more than that lets go of the first one marked.

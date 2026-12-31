@@ -100,7 +100,7 @@ function reviewCard(c) {
         <div><dt>Seat</dt><dd>${esc(seatName(c)) || 'Not given'}</dd></div>
         <div><dt>Order ID</dt><dd class="mono">${esc(c.orderRef)}</dd></div>
         <div><dt>Email</dt><dd>${esc(c.email)}</dd></div>
-        <div><dt>Access</dt><dd>${c.route === 'outside' ? `Paid Rp25.000 <span class="mono">${esc(c.payment || '')}</span>` : `Our link · ${n(c.clicks?.length)} click${c.clicks?.length === 1 ? '' : 's'}`}</dd></div>
+        <div><dt>Access</dt><dd>${c.route === 'outside' ? `Paid <span class="mono">${esc(c.payment || '')}</span>` : `Our link · ${n(c.clicks?.length)} click${c.clicks?.length === 1 ? '' : 's'}`}</dd></div>
       </dl>
       <div class="row-btns"><button class="btn btn-coral btn-sm" type="button" data-claim="${esc(c.id)}" data-status="confirmed">${icon('i-check', 'lead')}Approve</button><button class="btn btn-line btn-sm" type="button" data-claim="${esc(c.id)}" data-status="rejected">${icon('i-x')}Reject</button></div>
     </div>
@@ -167,7 +167,7 @@ function draw({ summary, claims, leads, subscribers }) {
         <thead><tr><th>Claimed</th><th>Pass</th><th>Concert</th><th>Category</th><th>Seat</th><th>Access</th><th>Order ID</th><th>Email</th><th class="r">Clicks</th><th>Status</th><th></th></tr></thead>
         <tbody>${claims.length ? claims.map(c => `<tr>
           <td class="muted">${day(c.createdAt)}</td><td class="mono">${esc(c.id)}</td><td>${esc(titleOf(c.eventId))}</td><td>${esc(catName(c.eventId, c.cat))}</td><td>${esc(seatName(c))}</td>
-          <td>${c.route === 'outside' ? `Paid Rp25.000<small class="cell-sub mono">${esc(c.payment || '')}</small>` : 'Our link'}</td>
+          <td>${c.route === 'outside' ? `Paid<small class="cell-sub mono">${esc(c.payment || '')}</small>` : 'Our link'}</td>
           <td class="mono">${esc(c.orderRef)}</td><td>${esc(c.email)}</td><td class="r mono">${n(c.clicks?.length)}</td>
           <td><span class="pass-pill is-${esc(c.status)}">${esc(STATUS[c.status]?.label || c.status)}</span></td>
           <td class="r">${c.status !== 'confirmed' ? `<button class="link" type="button" data-claim="${esc(c.id)}" data-status="confirmed">Approve</button>` : ''} ${c.status !== 'rejected' ? `<button class="link" type="button" data-claim="${esc(c.id)}" data-status="rejected">Reject</button>` : ''}</td>
