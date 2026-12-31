@@ -199,7 +199,7 @@ function focusFriend(fr) {
   const s = seatOf(fr.id);
   if (!s || !state.tour) return false;
   const mate = (mates.data?.fans || []).find(x => x.seat === fr.id && !x.mine && x.instagram);
-  showFanOnMap(mate || { seat: fr.id, cat: s.cat, name: fr.name, avatar: fr.avatar, sameCat: fr.sameCat });
+  showFanOnMap(mate ? { ...mate, avatar: fr.avatar } : { seat: fr.id, cat: s.cat, name: fr.name, avatar: fr.avatar, sameCat: fr.sameCat });
   return true;
 }
 // While a fan is lit up the screen is theirs: the panels and buttons step aside and their
