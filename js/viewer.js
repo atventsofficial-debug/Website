@@ -296,6 +296,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
       onFan: f => (state.tour && !f.locked ? showFanOnMap(f) : openFanCard(f)),
       onPin: pin => (pin.locked ? openFanCard({ locked: true, cat: pin.cat, seat: pin.seat }) : showBlock(pin.sec)),
       onArrive: (s, dist) => {
+        chatAfterLanding();
         $('#sc-dist').textContent = `${Math.round(dist)} m to the ${(state.venue.ring === 'ropes' ? 'ring' : state.venue.court ? 'court' : FOCUS_NAME[state.venue.show ? 'concert' : state.venue.kind])} · eye height ${(s.y + (s.standing ? 1.62 : 1.2)).toFixed(1)} m${s.standing ? ' · free standing: stand anywhere on the floor' : ''}`;
       },
     });
@@ -824,9 +825,19 @@ function setNumbering(key, value) {
 
 // Sitting down with My Seat: the live chat opens and the setlist starts playing, in the tap
 // itself so the phone lets the sound play (seatplus.js autoPlaySet).
+// The chat waits until the camera has landed in the seat, so the flight in is clear of it
+// (Organoo, 31 Dec 2026); a fallback opens it if no landing comes.
+let chatOnArrive = 0;
 function sitDown() {
-  openChat();
+  clearTimeout(chatOnArrive);
+  chatOnArrive = setTimeout(() => { chatOnArrive = 0; if (state.scene?.mode === 'seat') openChat(); }, 6000);
   autoPlaySet();
+}
+function chatAfterLanding() {
+  if (!chatOnArrive) return;
+  clearTimeout(chatOnArrive);
+  chatOnArrive = 0;
+  openChat();
 }
 
 // Fly to the fan's category; My Category and My Seat stay, My Seat sits them down.
