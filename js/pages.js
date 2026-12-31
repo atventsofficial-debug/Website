@@ -1775,7 +1775,9 @@ async function signInWith(form, btn) {
     // In the popup over the 3D, a Google account with free access (FREE_EMAILS) or on the
     // team (ADMIN_EMAILS) turns the form into Open free there and then: the Worker signs it in
     // to My 3D passes and hands back the free key. Anyone else just carries on to pay.
-    if (provider === 'google' && who.token && buy.id && accountOn() && !freeOn()) {
+    // One sign-in (Organoo, 31 Dec 2026): Google on the form also signs in to My 3D passes, on
+    // the page as in the popup, so the fan is never asked to sign in a second time.
+    if (provider === 'google' && who.token && accountOn() && !freeOn()) {
       signInWithToken(who.token).then(() => {
         if (!freeOn() || !buy.id) return;
         paintPlan(form);
