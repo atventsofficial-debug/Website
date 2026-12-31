@@ -856,12 +856,17 @@ function setNumbering(key, value) {
 let chatOnArrive = 0;
 function sitDown() {
   clearTimeout(chatOnArrive);
-  chatOnArrive = setTimeout(() => { chatOnArrive = 0; if (state.scene?.mode === 'seat') openChat(); }, 6000);
+  // A slow phone can still be flying after 6 s: then the landing opens it.
+  chatOnArrive = setTimeout(() => {
+    const mode = state.scene?.mode;
+    chatOnArrive = mode === 'flying' ? -1 : 0;
+    if (mode === 'seat') openChat();
+  }, 6000);
   autoPlaySet();
 }
 function chatAfterLanding() {
   if (!chatOnArrive) return;
-  clearTimeout(chatOnArrive);
+  if (chatOnArrive > 0) clearTimeout(chatOnArrive);
   chatOnArrive = 0;
   openChat();
 }

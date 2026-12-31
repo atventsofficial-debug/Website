@@ -17,7 +17,7 @@ const MAX_WAIT = 30000;
 //         here(list) → who is in the room now (a dot over each seat), bubble(msg) → a new
 //         message over its sender's seat (viewer.js, scene3d.js) }
 let opts = null;
-const chat = { open: false, ws: null, passId: '', status: 'idle', error: '', unread: 0, more: 0, every: 3000, sentAt: 0, wait: 1000, timer: 0, queue: [], mine: new Set() };
+const chat = { open: false, mini: false, hereN: 0, ws: null, passId: '', status: 'idle', error: '', unread: 0, more: 0, every: 3000, sentAt: 0, wait: 1000, timer: 0, queue: [], mine: new Set() };
 
 const paidPass = () => {
   const p = opts?.pass();
@@ -48,8 +48,8 @@ export function messageHtml(m, chip) {
 function paintBtn() {
   const btn = $('#chat-btn');
   if (!btn) return;
-  btn.setAttribute('aria-expanded', String(chat.open));
-  btn.classList.toggle('is-on', chat.open);
+  btn.setAttribute('aria-expanded', String(chat.open && !chat.mini));
+  btn.classList.toggle('is-on', chat.open && !chat.mini);
   btn.classList.toggle('is-locked', !paidPass());
   const b = btn.querySelector('.chat-badge');
   if (b) { b.hidden = chat.open || !chat.unread; b.textContent = chat.unread > 99 ? '99+' : String(chat.unread); }
@@ -60,8 +60,32 @@ function paint() {
   const box = $('#live-chat');
   if (!box) return;
   box.hidden = !chat.open;
+  box.classList.toggle('is-mini', chat.open && chat.mini);
   paintBtn();
   if (!chat.open) return;
+  paintBody(box);
+  paintPill(box);
+}
+
+// Seated, the chat starts small (31 Dec 2026, Organoo's pick): one glass pill in the corner,
+// "Live chat · 12" with the fans in the room now. The socket is already open behind it, so the
+// bubbles over fans' seats keep coming; a tap opens the whole chat, its × makes it small again.
+function paintPill(box) {
+  let pill = box.querySelector('.lc-pill');
+  if (!chat.mini) { pill?.remove(); return; }
+  if (!pill) {
+    pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'lc-pill';
+    pill.dataset.chat = 'expand';
+    box.appendChild(pill);
+  }
+  const n = chat.hereN;
+  pill.setAttribute('aria-label', `Open the live chat${n ? `, ${n} fans here` : ''}`);
+  pill.innerHTML = `<i aria-hidden="true"></i><b>Live chat</b>${n ? `<span data-no-i18n>· ${n > 999 ? '999+' : n}</span>` : ''}`;
+}
+
+function paintBody(box) {
   const p = paidPass(), v = state.venue;
   const head = `<div class="lc-head"><span class="lc-live"><i></i>Live chat</span><button class="lc-x" type="button" data-chat="close" aria-label="Close the chat" title="Close">${icon('i-x')}</button></div>`;
   if (!p) {
@@ -167,13 +191,13 @@ async function connect() {
       if (list) list.textContent = '';
       chat.queue = [];
       add(m.msgs || [], { count: false });
-      if (m.here) opts.here?.(m.here);
+      if (m.here) { opts.here?.(m.here); chat.hereN = m.here.length; }
       paint();
     } else if (m.t === 'msgs') {
       chat.more = m.more || 0;
       const fresh = (m.msgs || []).filter(x => !chat.mine.has(x.k));
       add(fresh);
-      if (m.here) opts.here?.(m.here);
+      if (m.here) { opts.here?.(m.here); chat.hereN = m.here.length; }
       fresh.forEach(x => { if (!x.admin && x.seat) opts.bubble?.(x); });
       paint();
     } else if (m.t === 'mine') {
@@ -203,8 +227,9 @@ function sayState() {
 
 // ---------------------------------------------------------------- open, close, bind
 
-function setOpen(open, { focus = true } = {}) {
+function setOpen(open, { focus = true, mini = false } = {}) {
   chat.open = open;
+  chat.mini = open && mini;
   if (open) { chat.unread = 0; }
   paint();
   if (open) {
@@ -212,7 +237,7 @@ function setOpen(open, { focus = true } = {}) {
     if (p && p.id !== chat.passId) resetChat();
     if (p && !chat.ws && chat.status !== 'closed' && savedName()) connect();
     if (chat.queue.length && !frame) frame = requestAnimationFrame(drip);
-    if (focus) (savedName() ? $('#lc-text') : $('#lc-name'))?.focus({ preventScroll: true });
+    if (focus && !chat.mini) (savedName() ? $('#lc-text') : $('#lc-name'))?.focus({ preventScroll: true });
   }
 }
 
@@ -221,7 +246,7 @@ function setOpen(open, { focus = true } = {}) {
 // theirs alone), and without focusing the box, so a phone's keyboard does not cover the view.
 export function openChat() {
   if (chat.open || !paidPass() || !$('#live-chat')) return;
-  setOpen(true, { focus: false });
+  setOpen(true, { focus: false, mini: true });
 }
 
 export function resetChat() {
@@ -229,7 +254,7 @@ export function resetChat() {
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
   opts?.here?.([]);
-  Object.assign(chat, { ws: null, passId: '', status: 'idle', error: '', unread: 0, more: 0, queue: [], mine: new Set(), wait: 1000 });
+  Object.assign(chat, { ws: null, passId: '', hereN: 0, status: 'idle', error: '', unread: 0, more: 0, queue: [], mine: new Set(), wait: 1000 });
   const list = $('#lc-list');
   if (list) list.textContent = '';
 }
@@ -254,9 +279,12 @@ export function bindChat(o) {
   opts = o;
   const btn = $('#chat-btn'), box = $('#live-chat');
   if (!btn || !box) return;
-  btn.addEventListener('click', () => setOpen(!chat.open));
+  // The chat button: opens the whole chat (from small too), or closes it.
+  btn.addEventListener('click', () => setOpen(!chat.open || chat.mini));
   box.addEventListener('click', e => {
-    if (e.target.closest('[data-chat="close"]')) { setOpen(false); btn.focus(); }
+    if (e.target.closest('[data-chat="expand"]')) { setOpen(true); return; }
+    // Its × makes it small again, with a paid pass in the room; else it closes.
+    if (e.target.closest('[data-chat="close"]')) { if (paidPass() && state.store?.chatTicket) setOpen(true, { focus: false, mini: true }); else { setOpen(false); btn.focus(); } }
   });
   box.addEventListener('submit', e => {
     const f = e.target.closest('form');
