@@ -89,6 +89,7 @@ function paintTags() {
   paintFocus();
   const sc = state.scene, p = matesPass();
   if (!sc?.scene || !sc.venue) return;
+  paintHere();
   // A cheap key (the list the Worker sent, by identity, and where the fan sits), so a full
   // venue's thousands of markers are not listed again on every repaint of the panel.
   const own = p ? (state.tour ? tourSeat()?.id : p.seats?.[0] || p.seat) : '';
@@ -102,6 +103,33 @@ function paintTags() {
   sc.setBlockPins(p && !t?.fan ? blockPins(p) : []);
   // The fan picked lights up in the crowd: no marker over them.
   sc.setFans([]);
+}
+// Who is in the live chat now (js/chat.js, worker/chat.mjs): a dot over each of their seats,
+// in their category's colour; not over the fan's own. Kept, so a venue built later gets them too.
+// Each new message rises over its sender's seat as a bubble (Organoo, 31 Dec 2026).
+let hereList = [], hereKey = '', hereScene = null;
+const mySeat = () => { const p = matesPass(); return p ? (state.tour ? tourSeat()?.id : p.seats?.[0] || p.seat) : ''; };
+function paintHere() {
+  const sc = state.scene;
+  if (!sc?.scene || !sc.venue) return;
+  const me = mySeat(), list = hereList.filter(f => f.seat !== me);
+  const key = `${state.venue?.eventId}|${me}|${list.map(f => f.seat).join(',')}`;
+  if (key === hereKey && sc === hereScene) return;
+  hereKey = key;
+  hereScene = sc;
+  sc.setHere?.(list.map(f => ({ seat: f.seat, color: chatChip(f.cat, f.seat).color })));
+}
+function chatHere(list) {
+  hereList = Array.isArray(list) ? list : [];
+  hereKey = '';
+  paintHere();
+}
+function chatBubble(m) {
+  const sc = state.scene;
+  // From the fan's own seat their own words would sit on the camera.
+  if (!sc?.chatBubble || (m.mine && sc.mode === 'seat')) return;
+  const c = chatChip(m.cat, m.seat);
+  sc.chatBubble(m.seat, `<b>${esc(m.name || 'Fan')}</b><span>${esc(m.text)}</span>`, { color: c.color });
 }
 // The tag on a chat message: the sender's category, in its colour, and their section.
 const chatChip = (cat, seat) => {
@@ -664,7 +692,7 @@ export function bindViewer() {
   bindShow();
   bindSetlist();
   bindPack();
-  bindChat({ pass: matesPass, chip: chatChip });
+  bindChat({ pass: matesPass, chip: chatChip, here: chatHere, bubble: chatBubble });
   bindEye();
   bindDock();
   bindTabs();

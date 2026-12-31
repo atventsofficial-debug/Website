@@ -342,6 +342,9 @@ export class SeatScene {
     this.screenVideo?.stop();
     this.screenVideo = null;
     this.setRoute(null);
+    this.bubbles?.forEach(b => clearTimeout(b.userData.timer));
+    this.bubbles = [];
+    this.hereMesh = null;
     this.scene.traverse(o => {
       if (o.isCSS2DObject) o.element.remove();
       o.geometry?.dispose();
@@ -986,6 +989,88 @@ export class SeatScene {
     const near = THREE.MathUtils.clamp(this.camera.position.distanceTo(g.position.set(x, y, z)) * 0.012, 0.35, 1.2);
     g.position.y += Math.sin(t * 2.4 + x * 0.73 + z * 0.51) * 0.16 * b;
     g.scale.setScalar(2.4 * near * b);
+  }
+
+  // Who is in the live chat now (js/chat.js): a soft dot over each of their seats, in their
+  // category's colour, breathing slowly, so the fan sees where the others in the room are.
+  // One instanced mesh for the lot (MAX_HERE seats at most), as setFans. `list`: { seat, color }.
+  setHere(list = []) {
+    if (this.hereMesh) { this.hereMesh.removeFromParent(); this.hereMesh.geometry.dispose(); this.hereMesh.material.dispose(); this.hereMesh = null; }
+    this.herePos = new Map();
+    if (!this.scene || !this.venue || !list.length) return;
+    const byId = this.venue.seatById, rows = [];
+    for (const f of list) {
+      const i = byId.get(f.seat);
+      if (i !== undefined) rows.push({ f, s: this.venue.seats[i] });
+    }
+    if (!rows.length) return;
+    const geo = new THREE.SphereGeometry(0.32, 12, 8);
+    const mat = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false });
+    const U = this.fanU ||= { uTime: { value: 0 }, uHover: { value: -1 } };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uTime = U.uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vPulse;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vec3 hc = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          vPulse = 0.5 + 0.5 * sin(uTime * 2.2 + hc.x * 0.61 + hc.z * 0.37);
+          // About the same size on screen near and far; none right round the camera.
+          float dh = distance(hc, cameraPosition);
+          transformed *= clamp(dh * 0.014, 0.4, 1.6) * smoothstep(4.0, 9.0, dh) * (0.85 + 0.3 * vPulse);`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vPulse;')
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 0.55 + 0.4 * vPulse;');
+    };
+    const mesh = new THREE.InstancedMesh(geo, mat, rows.length);
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    rows.forEach(({ f, s }, k) => {
+      const y = s.y + (s.standing ? STAND_LIFT : 0) + 1.9;
+      mesh.setMatrixAt(k, m.makeTranslation(s.x, y, s.z));
+      mesh.setColorAt(k, c.set(f.color || '#7fe7ff'));
+      this.herePos.set(f.seat, new THREE.Vector3(s.x, y, s.z));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 2;
+    this.hereMesh = mesh;
+    this.scene.add(mesh);
+    if (!this._fanTick) {
+      this._fanTick = true;
+      this.onTick(t => { U.uTime.value = t; this._glowAt(t); });
+    }
+  }
+
+  // A chat message over its sender's seat, as a speech bubble, for a few seconds (js/chat.js).
+  // `html` is already escaped by the page. At most BUBBLES at once: the oldest makes room.
+  chatBubble(seat, html, { color = '#ffffff', ms = 6000 } = {}) {
+    if (!this.scene || !this.venue) return;
+    const i = this.venue.seatById.get(seat);
+    if (i === undefined) return;
+    const s = this.venue.seats[i];
+    this.bubbles ||= [];
+    const old = this.bubbles.find(b => b.userData.seat === seat);
+    if (old) this._dropBubble(old, true);
+    while (this.bubbles.length >= 6) this._dropBubble(this.bubbles[0], true);
+    const el = document.createElement('div');
+    el.className = 'seat-bubble';
+    el.style.setProperty('--cat', color);
+    el.innerHTML = `<div class="sb-in">${html}</div>`;
+    const obj = new CSS2DObject(el);
+    obj.position.set(s.x, s.y + (s.standing ? STAND_LIFT : 0) + 2.5, s.z);
+    obj.userData.seat = seat;
+    obj.userData.timer = setTimeout(() => this._dropBubble(obj), ms);
+    this.scene.add(obj);
+    this.bubbles.push(obj);
+    requestAnimationFrame(() => el.classList.add('is-in'));
+  }
+  _dropBubble(obj, now = false) {
+    clearTimeout(obj.userData.timer);
+    this.bubbles = (this.bubbles || []).filter(b => b !== obj);
+    const gone = () => { obj.element.remove(); obj.removeFromParent(); };
+    if (now) { gone(); return; }
+    obj.element.classList.remove('is-in');
+    setTimeout(gone, 300);
   }
 
   // The fan marker under a tap, the same cheap ray test as the seats.

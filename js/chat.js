@@ -13,7 +13,9 @@ export const CAP = 25;
 const NAME_KEY = 'atv-chat-name';
 const MAX_WAIT = 30000;
 
-// opts: { pass() → the paid pass in the view or null, chip(cat, seat) → { label, color } }
+// opts: { pass() → the paid pass in the view or null, chip(cat, seat) → { label, color },
+//         here(list) → who is in the room now (a dot over each seat), bubble(msg) → a new
+//         message over its sender's seat (viewer.js, scene3d.js) }
 let opts = null;
 const chat = { open: false, ws: null, passId: '', status: 'idle', error: '', unread: 0, more: 0, every: 3000, sentAt: 0, wait: 1000, timer: 0, queue: [], mine: new Set() };
 
@@ -79,7 +81,7 @@ function paint() {
       <label for="lc-name">Your name in the chat</label>
       <div class="lc-row"><input id="lc-name" name="name" maxlength="24" autocomplete="nickname" placeholder="A first name or nickname" value="${esc(mates.data?.me?.name || '')}"><button class="lc-send" type="submit" aria-label="Join the chat">${icon('i-arrow')}</button></div>
       ${chat.nameError ? `<p class="lc-fine lc-err" role="alert">${esc(chat.nameError)}</p>` : ''}
-      <p class="lc-fine">Other fans of this concert see it, with your category and section.</p>
+      <p class="lc-fine">Other fans of this concert see it, with your category and section, and a dot over your seat while you are in the chat.</p>
     </form>`;
     return;
   }
@@ -165,15 +167,20 @@ async function connect() {
       if (list) list.textContent = '';
       chat.queue = [];
       add(m.msgs || [], { count: false });
+      if (m.here) opts.here?.(m.here);
       paint();
     } else if (m.t === 'msgs') {
       chat.more = m.more || 0;
-      add((m.msgs || []).filter(x => !chat.mine.has(x.k)));
+      const fresh = (m.msgs || []).filter(x => !chat.mine.has(x.k));
+      add(fresh);
+      if (m.here) opts.here?.(m.here);
+      fresh.forEach(x => { if (!x.admin && x.seat) opts.bubble?.(x); });
       paint();
     } else if (m.t === 'mine') {
       chat.mine.add(m.msg.k);
       if (chat.mine.size > 50) chat.mine = new Set([...chat.mine].slice(-20));
       add([{ ...m.msg, mine: true }], { count: false });
+      opts.bubble?.({ ...m.msg, mine: true });
     } else if (m.t === 'slow') {
       chat.sentAt = Date.now() - chat.every + (m.wait || 1000);
       sayState();
@@ -221,6 +228,7 @@ export function resetChat() {
   stop();
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
+  opts?.here?.([]);
   Object.assign(chat, { ws: null, passId: '', status: 'idle', error: '', unread: 0, more: 0, queue: [], mine: new Set(), wait: 1000 });
   const list = $('#lc-list');
   if (list) list.textContent = '';

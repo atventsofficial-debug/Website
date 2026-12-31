@@ -25,6 +25,8 @@ import { botMsg, welcomeText, nudgeText, nextNudgeAt, replyTo, reservedName, sho
 export const SHARDS = 16, BATCH_MS = 500, MAX_BATCH = 12, MAX_TEXT = 150, EVERY_MS = 3000;
 export const KEEP = 20, MAX_PENDING = 300;
 export const TICKET_MS = 2 * 6e4;
+// Who is in the room now, for the dots over their seats (js/chat.js): at most this many seats.
+export const MAX_HERE = 3000;
 const NAME_MIN = 2, NAME_MAX = 24;
 
 // ---------------------------------------------------------------- what may be said
@@ -109,6 +111,8 @@ export async function readTicket(serverKey, token, now = Date.now()) {
 //   /<event>/<n>/ws        a fan's socket, on shard n (header x-chat-who: the ticket's fan)
 //   /<event>/<n>/deliver   the hub's packet, for shard n's sockets
 //   /<event>/hub/post      a fan's message, for the hub
+//   /<event>/hub/here      shard n's fans now (seat, category, name), on each arrival and
+//                          departure; the hub sends the whole room's with its next packet
 //   /<event>/hub/join      shard n has fans: the hub sends it packets, and the last messages
 //                          (body: the concert, for the admin)
 export const roomName = (eventId, part) => `${eventId}:${part}`;
@@ -131,12 +135,13 @@ export class ChatRoom {
   }
 
   async fetch(request) {
-    const m = /^\/([^/]+)\/(hub|\d{1,2})\/(ws|deliver|post|join)$/.exec(new URL(request.url).pathname);
+    const m = /^\/([^/]+)\/(hub|\d{1,2})\/(ws|deliver|post|join|here)$/.exec(new URL(request.url).pathname);
     if (!m) return new Response('Not found', { status: 404 });
     const eventId = decodeURIComponent(m[1]), part = m[2], what = m[3];
     this.eventId = eventId;
     if (part === 'hub') {
       if (what === 'post') return this.post(await request.json());
+      if (what === 'here') return jsonRes({ here: await this.here(Number(new URL(request.url).searchParams.get('n')), await request.json().catch(() => [])) });
       if (what === 'join') return this.join(Number(new URL(request.url).searchParams.get('n')), await request.json().catch(() => null));
     } else {
       if (what === 'ws') return this.connect(request, eventId, Number(part));
@@ -164,7 +169,8 @@ export class ChatRoom {
         this.joined = true;
       } catch { /* the next fan tries again */ }
     }
-    server.send(JSON.stringify({ t: 'hello', msgs: this.recent, every: EVERY_MS, max: MAX_TEXT }));
+    const here = await this.reportHere(eventId, n);
+    server.send(JSON.stringify({ t: 'hello', msgs: this.recent, every: EVERY_MS, max: MAX_TEXT, here }));
     // The admin's hello, for this fan only: it is not kept with the room's messages.
     const now = Date.now();
     server.send(JSON.stringify({ t: 'msgs', msgs: [botMsg(welcomeText(show, who), now, `w${now.toString(36)}`)], more: 0 }));
@@ -192,10 +198,32 @@ export class ChatRoom {
     } catch { /* lost in a busy moment: the fan saw it, the others will not */ }
   }
 
-  webSocketClose(ws, code, reason) {
+  // This shard's fans now (without one that is leaving), for the hub; back comes the room's.
+  async reportHere(eventId, n, leaving = null) {
+    const seen = new Set(), list = [];
+    for (const w of this.state.getWebSockets()) {
+      if (w === leaving) continue;
+      const a = w.deserializeAttachment?.();
+      if (!a?.seat || seen.has(a.id)) continue;
+      seen.add(a.id);
+      list.push({ seat: a.seat, cat: a.cat, name: a.name });
+    }
+    try {
+      const r = await stub(this.env, eventId, 'hub').fetch(inner(eventId, 'hub', `here?n=${n}`), { method: 'POST', body: JSON.stringify(list.slice(0, MAX_HERE)), headers: { 'content-type': 'application/json' } });
+      return (await r.json()).here || [];
+    } catch { return list; }
+  }
+
+  async webSocketClose(ws, code, reason) {
+    const who = ws.deserializeAttachment?.();
+    if (who?.eventId) await this.reportHere(who.eventId, who.n, ws);
     try { ws.close(code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1000, reason); } catch { /* already closed */ }
   }
-  webSocketError() { /* the socket is gone; nothing to keep */ }
+  // The socket is gone: the others stop seeing a dot over this fan's seat.
+  async webSocketError(ws) {
+    const who = ws?.deserializeAttachment?.();
+    if (who?.eventId) await this.reportHere(who.eventId, who.n, ws);
+  }
 
   deliver(payload) {
     let n = 0;
@@ -247,6 +275,37 @@ export class ChatRoom {
     return jsonRes({ recent: this.recent });
   }
 
+  // The room's fans now, one per seat, from every shard.
+  async loadHere() {
+    if (!this.hereBy) this.hereBy = (await this.state.storage.get('here')) || {};
+    return this.hereBy;
+  }
+  mergedHere() {
+    const seen = new Set(), all = [];
+    for (const list of Object.values(this.hereBy || {})) {
+      for (const f of list) {
+        if (all.length >= MAX_HERE) return all;
+        if (f?.seat && !seen.has(f.seat)) { seen.add(f.seat); all.push(f); }
+      }
+    }
+    return all;
+  }
+  async here(n, list) {
+    if (!(Number.isInteger(n) && n >= 0 && n < SHARDS)) return [];
+    const by = await this.loadHere();
+    const clean = (Array.isArray(list) ? list : []).slice(0, MAX_HERE).filter(f => f && typeof f.seat === 'string')
+      .map(f => ({ seat: String(f.seat).slice(0, 40), cat: String(f.cat || '').slice(0, 40), name: String(f.name || '').slice(0, 24) }));
+    if (clean.length) by[n] = clean; else delete by[n];
+    await this.state.storage.put('here', by);
+    // Everyone else hears of it with the next packet (at most BATCH_MS from now).
+    this.hereDirty = true;
+    if (!this.alarmSet) {
+      this.alarmSet = true;
+      await this.state.storage.setAlarm(Date.now() + BATCH_MS);
+    }
+    return this.mergedHere();
+  }
+
   async post(msg) {
     this.pending.push(msg);
     // A fan spoke: the admin's questions start again from the short wait, and it may answer.
@@ -282,7 +341,9 @@ export class ChatRoom {
     if (this.botDirty) { this.botDirty = false; await this.saveBot(); }
     const all = this.pending, eventId = this.eventId;
     this.pending = [];
-    if (!all.length || !eventId) { this.dropped = 0; if (shards.size) await this.nudgeLater(); return; }
+    const hereNow = this.hereDirty;
+    this.hereDirty = false;
+    if ((!all.length && !hereNow) || !eventId) { this.dropped = 0; if (shards.size) await this.nudgeLater(); return; }
     // The admin's own words are never the ones a busy packet leaves out.
     const mine = all.filter(m => m.admin).slice(-2), fans = all.filter(m => !m.admin);
     const picked = sample(fans, MAX_BATCH - mine.length);
@@ -290,7 +351,8 @@ export class ChatRoom {
     this.dropped = 0;
     const msgs = [...picked, ...mine].sort((a, b) => a.at - b.at);
     this.recent = [...this.recent, ...msgs].slice(-KEEP);
-    const payload = JSON.stringify({ t: 'msgs', msgs, more });
+    if (hereNow) await this.loadHere();
+    const payload = JSON.stringify(hereNow ? { t: 'msgs', msgs, more, here: this.mergedHere() } : { t: 'msgs', msgs, more });
     const empty = [];
     let online = 0;
     await Promise.allSettled([...shards].map(async n => {
@@ -300,7 +362,12 @@ export class ChatRoom {
       if (got === 0) empty.push(n);
     }));
     // A shard with nobody left gets no more packets until a fan comes in again.
-    if (empty.length) { for (const n of empty) shards.delete(n); await this.state.storage.put('shards', [...shards]); }
+    if (empty.length) {
+      for (const n of empty) shards.delete(n);
+      await this.state.storage.put('shards', [...shards]);
+      const by = await this.loadHere();
+      if (empty.some(n => by[n])) { for (const n of empty) delete by[n]; await this.state.storage.put('here', by); }
+    }
     // How many fans are really here, for the admin to say; with nobody, it stops asking.
     if (bot.online !== online) { bot.online = online; await this.saveBot(); }
     if (shards.size) await this.nudgeLater();

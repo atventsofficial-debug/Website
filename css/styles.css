@@ -3374,6 +3374,15 @@ body:has(#fan-list:not([hidden])) .demo-bar, body:has(#fan-card:not([hidden])) .
 /* One pin per block of seat mates (scene3d.js setBlockPins): a floating plumbob over a chip
    with the block and how many fans show their Instagram there. Orange and locked for other
    categories. */
+/* A chat message over its sender's seat (scene3d.js chatBubble): a speech bubble with a tail,
+   edged in the sender's category colour, that rises in and fades out. */
+.seat-bubble { pointer-events: none; transform-origin: 50% 100%; }
+.seat-bubble .sb-in { position: relative; display: flex; flex-direction: column; gap: 2px; max-width: 200px; padding: 7px 11px 8px; border: 1.5px solid var(--cat, #fff); border-radius: 14px; background: rgba(14, 13, 13, 0.92); color: #fff; font: 500 12px/1.3 var(--font); box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.8); opacity: 0; transform: translateY(8px) scale(.9); transition: opacity .25s, transform .25s cubic-bezier(.2, .9, .3, 1.3); margin-bottom: 9px; overflow-wrap: anywhere; }
+.seat-bubble .sb-in::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: rgba(14, 13, 13, 0.92); border-right: 1.5px solid var(--cat, #fff); border-bottom: 1.5px solid var(--cat, #fff); transform: translateX(-50%) rotate(45deg); }
+.seat-bubble .sb-in b { font-weight: 700; font-size: 11px; color: var(--cat, #fff); }
+.seat-bubble .sb-in span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.seat-bubble.is-in .sb-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .seat-bubble .sb-in { transition: opacity .2s; transform: none; } }
 .fan-pin { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; pointer-events: auto; transition: opacity .2s, transform .15s; }
 .fan-pin .fan-bob { width: 26px; height: 42px; }
 .fan-pin .fan-bob svg { width: 20px; height: 33px; }

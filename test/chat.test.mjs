@@ -155,3 +155,24 @@ test('a shard nobody is left on stops getting packets; a new fan gets the last m
   const r = await w.room(roomName(ev, 'hub')).join(4);
   assert.deepEqual((await r.json()).recent.filter(m => !m.admin).map(m => m.text), ['halo']);
 });
+
+test('who is here: each shard tells the hub, the whole room hears it with the next packet', async () => {
+  const w = world(), ev = 'here-ev';
+  const a = await w.fan(ev, 0, { id: 'PAY-A', name: 'Nadia', cat: 'cat1', seat: 'S1' });
+  const b = await w.fan(ev, 5, { id: 'PAY-B', name: 'Rizky', cat: 'vip', seat: 'S2' });
+  // What connect() does once the socket is in: report the shard's fans, get the room's back.
+  const hereA = await w.room(roomName(ev, 0)).reportHere(ev, 0);
+  assert.deepEqual(hereA.map(f => f.seat), ['S1']);
+  const hereB = await w.room(roomName(ev, 5)).reportHere(ev, 5);
+  assert.deepEqual(hereB.map(f => f.seat).sort(), ['S1', 'S2']);
+  await w.tick(ev);
+  assert.deepEqual(a.sent.at(-1).here.map(f => [f.seat, f.cat, f.name]).sort(), [['S1', 'cat1', 'Nadia'], ['S2', 'vip', 'Rizky']]);
+  // Rizky leaves: Nadia's dot list loses his seat.
+  await w.room(roomName(ev, 5)).webSocketClose(b, 1000, '');
+  await w.tick(ev);
+  assert.deepEqual(a.sent.at(-1).here.map(f => f.seat), ['S1']);
+  // Nothing changed and nobody spoke: no packet.
+  const n = a.sent.length;
+  await w.tick(ev);
+  assert.equal(a.sent.length, n);
+});
