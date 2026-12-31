@@ -604,10 +604,41 @@ export function autoPlaySet() {
   playSong(0, { auto: true });
 }
 
+// Each song fades in from quiet over FADE_IN seconds, as a music app starts a track (Organoo,
+// 31 Dec 2026). Through Web Audio where there is one (the only way on an iPhone, which ignores
+// audio.volume), so the clip comes through this site (/api/preview-audio); else by volume.
+const FADE_IN = 3;
+const viaSite = u => `/api/preview-audio?${new URLSearchParams({ u })}`;
+function fadeIn(a) {
+  const g = player.gain;
+  if (g && player.ctx) {
+    player.ctx.resume?.().catch?.(() => {});
+    const t = player.ctx.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + FADE_IN);
+    return;
+  }
+  cancelAnimationFrame(player.fade || 0);
+  const t0 = performance.now();
+  a.volume = 0;
+  const step = now => { const k = Math.min(1, (now - t0) / (FADE_IN * 1000)); a.volume = k * k; if (k < 1) player.fade = requestAnimationFrame(step); };
+  player.fade = requestAnimationFrame(step);
+}
+
 function audioEl() {
   if (player.audio) return player.audio;
   const a = player.audio = new Audio();
   a.preload = 'auto';
+  // Made in the fan's tap (My Seat, or a song in the setlist), so the phone lets it run.
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      player.ctx = new AC();
+      player.gain = player.ctx.createGain();
+      player.ctx.createMediaElementSource(a).connect(player.gain).connect(player.ctx.destination);
+    }
+  } catch { player.ctx = null; player.gain = null; }
   a.addEventListener('timeupdate', () => paintPlaying(a.duration && player.i >= 0 ? a.currentTime / a.duration : 0));
   a.addEventListener('play', () => { if (player.i >= 0) $('#set-btn')?.classList.add('is-playing'); });
   a.addEventListener('pause', () => { $('#set-btn')?.classList.remove('is-playing'); });
@@ -644,7 +675,8 @@ async function playSong(i, { auto = false } = {}) {
   if (!f?.url && auto && f === null && i + 1 < l.songs.length && i < 12) { playSong(i + 1, { auto }); return; }
   if (!f?.url) { player.i = -1; paintSet(); if (f === undefined && !auto) toast('The preview could not load. Please try again.'); return; }
   audioEl();
-  player.audio.src = f.url;
+  player.audio.src = player.gain ? viaSite(f.url) : f.url;
+  fadeIn(player.audio);
   player.audio.play().catch(() => { stopPreview(); });
   paintSet();
 }

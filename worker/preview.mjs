@@ -94,3 +94,18 @@ export async function songPreview(url, ctx, json, fetchFn = fetch) {
   if (cache && (hit || answered)) ctx?.waitUntil?.(cache.put(key, res.clone()));
   return res;
 }
+
+// GET /api/preview-audio?u=<clip>: the clip itself, through this site, so the page can fade it
+// in with Web Audio (a clip from another site plays silent through Web Audio without CORS, and
+// an iPhone ignores audio.volume). Only Apple's and Deezer's clip hosts; ranges pass through,
+// which Safari needs to play audio at all.
+export const CLIP_HOST = /^https:\/\/([a-z0-9.-]+\.apple\.com|[a-z0-9.-]+\.dzcdn\.net)\//;
+export async function previewAudio(request, url, fetchFn = fetch) {
+  const u = url.searchParams.get('u') || '';
+  if (!CLIP_HOST.test(u)) return new Response('Not a preview clip.', { status: 400 });
+  const range = request.headers.get('range');
+  const r = await fetchFn(u, { headers: range ? { range } : {}, cf: { cacheEverything: true, cacheTtl: 86400 } });
+  const h = new Headers({ 'content-type': r.headers.get('content-type') || 'audio/mp4', 'cache-control': 'public, max-age=86400', 'accept-ranges': 'bytes' });
+  for (const k of ['content-length', 'content-range']) { const v = r.headers.get(k); if (v) h.set(k, v); }
+  return new Response(r.body, { status: r.status, headers: h });
+}
