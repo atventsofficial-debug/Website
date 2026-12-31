@@ -192,6 +192,16 @@ function showFanOnMap(f) {
   }
   lookAtBlock(s, card, f);
 }
+// A friend tapped in Find friends (js/findfriend.js): the same look as a seat mate's, the
+// picture grey and them green with their name and seat. With their Instagram when they show it
+// to this fan (a seat mate in the same category, js/fans.js), else their name card alone.
+function focusFriend(fr) {
+  const s = seatOf(fr.id);
+  if (!s || !state.tour) return false;
+  const mate = (mates.data?.fans || []).find(x => x.seat === fr.id && !x.mine && x.instagram);
+  showFanOnMap(mate || { seat: fr.id, cat: s.cat, name: fr.name, avatar: fr.avatar, sameCat: fr.sameCat });
+  return true;
+}
 // While a fan is lit up the screen is theirs: the panels and buttons step aside and their
 // card sits at the bottom as the one thing to read and tap (css: .stage.is-fanfocus).
 function paintFocus() {
@@ -241,7 +251,7 @@ function openFanCard(f) {
   box.querySelector('.fan-card-in')?.focus?.();
   // Their real Instagram picture over the first letter, once it arrives.
   const p = matesPass();
-  if (!f.locked && p && state.store?.fanPic) {
+  if (!f.locked && f.instagram && p && state.store?.fanPic) {
     state.store.fanPic(p, f.instagram).then(src => {
       const av = box.querySelector('.fan-card-av');
       if (!src || !av || box.hidden || !box.contains(av)) { if (src) URL.revokeObjectURL(src); return; }
@@ -694,7 +704,7 @@ export function bindViewer() {
   bindPack();
   bindChat({ pass: matesPass, chip: chatChip, here: chatHere, bubble: chatBubble });
   bindEye();
-  bindFind();
+  bindFind({ onPick: focusFriend });
   bindDock();
   bindTabs();
   bindAccess({ tourSeat });
