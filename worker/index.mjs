@@ -54,7 +54,7 @@ import { askSeatName, publishSeatName, seatNameOf, setSeatName, seatNamesOf, dro
 import { checkSeatName } from '../js/seatname.js';
 import { emailOf, paidOrders, newSignCode, useSignCode, openAll, signFan, readFan, SIGN_MINUTES } from './account.mjs';
 import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
-import { songPreview } from './preview.mjs';
+import { songPreview, previewAudio } from './preview.mjs';
 import { ChatRoom, cleanName, signTicket, readTicket, shardOf, roomName } from './chat.mjs';
 import { reservedName } from './chatbot.mjs';
 
@@ -118,6 +118,7 @@ export default {
       if (path === '/api/me/session') return method === 'POST' ? await meSession(request, env, url) : notAllowed('POST');
       if (path === '/api/me/passes') return method === 'GET' ? await mePasses(request, env) : notAllowed('GET');
       if (path === '/api/preview') return method === 'GET' ? await songPreview(url, ctx, json) : notAllowed('GET');
+      if (path === '/api/preview-audio') return method === 'GET' ? await previewAudio(request, url) : notAllowed('GET');
       if (path.startsWith('/api/')) return fail(404, 'Not found');
     } catch (err) {
       // Midtrans' own message, never the key: it is only ever in the Authorization header.
