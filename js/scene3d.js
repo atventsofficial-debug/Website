@@ -1259,7 +1259,7 @@ export class SeatScene {
     const onMove = e => {
       if (drag) {
         const k = (this.camera.fov / SEAT_FOV) * 0.0045;
-        this.look.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * k, -1.9, 1.9);
+        this.look.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * k, -Math.max(1.9, Math.abs(drag.yaw)), Math.max(1.9, Math.abs(drag.yaw)));
         this.look.pitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * k, -0.7, 0.55);
       }
       // No hover while a button is held: that is a drag, and picking on each move only slowed it.
@@ -1669,16 +1669,21 @@ export class SeatScene {
   lookToward(seat) {
     if (this.mode !== 'seat' || !seat) return;
     const L = this.look, eye = this.eye || this.camera.position;
-    const dx = seat.x - eye.x, dz = seat.z - eye.z, dy = seat.y + 1.1 - eye.y;
+    const dx = seat.x - eye.x, dz = seat.z - eye.z, near = Math.hypot(dx, dz) < 3;
+    // Close by, the aim goes up to their head, so the name over them shows too.
+    const dy = seat.y + (near ? 1.4 : 1.1) - eye.y;
     const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(dy, Math.hypot(dx, dz));
     let rel = L.baseYaw - yaw;
     rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-    L.yaw = THREE.MathUtils.clamp(rel, -1.9, 1.9);
+    // A friend right behind is turned to all the way, not cut off at the side.
+    L.yaw = rel;
     L.pitch = THREE.MathUtils.clamp(pitch - L.basePitch, -0.7, 0.55);
     // Zoomed in on someone far off, so they are more than a speck.
     this._fovBack ??= L.fov;
     const dist = Math.hypot(dx, dy, dz);
-    L.fov = THREE.MathUtils.clamp(this._fovBack * 22 / Math.max(dist, 1), 14, this._fovBack);
+    // Someone in the next seats would fill the screen: wider, so the whole person shows.
+    L.fov = dist < 6 ? Math.min(this._fovBack * (1 + (6 - dist) / 6 * 0.7), 85)
+      : THREE.MathUtils.clamp(this._fovBack * 22 / Math.max(dist, 1), 14, this._fovBack);
   }
 
   // Back to looking ahead from the seat, at the zoom from before.

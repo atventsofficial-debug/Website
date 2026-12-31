@@ -17,6 +17,9 @@
 //   GET/PUT /api/passes/<id>/seat-name  a paid pass's own name on its seat: { visible, avatar }
 //   POST /api/passes/<id>/chat  { name }: a ticket into the concert's live chat, for a paid pass
 //   GET  /api/chat/<event>?ticket=  the live chat's WebSocket (chat.mjs)
+//   POST /api/passes/<id>/dm    a ticket into the messages between fans, for a paid pass (dm.mjs)
+//   POST /api/passes/<id>/dm/to { seat }: leave to start a conversation with that seat's fan
+//   GET  /api/dm/<event>?ticket=    the messages' WebSocket (dm.mjs)
 //   POST /api/passes/<id>/code  a paid pass, open on two devices already: email the buyer a
 //                               code that opens it on this one (devices.mjs)
 //   POST /api/passes/<id>/device  { code }: this device gets in, the least used one goes
@@ -57,9 +60,12 @@ import { googleEmail, onTeam, signTeam, readTeam, teamOf } from './team.mjs';
 import { songPreview, previewAudio } from './preview.mjs';
 import { ChatRoom, cleanName, signTicket, readTicket, shardOf, roomName } from './chat.mjs';
 import { reservedName } from './chatbot.mjs';
+import { FanDM, signDmTicket, readDmTicket, signGrant, dmTarget, dmName, roomOf, okSeat, KEEP as DM_KEEP } from './dm.mjs';
 
 // The live chat's rooms (wrangler.jsonc, durable_objects).
 export { ChatRoom };
+// The messages between fans (dm.mjs): a class of its own, apart from the chat.
+export { FanDM };
 
 const MAX_BODY = 4096, NOTIFY_BODY = 16384;
 const PAY_WINDOW = PAY_MINUTES * 6e4;
@@ -103,6 +109,10 @@ export default {
       if (chat) return method === 'POST' ? await chatTicket(request, env, ctx, url, chat[1]) : notAllowed('POST');
       const room = /^\/api\/chat\/([A-Za-z0-9_-]{1,80})$/.exec(path);
       if (room) return method === 'GET' ? await chatSocket(request, env, url, room[1]) : notAllowed('GET');
+      const dm = /^\/api\/passes\/([^/]{1,40})\/dm(\/to)?$/.exec(path);
+      if (dm) return method === 'POST' ? await (dm[2] ? dmTo : dmTicket)(request, env, ctx, url, dm[1]) : notAllowed('POST');
+      const inbox = /^\/api\/dm\/([A-Za-z0-9_-]{1,80})$/.exec(path);
+      if (inbox) return method === 'GET' ? await dmSocket(request, env, url, inbox[1]) : notAllowed('GET');
       const code = /^\/api\/passes\/([^/]{1,40})\/code$/.exec(path);
       if (code) return method === 'POST' ? await sendCode(request, env, url, code[1]) : notAllowed('POST');
       const device = /^\/api\/passes\/([^/]{1,40})\/device$/.exec(path);
@@ -721,6 +731,81 @@ async function chatSocket(request, env, url, eventId) {
   const show = concert(eventId);
   if (show) headers.set('x-chat-show', encodeURIComponent(JSON.stringify({ title: show.title, when: show.when, venue: show.venue, start: show.start, cats: show.cats })));
   return env.CHAT.get(env.CHAT.idFromName(roomName(eventId, n))).fetch(`https://chat/${encodeURIComponent(eventId)}/${n}/ws`, { headers });
+}
+
+// ---------------------------------------------------------------- messages between fans (dm.mjs)
+
+// A paid pass, on one of its devices, for a concert whose messages are still kept: the pass,
+// or the answer to send back.
+async function dmPass(request, env, ctx, url, id) {
+  const pay = paymentsOf(env);
+  if (!pay || !env.DM || !hasOrders(env)) return fail(503, 'Messages are not switched on yet.');
+  const origin = request.headers.get('origin');
+  if (origin && origin !== url.origin) return fail(403, 'Forbidden');
+  if (await tooMany(env, 'STATUS_LIMIT', request, id)) return slowDown();
+  const p = await passOf(pay, request, id);
+  if (!p) return fail(404, 'Pass not found');
+  if (!paidSeen(env, id)) {
+    const known = await statusOf(env, id);
+    if (known === 'revoked') return fail(403, 'Messages open once your pass is paid.');
+    if (known !== 'confirmed') {
+      const status = passStateOf(await midtrans(pay).status(id), { id, amount: p.amount });
+      if (status !== 'confirmed') return fail(403, 'Messages open once your pass is paid.');
+      later(ctx, settle(env, pay, id, status));
+    }
+  }
+  paidSeen(env, id, true);
+  const locked = await deviceLock(env, request, id, p);
+  if (locked) return locked;
+  const show = concert(p.eventId);
+  if (!show || show.start + DM_KEEP < Date.now()) return fail(410, 'Messages for this concert have been deleted.');
+  return { p, pay, show };
+}
+
+// A ticket for the socket, with the name and avatar this fan shows on their seat.
+async function dmTicket(request, env, ctx, url, id) {
+  const r = await dmPass(request, env, ctx, url, id);
+  if (r instanceof Response) return r;
+  const { p, pay } = r;
+  const own = await seatNameOf(env, id).catch(() => null);
+  const me = { seat: p.seat, name: dmName(own?.name), avatar: Number(own?.avatar) || 1 };
+  const ticket = await signDmTicket(pay.key, { id, eventId: p.eventId, cat: p.cat, ...me });
+  return json(200, { ticket, eventId: p.eventId, cat: p.cat, me });
+}
+
+// Leave to start a conversation: the seat's fan is of this pass's concert and category, and
+// shows their name or their Instagram on their seat.
+async function dmTo(request, env, ctx, url, id) {
+  const r = await dmPass(request, env, ctx, url, id);
+  if (r instanceof Response) return r;
+  const { p, pay } = r;
+  const d = await readJson(request);
+  if (d instanceof Response) return d;
+  if (!okSeat(d.seat) || d.seat === p.seat) return fail(400, 'Choose a fan to write to.', { field: 'seat' });
+  let rows = null;
+  if (hasFans(env)) rows = (await fansList(env, p.eventId).catch(() => null))?.rows || null;
+  const to = await dmTarget(env, p.eventId, p.cat, d.seat, rows);
+  if (!to) return fail(404, 'Only fans in your category who show their name can get messages.');
+  const grant = await signGrant(pay.key, { eventId: p.eventId, cat: p.cat, from: p.seat, to: to.seat, name: to.name, avatar: to.avatar });
+  return json(200, { grant, to });
+}
+
+// The socket: a ticket from above, from this site, onto its concert and category's room.
+async function dmSocket(request, env, url, eventId) {
+  const pay = paymentsOf(env);
+  if (!pay || !env.DM) return fail(503, 'Messages are not switched on yet.');
+  if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return fail(426, 'Expected a WebSocket.');
+  const origin = request.headers.get('origin');
+  if (origin && origin !== url.origin) return fail(403, 'Forbidden');
+  const t = await readDmTicket(pay.key, url.searchParams.get('ticket'));
+  if (!t || t.eventId !== eventId) return fail(403, 'This ticket has run out. Reconnecting.');
+  const show = concert(eventId);
+  if (!show) return fail(404, 'Not found');
+  const headers = new Headers(request.headers);
+  headers.set('x-dm-who', encodeURIComponent(JSON.stringify({ id: t.id, seat: t.seat, name: t.name, avatar: t.avatar })));
+  headers.set('x-dm-until', String(show.start + DM_KEEP));
+  const room = roomOf(eventId, t.cat);
+  return env.DM.get(env.DM.idFromName(room)).fetch(`https://dm/room/${encodeURIComponent(eventId)}/${encodeURIComponent(t.cat)}/ws`, { headers });
 }
 
 // Passes this Worker has seen paid, for a few minutes: a fan with the 3D view open asks

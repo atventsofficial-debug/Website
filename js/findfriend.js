@@ -1,14 +1,13 @@
 // Find friends (31 Dec 2026, in place of Compare): a sheet over the 3D with one search field.
 // It lists the fans who show their first name on their seat (js/seatnames3d.js, the checkout's
 // "Show my name on my seat"): with nothing typed, the ones nearest the fan's own seat; typing
-// narrows them by name. A tap closes the sheet and takes the camera to that friend: from a seat
-// the view turns to them, from above it flies close, and a glass label with their name stays on
-// their seat. No door or section list: the 3D itself shows where they are.
+// narrows them by name. A tap closes the sheet and lights that friend up the way a seat mate is
+// (viewer.js focusFriend): the picture grey, them in green with their name and seat over them,
+// and their card at the foot, with their Instagram to DM when they show it to this fan.
 import { state, esc, icon } from './ui.js';
-import { mates } from './fans.js';
 
 const $ = s => document.querySelector(s);
-let names = null, query = '', shown = [];
+let names = null, query = '', shown = [], onPick = null;
 const load = () => import('./seatnames3d.js').then(m => (names = m)).catch(() => null);
 
 // The button is the tour's: the fan's own pass is open, so there is a seat to measure from.
@@ -28,30 +27,6 @@ export function closeFind() {
   btn?.classList.remove('is-on');
   $('#stage')?.classList.remove('find-open');
 }
-
-// The friend's card, once the camera is on them: their name and seat, and their Instagram when
-// they shared it at checkout. The Instagram keeps its own rule (js/fans.js): only fans with a
-// pass in the same category see it, so a friend elsewhere says so instead of a button.
-const igOf = seat => (mates.data?.fans || []).find(f => f.seat === seat && !f.mine && f.instagram)?.instagram || '';
-function showCard(f) {
-  if (!f) return;
-  const host = $('#stage');
-  let card = $('#ff-card');
-  if (!card) { card = document.createElement('section'); card.id = 'ff-card'; card.className = 'ff-card'; card.setAttribute('role', 'dialog'); host?.appendChild(card); }
-  const ig = igOf(f.id), cat = f.cat || '';
-  card.setAttribute('aria-label', f.name);
-  card.innerHTML = `
-    <button class="ff-card-x" type="button" data-ffc="close" aria-label="Close">${icon('i-x')}</button>
-    <div class="ff-card-top"><span class="ff-ring" style="--c:${esc(f.color)}"><img src="${esc(f.avatar)}" alt="" width="52" height="52" decoding="async"></span>
-      <div><b data-no-i18n>${esc(f.name)}</b><span><span data-no-i18n>${esc(cat)}</span>${f.where && f.where !== cat ? ` · <span>${esc(f.where)}</span>` : ''}</span>${ig ? `<span class="ff-card-ig" data-no-i18n>@${esc(ig)}</span>` : ''}</div></div>
-    ${ig ? `<div class="ff-card-btns">
-      <a class="btn btn-coral btn-sm" href="https://ig.me/m/${encodeURIComponent(ig)}" target="_blank" rel="noopener">${icon('i-ig', 'lead')}DM on Instagram</a>
-      <a class="btn btn-line btn-sm" href="https://www.instagram.com/${encodeURIComponent(ig)}/" target="_blank" rel="noopener">See profile</a>
-    </div>` : `<p class="ff-card-note">${f.sameCat ? 'They have not added their Instagram.' : `Only fans in ${esc(cat || 'their category')} can see their Instagram.`}</p>`}`;
-  card.hidden = false;
-}
-function hideCard() { const c = $('#ff-card'); if (c) c.hidden = true; }
-export const closeFriendCard = hideCard;
 
 function openFind() {
   const btn = $('#find-btn'), panel = $('#find-panel');
@@ -97,7 +72,8 @@ function paintList() {
   box.innerHTML = r.list.map(f => `<li><button type="button" data-find-go="${esc(f.id)}"><span class="ff-ring" style="--c:${esc(f.color)}"><img src="${esc(f.avatar)}" alt="" width="52" height="52" decoding="async"></span><b data-no-i18n>${esc(f.name)}</b><small>${esc(f.where || f.cat)}</small></button></li>`).join('');
 }
 
-export function bindFind() {
+export function bindFind(o = {}) {
+  onPick = o.onPick || null;
   const btn = $('#find-btn'), panel = $('#find-panel');
   if (!btn || !panel) return;
   btn.addEventListener('click', () => { if (panel.hidden) openFind(); else closeFind(); });
@@ -110,9 +86,10 @@ export function bindFind() {
   panel.addEventListener('click', e => {
     if (e.target.closest('[data-find-close]')) { closeFind(); btn.focus(); return; }
     const go = e.target.closest('[data-find-go]')?.dataset.findGo;
-    if (go && names?.goFriend(go)) { document.activeElement?.blur?.(); closeFind(); showCard(shown.find(f => f.id === go)); }
-  });
-  document.addEventListener('click', e => {
-    if (e.target.closest('[data-ffc="close"]') || e.target.closest('#find-btn, [data-dock="find"]')) hideCard();
+    if (!go) return;
+    // The viewer lights the friend up (grey picture, them in green) with their card
+    // (viewer.js focusFriend); without it, the camera just turns to them.
+    const f = shown.find(x => x.id === go);
+    if ((f && onPick?.(f)) || names?.goFriend(go)) { document.activeElement?.blur?.(); closeFind(); }
   });
 }
