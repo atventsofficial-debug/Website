@@ -607,23 +607,34 @@ export function autoPlaySet() {
 // Each song fades in from quiet over FADE_IN seconds, as a music app starts a track (Organoo,
 // 31 Dec 2026). Through Web Audio where there is one (the only way on an iPhone, which ignores
 // audio.volume), so the clip comes through this site (/api/preview-audio); else by volume.
-const FADE_IN = 3;
+// Softer than full (LEVEL), and slower and smoother than before (Organoo, 31 Dec 2026): the
+// fade starts when the sound really starts ('playing'), not when the clip is asked for, so a
+// slow load no longer eats it, and it rises on a curve: very quiet for a while, then up.
+export const FADE_IN = 6, LEVEL = 0.5;
+export const fadeCurve = (n = 64) => Float32Array.from({ length: n }, (_, k) => LEVEL * (k / (n - 1)) ** 2.2);
 const viaSite = u => `/api/preview-audio?${new URLSearchParams({ u })}`;
 function fadeIn(a) {
   const g = player.gain;
+  cancelAnimationFrame(player.fade || 0);
   if (g && player.ctx) {
     player.ctx.resume?.().catch?.(() => {});
-    const t = player.ctx.currentTime;
-    g.gain.cancelScheduledValues(t);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(1, t + FADE_IN);
-    return;
-  }
-  cancelAnimationFrame(player.fade || 0);
-  const t0 = performance.now();
-  a.volume = 0;
-  const step = now => { const k = Math.min(1, (now - t0) / (FADE_IN * 1000)); a.volume = k * k; if (k < 1) player.fade = requestAnimationFrame(step); };
-  player.fade = requestAnimationFrame(step);
+    g.gain.cancelScheduledValues(player.ctx.currentTime);
+    g.gain.setValueAtTime(0, player.ctx.currentTime);
+  } else a.volume = 0;
+  a.removeEventListener('playing', player.onPlaying || (() => {}));
+  player.onPlaying = () => {
+    a.removeEventListener('playing', player.onPlaying);
+    if (g && player.ctx) {
+      const t = player.ctx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueCurveAtTime(fadeCurve(), t, FADE_IN);
+      return;
+    }
+    const t0 = performance.now(), curve = fadeCurve();
+    const step = now => { const k = Math.min(1, (now - t0) / (FADE_IN * 1000)); a.volume = curve[Math.round(k * (curve.length - 1))]; if (k < 1) player.fade = requestAnimationFrame(step); };
+    player.fade = requestAnimationFrame(step);
+  };
+  a.addEventListener('playing', player.onPlaying);
 }
 
 function audioEl() {

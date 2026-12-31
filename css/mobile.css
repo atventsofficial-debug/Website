@@ -589,7 +589,8 @@
 
   /* The live chat in the right corner, as on a live stream (31 Dec 2026): a column at the foot
      of the right edge, the corner button with the tools in the left corner. */
-  .stage.has-dock .live-chat { top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: min(68%, calc(100% - 24px - 58px)); max-height: 40%; }
+  .stage.has-dock .live-chat { top: auto; bottom: max(14px, env(safe-area-inset-bottom, 0px)); left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: calc(100% - max(12px, env(safe-area-inset-right, 0px)) - 84px); max-height: 40%; }
+  /* The chat reaches left to just beside the tools button (48px from 24px in), not further. */
   /* Its title and close button in the right corner too, above the messages. */
   .stage.has-dock .lc-head { justify-content: flex-end; }
   .stage.has-dock:is(.show-open, .set-open, .eye-open, .pack-open, .find-open, .has-compare) .live-chat { display: none; }
