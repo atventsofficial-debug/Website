@@ -721,6 +721,7 @@ export const EXACT = {
 "works": "kerjanya",
 "How it works": "Cara Kerjanya",
 "Three steps": "3 Langkah Mudah",
+"Signed in · the pass goes to this email": "Sudah masuk · pass dikirim ke email ini",
 "Two steps": "2 Langkah Mudah",
 "Three ways": "Tiga cara",
 "Look round the venue from above. Free, for everyone.": "Jelajahi venue dari atas. Gratis untuk semua.",

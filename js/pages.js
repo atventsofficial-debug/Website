@@ -1026,6 +1026,19 @@ function paintWho(form) {
   box.innerHTML = who ? `<span class="uf-av" aria-hidden="true">${esc((who.name || who.email).trim().charAt(0).toUpperCase())}</span>
     <span class="uf-who-text"><b>${esc(who.name)}</b><small>${esc(who.email)}</small><span class="uf-ok"><svg><use href="#i-${who.provider}"/></svg>Verified by ${esc(p.name)}</span></span>
     <button class="link uf-change" type="button" id="uf-change">Change</button>` : '';
+  // Already signed in to My 3D passes (Google, on the site): the pass goes to that email, so
+  // the form does not ask for it again, nor offer Google a second time (Organoo, 31 Dec 2026).
+  const acct = !who && accountOn() ? me() : null, mailField = form.email.closest('label');
+  if (mailField) mailField.hidden = !!acct?.email;
+  if (acct?.email) {
+    form.email.value = acct.email;
+    $('#uf-sso').hidden = true;
+    $('#uf-or').hidden = true;
+    $('#uf-details').hidden = false;
+    box.hidden = false;
+    box.innerHTML = `<span class="uf-av" aria-hidden="true">${esc(acct.email.trim().charAt(0).toUpperCase())}</span>
+      <span class="uf-who-text"><b>${esc(acct.email)}</b><span class="uf-ok"><svg><use href="#i-check"/></svg>Signed in · the pass goes to this email</span></span>`;
+  }
 }
 
 // The "Show my name on my seat" row (js/seatnameform.js): the first word of Full name, live,
