@@ -137,20 +137,37 @@ export function fanCardHtml(f, { cat = '', seat = '', unlock = '', fee = '' } = 
     </div>`;
   }
   const first = [...(f.name || '?')][0].toUpperCase();
-  return `<div class="fan-card-in" role="dialog" aria-labelledby="fc-name">
+  // A fan found by name in Find friends (js/findfriend.js) who shows no Instagram to this fan:
+  // their name, avatar and seat, and why there is no Instagram to open.
+  if (!f.instagram) {
+    return `<div class="fan-card-in" role="dialog" aria-labelledby="fc-name">
       <button class="fan-card-x" type="button" data-fancard="close" aria-label="Close">${icon('i-x')}</button>
       <div class="fan-card-top">
-        <span class="fan-card-av${f.mine ? ' is-mine' : ''}">${esc(first)}</span>
-        <div><b id="fc-name">${esc(f.mine ? `${f.name} (you)` : f.name)}</b><span>@${esc(f.instagram)}</span></div>
+        <span class="fan-card-av has-pic">${f.avatar ? `<img src="${esc(f.avatar)}" alt="">` : esc(first)}</span>
+        <div><b id="fc-name" data-no-i18n>${esc(f.name)}</b><span>Shows their name on their seat</span></div>
       </div>
       <dl class="fan-card-facts">
         ${cat ? `<div><dt>Category</dt><dd>${esc(cat)}</dd></div>` : ''}
         ${seat ? `<div><dt>Seat</dt><dd>${esc(seat)}</dd></div>` : ''}
       </dl>
-      <p class="fine">${f.mine ? 'This is how fans in your category see you.' : 'A fan in your category with a paid 3D pass, who chose to show their Instagram here.'}</p>
+      <p class="fine">${f.sameCat ? 'They have not added their Instagram.' : `Only fans in ${esc(cat || 'their category')} can see their Instagram.`}</p>
+      <div class="fan-card-btns"><button class="btn btn-line btn-sm" type="button" data-fancard="close">Back</button></div>
+    </div>`;
+  }
+  return `<div class="fan-card-in" role="dialog" aria-labelledby="fc-name">
+      <button class="fan-card-x" type="button" data-fancard="close" aria-label="Close">${icon('i-x')}</button>
+      <div class="fan-card-top">
+        <span class="fan-card-av${f.mine ? ' is-mine' : ''}${f.avatar ? ' has-pic' : ''}">${f.avatar ? `<img src="${esc(f.avatar)}" alt="">` : esc(first)}</span>
+        <div><b id="fc-name" data-no-i18n>${esc(f.mine ? `${f.name} (you)` : f.name)}</b><span data-no-i18n>@${esc(f.instagram)}</span></div>
+      </div>
+      <dl class="fan-card-facts">
+        ${cat ? `<div><dt>Category</dt><dd>${esc(cat)}</dd></div>` : ''}
+        ${seat ? `<div><dt>Seat</dt><dd>${esc(seat)}</dd></div>` : ''}
+      </dl>
+      ${f.mine ? '<p class="fine">This is how fans in your category see you.</p>' : ''}
       <div class="fan-card-btns">
         ${f.mine ? `<button class="btn btn-line btn-sm" type="button" data-fancard="edit">Edit my info</button>`
-          : `<a class="btn btn-coral btn-sm" href="${esc(igUrl(f.instagram))}" target="_blank" rel="noopener noreferrer">Open Instagram</a>`}
+          : `<a class="btn btn-coral btn-sm" href="https://ig.me/m/${encodeURIComponent(f.instagram)}" target="_blank" rel="noopener noreferrer">DM on Instagram</a>`}
         <button class="btn btn-line btn-sm" type="button" data-fancard="close">Back</button>
       </div>
     </div>`;

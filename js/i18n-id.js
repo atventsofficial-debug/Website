@@ -23,6 +23,7 @@ export const EXACT = {
   'DM on Instagram': 'DM di Instagram',
   'See profile': 'Lihat profil',
   'They have not added their Instagram.': 'Dia belum menambahkan Instagram-nya.',
+  'Shows their name on their seat': 'Menampilkan namanya di kursi',
   'Loading names…': 'Memuat nama…',
   'No friend by that name yet. Only fans who show their name on their seat can be found.': 'Belum ada teman dengan nama itu. Hanya fans yang menampilkan namanya di kursi yang bisa dicari.',
   'No fans show their name here yet. Ask your friends to switch on “Show my name on my seat” in My Passes.': 'Belum ada fans yang menampilkan namanya di sini. Minta temanmu menyalakan “Tampilkan namaku di kursiku” di Pass 3D Saya.',
