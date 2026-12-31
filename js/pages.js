@@ -1801,6 +1801,9 @@ const waButtons = p => (p?.status === 'confirmed' ? waTiles(p.wa) : '');
 function showUnlocked(p, { emailed = false } = {}) {
   p = passes.get(p.id) || p;
   if (buy.id && p.eventId === buy.id) { buyDone(p); return; }
+  // Paid outside the popup too (an e-wallet app, the checkout page): the first tour still goes
+  // dark and leads the fan to My Category, then My Seat (coach.js), as after the popup.
+  introOnNextTour();
   const e = eventMeta(p.eventId);
   const wa = waButtons(p);
   $('#unlock-body').hidden = true;
