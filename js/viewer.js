@@ -387,52 +387,11 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
 }
 
 // Advanced 3D (a show that offers it, meta.advanced): real, animated people round the seat
-// and the show's lighting (scene3d.js setAdvanced). A Lite / Advanced switch at the top of
-// the view; the choice is kept on this device. Laptops and desktops start in Advanced, phones
-// in Lite (the people and their textures are about 5 MB, and heavier to draw). ?advanced=1 or
-// 0 in the address overrides both, for a check.
-const ADV_KEY = 'atv-adv';
-function advancedWanted() {
-  const q = new URLSearchParams(location.search).get('advanced');
-  if (q === '1' || q === '0') return q === '1';
-  try { const v = localStorage.getItem(ADV_KEY); if (v === '1' || v === '0') return v === '1'; } catch { /* private mode */ }
-  return !matchMedia('(max-width: 760px), (pointer: coarse)').matches;
-}
+// and the show's lighting (scene3d.js setAdvanced). Always on for such a show, on every
+// device: there is no Lite / Advanced choice.
 function startAdvanced() {
-  const ok = !!state.venue?.meta?.advanced && !!state.scene;
-  state.advanced = ok && advancedWanted();
-  paintAdvanced();
-  if (ok) applyAdvanced();
-}
-async function applyAdvanced() {
-  const el = $('#adv-toggle'), sc = state.scene;
-  if (!sc) return;
-  el?.classList.add('is-loading');
-  try { await sc.setAdvanced(state.advanced); } finally { if (state.scene === sc) el?.classList.remove('is-loading'); }
-}
-function paintAdvanced() {
-  let el = $('#adv-toggle');
-  if (!state.venue?.meta?.advanced || !state.scene) { el?.remove(); return; }
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'adv-toggle';
-    el.className = 'adv-toggle';
-    el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', '3D detail');
-    el.innerHTML = '<button type="button" data-adv="0">Lite</button><button type="button" data-adv="1"><span class="adv-dot" aria-hidden="true"></span>Advanced</button>';
-    el.addEventListener('click', e => {
-      const b = e.target.closest('[data-adv]');
-      if (!b) return;
-      const on = b.dataset.adv === '1';
-      if (on === state.advanced) return;
-      state.advanced = on;
-      try { localStorage.setItem(ADV_KEY, on ? '1' : '0'); } catch { /* private mode */ }
-      paintAdvanced();
-      applyAdvanced();
-    });
-    $('#stage').append(el);
-  }
-  el.querySelectorAll('[data-adv]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.adv === '1') === !!state.advanced)));
+  state.advanced = !!state.venue?.meta?.advanced && !!state.scene;
+  if (state.advanced) state.scene.setAdvanced(true);
 }
 
 // Drop the scene when leaving the viewer: it is heavy.
@@ -455,7 +414,6 @@ export function closeViewer() {
   import('./capture.js').then(m => m.stopCapture());
   names?.closeNames();
   tagKey = '';
-  $('#adv-toggle')?.remove();
   if (!state.scene) return;
   state.scene.dispose();
   state.scene = null;

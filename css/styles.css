@@ -4697,15 +4697,3 @@ html.in-buy .sn-layer, html.in-buy .sn-sheet, html.in-buy .sn-friends, .stage.is
 .lc-pill b { font: 700 12px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; }
 .lc-pill span { font: 600 12px/1 var(--font); color: rgba(255, 255, 255, 0.72); }
 .lc-pill:active { transform: scale(.97); }
-
-/* Advanced 3D (a show that offers it): Lite / Advanced, top right of the view. */
-.adv-toggle { position: absolute; z-index: 40; top: calc(max(16px, env(safe-area-inset-top, 0px)) + 74px); right: 16px; display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(14, 12, 18, .62); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); }
-.adv-toggle button { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, .82); font: 650 13px/1 var(--font, Inter, system-ui, sans-serif); letter-spacing: .01em; cursor: pointer; transition: background .2s, color .2s; }
-.adv-toggle button[aria-pressed="true"] { background: #fff; color: #111; }
-.adv-toggle .adv-dot { width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(135deg, #b48cff, #ff7ad9); box-shadow: 0 0 8px #c48cff; }
-.adv-toggle.is-loading [data-adv="1"] .adv-dot { animation: adv-pulse 1s ease-in-out infinite; }
-@keyframes adv-pulse { 50% { opacity: .25; } }
-@media (max-width: 760px) {
-  .adv-toggle { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 58px); right: 12px; padding: 3px; }
-  .adv-toggle button { height: 30px; padding: 0 12px; font-size: 12px; }
-}
