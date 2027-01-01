@@ -57,8 +57,10 @@ const BTS_IME = {
   tips: ['Come early', 'Eat at the F&B area before the show', 'Go to the toilet before it starts', 'Drink plenty of water'],
 };
 
-// Every other event, until its promoter posts its own rules: what Jakarta venues and promoters
-// commonly ask, with no promoter named. A K-pop night adds the light stick.
+// Every other event, until its promoter posts its own rules: what fans commonly bring to a
+// concert in Jakarta and what venues commonly stop at the gate, with no promoter named. No
+// light stick, not even for a K-pop night: our only picture is BTS's, and which one an act's
+// fans bring is the promoter's to say. Once a promoter posts its rules, the event gets its own list.
 const GENERAL = {
   general: true,
   bring: [
@@ -116,7 +118,6 @@ const CINEMA = {
   ],
   tips: ['Come 15 minutes early', 'Go to the toilet before the film starts'],
 };
-const STICK = ['stick', 'Official light stick and spare batteries'];
 const lists = new Map();
 
 // Which event has which rules: the promoter's own where we have them, else the general list.
@@ -126,7 +127,7 @@ export function packFor(e) {
   if (e.packing) return e.packing;
   if (lists.has(e.id)) return lists.get(e.id);
   if (!e.title) return null;
-  const p = e.type === 'cinema' ? CINEMA : e.style === 'kpop' ? { ...GENERAL, bring: [...GENERAL.bring.slice(0, 4), STICK, ...GENERAL.bring.slice(4)] } : GENERAL;
+  const p = e.type === 'cinema' ? CINEMA : GENERAL;
   lists.set(e.id, p);
   return p;
 }
