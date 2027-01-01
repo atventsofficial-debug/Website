@@ -26,6 +26,7 @@ export const EXACT = {
   'They have not added their Instagram.': 'Dia belum menambahkan Instagram-nya.',
   'Shows their name on their seat': 'Menampilkan namanya di kursi',
   'Rotate to landscape': 'Putar ke mode lanskap',
+  'Rotate': 'Putar layar',
   'Back to portrait': 'Kembali ke mode potret',
   // Messages between fans (js/dm.js)
   'Messages': 'Pesan',
