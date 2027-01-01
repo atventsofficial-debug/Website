@@ -41,9 +41,9 @@ test('shoes go by EU size, belts and socks by the shop’s own chart, and the fi
   assert.equal(sizeFor({ cat: 'bottom' }, { g: 'f', height: 160, weight: 50 }).size, 'S');
 });
 
-test('the CSP compiles no WebAssembly and runs no eval', () => {
+test('the CSP runs no eval, and compiles WebAssembly only for the meshopt decoder', () => {
   const csp = securityHeaders('.', true)['content-security-policy'];
   const dir = name => csp.split('; ').find(d => d.startsWith(name + ' ')) || '';
-  assert.ok(!dir('script-src').includes("'wasm-unsafe-eval'"));
+  assert.ok(dir('script-src').includes("'wasm-unsafe-eval'"), 'Advanced 3D people need the meshopt decoder');
   assert.ok(!/'unsafe-eval'/.test(dir('script-src')));
 });

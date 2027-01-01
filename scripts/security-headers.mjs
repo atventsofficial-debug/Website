@@ -34,7 +34,10 @@ export function securityHeaders(root, isHttps, { midtrans = false, analytics = f
   const cfReport = analytics ? ' https://cloudflareinsights.com' : '';
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf}`,
+    // 'wasm-unsafe-eval': Advanced 3D's people (js/realcrowd.js) are meshopt-compressed and
+    // three.js decodes them with a small WebAssembly module. It lets WebAssembly compile, not
+    // eval: JavaScript strings still cannot run as code.
+    `script-src 'self' 'wasm-unsafe-eval' ${mapHash} ${cdn}${pay ? ` ${pay}` : ''}${gt}${cf}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     `img-src 'self' data: blob: https://www.static-src.com https://static-id.zacdn.com https://down-id.img.susercontent.com https://server.arcgisonline.com https://ibasemaps-api.arcgis.com${qr}${gaImg}`,
