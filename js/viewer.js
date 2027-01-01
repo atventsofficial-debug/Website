@@ -9,7 +9,7 @@
 // category up close, where only the seat on their e-ticket can be picked; (3) the view from
 // that seat. Then a photo or video of that view (capture.js), or the whole venue again.
 import { formatFee, PLUS_FEE, UPGRADE_FEE } from './rules.js';
-import { getEvent, typeOf } from './events.js';
+import { getEvent, typeOf, advancedOf } from './events.js';
 import { crowdSeats, formatRpShort, REAL_KEYS } from './layouts.js';
 import { whenOf, isOver } from './when.js';
 import { buyLink, activePass, openPass, passes, canView, plusPass, plusOnSale, upgradable, toggleSeat, STATUS, refresh } from './passes.js';
@@ -390,7 +390,7 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
 // and the show's lighting (scene3d.js setAdvanced). Always on for such a show, on every
 // device: there is no Lite / Advanced choice.
 function startAdvanced() {
-  state.advanced = !!state.venue?.meta?.advanced && !!state.scene;
+  state.advanced = advancedOf(state.venue?.meta) && !!state.scene;
   if (state.advanced) state.scene.setAdvanced(true);
 }
 

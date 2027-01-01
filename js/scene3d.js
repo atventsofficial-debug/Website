@@ -1442,8 +1442,11 @@ export class SeatScene {
     // The light mode details only the nearest people; from about DOT_PX_SEAT tall at the seat's field
     // of view outward, the far stands are dots (_crowdDots).
     const h = this.container.clientHeight || 1;
-    const dotR = this.lite ? 1.7 * h / (2 * Math.tan(THREE.MathUtils.degToRad(SEAT_FOV) / 2) * DOT_PX_SEAT) : 0;
-    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : this.lite ? 10 : 14, this.level === 2 ? 900 : this.lite ? 120 : 320, false, dotR);
+    // Advanced on a phone: the real people fill the nearest places, so the detailed figures
+    // behind them stay as few as the light mode's, and the far stands stay dots.
+    const few = this.lite || (this.advanced && this.small);
+    const dotR = few ? 1.7 * h / (2 * Math.tan(THREE.MathUtils.degToRad(SEAT_FOV) / 2) * DOT_PX_SEAT) : 0;
+    this.people?.focusOn(eye, this.focus, this.level === 2 ? 24 : few ? 10 : 14, this.level === 2 ? 900 : few ? 120 : 320, false, dotR);
 
     const start = this.camera.position.clone();
     const startAng = this._currentAngles();
@@ -1963,8 +1966,13 @@ export class SeatScene {
     if (on) {
       this._advSaved = { lite: this.lite, level: this.level, mode: this.qualityMode };
       this.lite = false;
-      this.level = 2;
-      this.qualityMode = 'advanced';
+      // Phones take the middle level (glow and depth of field, no ambient occlusion, fewer
+      // detailed figures round the seat: the real people stand there anyway), and every device
+      // still steps down on its own when frames run slow (_watchPerf), so the site stays fast
+      // at the big venues (JIS, GBK) too.
+      this.level = this.small ? 1 : 2;
+      if (this.qualityMode === 'settled') this.qualityMode = 'auto';
+      this.perf = { frames: 0, time: 0, checks: 0 };
     } else if (this._advSaved) {
       ({ lite: this.lite, level: this.level, mode: this.qualityMode } = this._advSaved);
       this._advSaved = null;
@@ -2233,7 +2241,8 @@ export class SeatScene {
     // mode or not. Elsewhere the ocean, when asked for, is the whole crowd too.
     u.uStickAll.value = o.ocean > 0 || this.venue?.meta?.style === 'kpop' || this.advanced ? 1 : 0;
     // Advanced mode: the whole house holds up the show's light sticks, in its colour.
-    if (this.advanced) { u.uStickCol.value.set(ADV.stick); u.uStickMix.value = Math.max(o.mix, 0.65); }
+    // A colour picked in the Show panel wins; otherwise the violet of the Advanced look.
+    if (this.advanced) { if (!(o.mix > 0)) u.uStickCol.value.set(ADV.stick); u.uStickMix.value = Math.max(o.mix, 0.65); }
     // The house in the dark of a show: the far crowd's clothes dimmed, so the stands read as
     // people under the lights with their sticks glowing, not as a pale speckle.
     if (u.uHouse) u.uHouse.value = this.advanced ? 0.42 : 1;

@@ -16,7 +16,7 @@ import { compareSeats, pairText } from './compare.js';
 import { accessOf, wayIn, wayToToilet } from './access.js';
 import { $, esc, icon, state, share, toast, rowSeat } from './ui.js';
 import { setlistFor, hitsFor } from './setlists.js';
-import { isConcert } from './events.js';
+import { isConcert, advancedOf } from './events.js';
 import { CityMap, mapAreaOf } from './citymap.js';
 import { hasPlaces, placesClick, placesFor, placesHtml, placesPick, placesReset, placesShow } from './harih.js';
 import { plusKind } from './plusfeatures.js';
@@ -373,7 +373,7 @@ const KEY = 'atv-show';
 const DEFAULT = { color: '#a259ff', mix: 0, fx: 'beat', ocean: 0, roam: true, cheer: 0, play: true };
 // Everyone seated or on their feet: the fan's choice, else the show's own default (an Advanced
 // 3D show starts with the house standing, as at the real thing; the rest seated).
-const standOf = o => o.stand ?? !!state.venue?.meta?.advanced;
+const standOf = o => o.stand ?? advancedOf(state.venue?.meta);
 
 function loadShow() {
   try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULT }; }
@@ -415,7 +415,7 @@ export function showModeFor(mode) {
   const open = showOpen(), o = state.show;
   const base = kind === 'concert' ? { ...o, cheer: 0 } : { ...o, mix: 0, ocean: 0, fx: 'beat' };
   state.scene?.setShow(open ? { ...base, stand: standOf(o) && hasSeats(), cheer: kind === 'sport' ? o.cheer || 0 : 0 }
-    : { ...base, mix: 0, ocean: 0, fx: 'beat', stand: !!state.venue?.meta?.advanced && hasSeats(), cheer: 0 });
+    : { ...base, mix: 0, ocean: 0, fx: 'beat', stand: advancedOf(state.venue?.meta) && hasSeats(), cheer: 0 });
   state.scene?.setRoam(inSeat && roamOn());
   // The athletes play on unless a Plus fan holds them still.
   state.scene?.setPlay?.(!(open && kind === 'sport' && o.play === false));
