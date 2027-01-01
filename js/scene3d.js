@@ -2047,8 +2047,8 @@ export class SeatScene {
     this._nearSeats(true);
   }
 
-  // Advanced mode: the seats round the fan drawn again as moulded plastic bucket seats
-  // (venues3d.js stadiumSeatHD) in a glossy plastic, their ordinary ones moved out of sight.
+  // Advanced mode: the seats round the fan drawn again as real tip-up seats
+  // (venues3d.js stadiumSeatHD: tip-up seats, pans folded up) in plastic, their ordinary ones moved out of sight.
   // Stadium shells only, the nearest NEAR_SEATS within NEAR_R metres.
   _nearSeats(on) {
     const old = this.nearSeat;
@@ -2073,7 +2073,7 @@ export class SeatScene {
     pick.sort((a, b) => a[0] - b[0]);
     pick.length = Math.min(pick.length, NEAR_SEATS);
     if (!pick.length) return;
-    const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#cfcfcf', roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.5 });
+    const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#cfcfcf', roughness: 0.5, clearcoat: 0.15, clearcoatRoughness: 0.4, envMapIntensity: 0.5 });
     const mesh = new THREE.InstancedMesh(stadiumSeatHD(), mat, pick.length);
     mesh.receiveShadow = true;
     mesh.castShadow = this.level === 2;
