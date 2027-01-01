@@ -2025,7 +2025,11 @@ export class SeatScene {
     const ux = fx / fl, uz = fz / fl;
     // Everyone close by, ahead, beside and behind (those behind count as further away, as
     // they are seen least), nearest first.
-    const max = this.small ? 36 : 84, cand = [];
+    // The venue is modelled lighter than the real thing: one seat stands for `sub` real ones
+    // (GBK: every 1.5 m of a row, where the real seats are 0.5 m apart). Close up, each gets
+    // its neighbours back, people and seats, so the rows are as packed as in the stadium.
+    const W = this.venue.seats[this.current]?.width || 0.5, sub = Math.max(1, Math.round(W / 0.5));
+    const max = Math.ceil((this.small ? 42 : 100) / sub), cand = [];
     for (const k of P.nearSlots) {
       if (P.skip?.has(k) || k === P.hidden) continue;
       const o = k * 16, dx = M[o + 12] - eye.x, dz = M[o + 14] - eye.z, dy = M[o + 13] - eye.y;
@@ -2035,12 +2039,21 @@ export class SeatScene {
     }
     cand.sort((a, b) => a[0] - b[0]);
     const list = [], slots = new Set();
-    for (const [, k] of cand.slice(0, max)) {
+    const chosen = cand.slice(0, max).map(c => c[1]);
+    if (P.hidden != null && P.hidden >= 0 && sub > 1) chosen.unshift(P.hidden);
+    for (const k of chosen) {
       const o = k * 16;
       const h = Math.hypot(M[o + 4], M[o + 5], M[o + 6]) || 1;
+      const sx = Math.hypot(M[o], M[o + 1], M[o + 2]) || 1, ax = M[o] / sx, az = M[o + 2] / sx;
       const standing = (Math.floor(L[k * 4]) & 16) !== 0;
-      list.push({ x: M[o + 12], y: M[o + 13] - (standing ? STAND_LIFT * h : 0), z: M[o + 14], yaw: Math.atan2(M[o + 8], M[o + 10]), seed: k + 1 });
-      slots.add(k);
+      const y = M[o + 13] - (standing ? STAND_LIFT * h : 0), yaw = Math.atan2(M[o + 8], M[o + 10]);
+      for (let j = 0; j < sub; j++) {
+        const off = (j - (sub - 1) / 2) * (W / sub);
+        // The fan's own place stays theirs; their neighbours stand either side.
+        if (k === P.hidden && Math.abs(off) < 1e-3) continue;
+        list.push({ x: M[o + 12] + ax * off, y, z: M[o + 14] + az * off, yaw, seed: k * 7 + j + 1 });
+      }
+      if (k !== P.hidden) slots.add(k);
     }
     this.real.place(list);
     P.setReal(slots);
@@ -2062,7 +2075,7 @@ export class SeatScene {
     }
     const seats = this.venue?.seats, eye = this.eye;
     if (!on || !seats || !eye || !this.seatMesh || this.venue.seatStyle !== 'shell') return;
-    const NEAR_R = this.small ? 18 : 30, NEAR_SEATS = this.small ? 900 : 2600;
+    const NEAR_R = this.small ? 18 : 30, NEAR_SEATS = this.small ? 300 : 870;
     const pick = [];
     for (let i = 0; i < seats.length; i++) {
       const s = seats[i];
@@ -2074,15 +2087,26 @@ export class SeatScene {
     pick.length = Math.min(pick.length, NEAR_SEATS);
     if (!pick.length) return;
     const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#cfcfcf', roughness: 0.5, clearcoat: 0.15, clearcoatRoughness: 0.4, envMapIntensity: 0.5 });
-    const mesh = new THREE.InstancedMesh(stadiumSeatHD(), mat, pick.length);
+    // Each modelled seat stands for `sub` real ones side by side (see _placeReal).
+    const W = seats[this.current]?.width || 0.5, sub = Math.max(1, Math.round(W / 0.5));
+    const mesh = new THREE.InstancedMesh(stadiumSeatHD(), mat, pick.length * sub);
     mesh.receiveShadow = true;
     mesh.castShadow = this.level === 2;
-    const m = new THREE.Matrix4(), hide = new THREE.Matrix4(), c = new THREE.Color(), saved = [];
-    pick.forEach(([, i], k) => {
+    const m = new THREE.Matrix4(), hide = new THREE.Matrix4(), one = new THREE.Matrix4(), c = new THREE.Color(), saved = [];
+    let n = 0;
+    pick.forEach(([, i]) => {
       this.seatMesh.getMatrixAt(i, m);
       saved.push([i, m.toArray()]);
-      mesh.setMatrixAt(k, m);
-      mesh.setColorAt(k, this.seatColor(i, c));
+      this.seatColor(i, c);
+      const e = m.elements, sx = Math.hypot(e[0], e[1], e[2]) || 1;
+      for (let j = 0; j < sub; j++) {
+        const off = (j - (sub - 1) / 2) * (W / sub);
+        one.copy(m);
+        one.elements[12] += (e[0] / sx) * off; one.elements[14] += (e[2] / sx) * off;
+        mesh.setMatrixAt(n, one);
+        mesh.setColorAt(n, c);
+        n++;
+      }
       hide.copy(m); hide.elements[13] -= 500;
       this.seatMesh.setMatrixAt(i, hide);
     });
