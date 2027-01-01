@@ -2,7 +2,8 @@
 import { NodeIO } from '@gltf-transform/core';
 import fs from 'node:fs';
 const io = new NodeIO();
-const out = { fps: 20, rest: null, clips: {} };
+const FPS = +(process.env.FPS || 20), MAXD = +(process.env.MAXD || 1e9);
+const out = { fps: FPS, rest: null, clips: {} };
 for (const f of process.argv.slice(3)) {
   const doc = await io.read(f);
   const a = doc.getRoot().listAnimations()[0];
@@ -23,11 +24,11 @@ for (const f of process.argv.slice(3)) {
     if (path === 'scale' || /Hand(Thumb|Index|Middle|Ring|Pinky)/.test(bone)) continue;
     if (path === 'translation' && bone !== 'Hips') continue;
     const s = c.getSampler(), T = s.getInput().getArray(), V = s.getOutput().getArray(), k = path === 'rotation' ? 4 : 3;
-    d = Math.max(d, T[T.length - 1]);
+    d = Math.max(d, Math.min(MAXD, T[T.length - 1]));
     // resample to 20 fps (nearest key; Mixamo exports at 30)
     const times = [], vals = [];
     let j = 0;
-    for (let t = 0; t <= T[T.length - 1] + 1e-6; t += 1 / 20) {
+    for (let t = 0; t <= Math.min(MAXD, T[T.length - 1]) + 1e-6; t += 1 / FPS) {
       while (j < T.length - 1 && T[j + 1] <= t) j++;
       times.push(+t.toFixed(3));
       for (let q = 0; q < k; q++) vals.push(path === 'translation' && q !== 1 ? 0 : +V[j * k + q].toFixed(path === 'rotation' ? 4 : 3));

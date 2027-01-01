@@ -4420,8 +4420,9 @@ function flipUpSeat({ lite = false } = {}) {
 // individual tip-up seats, as Indonesia Arena: a back on steel standards and a pan that folds
 // up against it when nobody sits. The house is on its feet in advanced mode, so the pans are
 // folded up here once, on the CPU (the same fold as the seat shader's).
-export function stadiumSeatHD() {
+export function stadiumSeatHD({ folded = true } = {}) {
   const g = flipUpSeat({ lite: false });
+  if (!folded) { g.deleteAttribute('aPan'); return g; }
   const P = g.attributes.position, N = g.attributes.normal, pan = g.attributes.aPan;
   const c = Math.cos(1.42), s = Math.sin(1.42), hy = SEAT_HINGE.y, hz = SEAT_HINGE.z;
   for (let i = 0; i < P.count; i++) {
@@ -4431,6 +4432,48 @@ export function stadiumSeatHD() {
     const ny = N.getY(i), nz = N.getZ(i);
     N.setXYZ(i, N.getX(i), c * ny - s * nz, s * ny + c * nz);
   }
+  g.deleteAttribute('aPan');
+  return g;
+}
+
+// Advanced mode, the chairs on the floor close to the fan: the loose folding chairs a concert
+// sets out on the pitch, linked in rows. A steel tube frame (front legs running up into the
+// back posts, back legs splayed), a moulded seat and a curved backrest. About 400 triangles.
+export function floorChairHD() {
+  const steel = [0.16, 0.16, 0.17], plastic = [1, 1, 1], under = [0.7, 0.7, 0.7];
+  const tube = (x0, y0, z0, x1, y1, z1, r = 0.011) => {
+    const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), d = b.clone().sub(a);
+    const g = new THREE.CylinderGeometry(r, r, d.length(), 6);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+    g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    return tag(g, steel, 0);
+  };
+  const parts = [];
+  for (const sx of [-1, 1]) {
+    const x = sx * 0.2;
+    parts.push(tube(x, 0, -0.2, x, 0.44, -0.16), tube(x, 0.44, -0.16, x, 0.9, 0.16));   // front leg into the back post
+    parts.push(tube(x, 0, 0.24, x, 0.44, -0.02));                                          // back leg, crossing under the seat
+    parts.push(tube(x, 0.43, -0.2, x, 0.43, 0.14, 0.009));                                  // seat rail
+  }
+  parts.push(tube(-0.2, 0.05, 0.24, 0.2, 0.05, 0.24, 0.009), tube(-0.2, 0.3, -0.18, 0.2, 0.3, -0.18, 0.009));
+  const seat = shellPanel(8, 6, (u, v) => [u * 0.205, 0.455 - 0.01 * Math.sin(Math.PI * v) + 0.006 * u * u - (v < 0.1 ? 0.012 * (1 - v / 0.1) : 0), -0.2 + 0.34 * v], 0.02, true);
+  const back = shellPanel(8, 5, (u, v) => [u * 0.205, 0.66 + 0.22 * v, 0.1 + 0.05 * v - 0.03 * u * u], 0.016, false);
+  parts.push(...seat.map((g, k) => tag(g, k === 1 ? under : plastic, 0)), ...back.map((g, k) => tag(g, k === 1 ? under : plastic, 0)));
+  const g = merge(parts);
+  g.deleteAttribute('aPan');
+  return g;
+}
+
+// The same chair from further off, for every other chair on the floor: seat, back and the
+// two side frames as plain slabs (48 triangles).
+export function floorChairLite() {
+  const steel = [0.16, 0.16, 0.17], plastic = [1, 1, 1];
+  const g = merge([
+    tag(box(0.42, 0.03, 0.36, 0, 0.45, -0.03), plastic, 0),
+    tag(box(0.42, 0.24, 0.025, 0, 0.78, 0.13, -0.12), plastic, 0),
+    tag(box(0.02, 0.9, 0.42, -0.2, 0.45, 0.02), steel, 0),
+    tag(box(0.02, 0.9, 0.42, 0.2, 0.45, 0.02), steel, 0),
+  ]);
   g.deleteAttribute('aPan');
   return g;
 }

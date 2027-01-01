@@ -16,7 +16,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const BASE = 'assets/crowd/real/';
-const V = 1;
+const V = 2;
+const SEAT_HIPS = 0.5;
 // Women and men, so a row reads as a real mix of people.
 export const REAL_PEOPLE = ['Sophie', 'James', 'Megan', 'Adam', 'Louise', 'Joe', 'Jody', 'Leonard', 'Elizabeth', 'Bryce', 'Martha', 'Brian'];
 
@@ -34,7 +35,15 @@ export const MOVES = [
   { clip: 'Waving', w: 1 },
   { clip: 'Neutral_Idle', w: 1 },
 ];
+// Seated (the show panel's Everyone: Seated): the same, in a seat (assets/crowd/real/seated.json,
+// shorter clips at 12 frames a second, loaded with the rest).
+export const SEATED_MOVES = [
+  { clip: 'Sitting_Idle', w: 4, stick: true },
+  { clip: 'Sitting_Clap', w: 3 },
+  { clip: 'Sitting_Thumbs_Up', w: 1, stick: true },
+];
 export const MOVE_CLIPS = [...new Set(MOVES.map(m => m.clip))];
+export const SEATED_CLIPS = [...new Set(SEATED_MOVES.map(m => m.clip))];
 
 let lib = null;
 
@@ -114,7 +123,7 @@ export function clipFor(name, clipName) {
   const p = lib?.people.get(name), c = lib?.src?.clips.get(clipName);
   if (!p || !c) return null;
   p.clips ||= new Map();
-  if (!p.clips.has(clipName)) p.clips.set(clipName, retarget(lib.src, c, p.root, p.hipsY));
+  if (!p.clips.has(clipName)) p.clips.set(clipName, retarget(c.src || lib.src, c, p.root, p.hipsY));
   return p.clips.get(clipName);
 }
 
@@ -125,7 +134,17 @@ export function loadRealPeople(onPerson = null) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   lib = { people: new Map(), clips: null };
-  const clips = fetch(`${BASE}moves.json?v=${V}`).then(r => r.json()).then(j => { lib.src = sourceFrames(j); lib.clips = lib.src.clips; });
+  const clips = Promise.all([
+    fetch(`${BASE}moves.json?v=${V}`).then(r => r.json()),
+    fetch(`${BASE}seated.json?v=${V}`).then(r => r.json()).catch(() => null),
+  ]).then(([j, sj]) => {
+    lib.src = sourceFrames(j);
+    lib.clips = lib.src.clips;
+    // The seated clips keep their own source skeleton (retarget reads it from the clip).
+    // Their hips stay put (the clips were captured over a chair at another height): the body
+    // is set down so the hips rest on the seat instead (place).
+    if (sj) { const ss = sourceFrames(sj); for (const [k, c] of ss.clips) lib.clips.set(k, { ...c, src: ss, hips: null }); }
+  });
   const one = name => new Promise(res => loader.load(`${BASE}${name}.glb?v=${V}`, g => {
     const root = g.scene;
     let hipsY = 1;
@@ -264,7 +283,7 @@ export class RealCrowd {
 
   setStickColor(c) { this.headMat.color.set(c).multiplyScalar(1.25); }
 
-  place(list) {
+  place(list, { seated = false } = {}) {
     this.clear();
     if (!lib?.clips) return;
     const names = [...lib.people.keys()];
@@ -281,13 +300,15 @@ export class RealCrowd {
       const src = lib.people.get(name);
       const body = cloneSkinned(src.root);
       dressUp(body, lookFor(r));
-      const move = pickW(MOVES, r());
+      const move = pickW(seated ? SEATED_MOVES : MOVES, r());
       const clip = clipFor(name, move.clip);
       body.position.set(p.x, p.y, p.z);
       // Mixamo people face +z; the venue's people face -z turned by yaw.
       body.rotation.y = p.yaw + Math.PI + (r() - 0.5) * 0.3;
       const h = 0.95 + r() * 0.09;
       body.scale.setScalar(h);
+      // Seated: the hips on the pan, about half a metre up.
+      if (seated) body.position.y = p.y + SEAT_HIPS - src.hipsY * h;
       const mixer = new THREE.AnimationMixer(body);
       if (clip) {
         const a = mixer.clipAction(clip);

@@ -22,3 +22,9 @@ node scripts/real-crowd/build-anims.mjs assets/crowd/real/moves.json src/anim/{H
 ```
 
 Bump `V` in js/realcrowd.js when the files change.
+
+Seated clips (Everyone: Seated), shorter and at 12 fps, in their own file:
+
+```sh
+FPS=12 MAXD=6 node scripts/real-crowd/build-anims.mjs assets/crowd/real/seated.json src/anim/{Sitting_Idle,Sitting_Clap,Sitting_Thumbs_Up}.glb
+```
