@@ -504,7 +504,7 @@ transformed *= 1. + 0.3 * vPicked;
 export function crowdMaterial(share = null, { dot = false, spot = false } = {}) {
   const uniforms = share && dot ? share.userData.crowd : share ? { ...share.userData.crowd, uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 } } : {
     uTime: { value: 0 }, uLive: { value: 0 }, uBpm: { value: 118 },
-    uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() }, uCheer: { value: 0 },
+    uStickCol: { value: new THREE.Color('#ffffff') }, uStickMix: { value: 0 }, uStickFx: { value: 0 }, uStickAll: { value: 0 }, uStage: { value: new THREE.Vector2() }, uCheer: { value: 0 }, uHouse: { value: 1 },
     uRimDir: { value: new THREE.Vector3(0, 0, -1) }, uRimCol: { value: new THREE.Color('#ffb98a') },
     uPick: { value: new THREE.Vector3() }, uPickOn: { value: 0 },
   };
@@ -523,13 +523,13 @@ export function crowdMaterial(share = null, { dot = false, spot = false } = {}) 
         .replace('#include <normal_vertex>', 'transformedNormal = vec3(0., 0., 1.);\n#include <normal_vertex>')
         .replace('#include <project_vertex>', DOT_PROJECT);
     }
-    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uTime; uniform float uLive; uniform float uPickOn; uniform float uHouse; uniform vec3 uRimDir; uniform vec3 uRimCol;\nvarying float vPicked; varying vec3 vCrowdCol; varying vec3 vGlowCol; varying float vRimK; varying float vAO; varying float vSpec; varying float vGlobe;\n' + sh.fragmentShader
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         { float dimK = uPickOn * (1.0 - vPicked);
           vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
           gl_FragColor.rgb = mix(gl_FragColor.rgb, g * 0.2, dimK * 0.92); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= vSpec;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\n#ifdef BAND_SPOT\ndiffuseColor.rgb /= mix(1.0, 0.6, uLive);\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCrowdCol * mix(1.0, uHouse, smoothstep(18.0, 45.0, length(vViewPosition))) * mix(1.0, 0.6, uLive) * mix(1.0, vAO, 0.85);\n#ifdef BAND_SPOT\ndiffuseColor.rgb /= mix(1.0, 0.6, uLive);\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.95, 0.35), vPicked * 0.85);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec3 V = normalize(vViewPosition);

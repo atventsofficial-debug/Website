@@ -4416,6 +4416,35 @@ function flipUpSeat({ lite = false } = {}) {
   ]);
 }
 
+// Advanced mode, the seats round the fan: a moulded stadium bucket seat as GBK's, close up.
+// A dished pan with a rolled front edge, a tall back that wraps round the sitter with a
+// lumbar curve and an arched top, a ridge where the two meet, and the steel pedestal and
+// foot plate it stands on. About 700 triangles, drawn only for the nearest seats.
+export function stadiumSeatHD() {
+  const plastic = [1, 1, 1], under = [0.78, 0.78, 0.78], steel = [0.2, 0.2, 0.22];
+  const pan = shellPanel(10, 7, (u, v) => {
+    const z = -0.215 + 0.33 * v;
+    const roll = v < 0.14 ? -0.032 * (1 - v / 0.14) ** 2 : 0;
+    const y = 0.425 + 0.012 * (1 - v) - 0.014 * Math.sin(Math.PI * v) * (1 - u * u) + 0.016 * u ** 4 + roll;
+    return [u * (0.215 - 0.008 * (1 - v)), y, z];
+  }, 0.024, true);
+  const back = shellPanel(10, 9, (u, v) => {
+    const y = 0.445 + 0.37 * v - 0.034 * u ** 4 * v ** 2;
+    const z = 0.118 + 0.1 * v - 0.022 * Math.sin(Math.PI * Math.min(1, v * 1.2)) - 0.05 * u * u * (0.4 + v);
+    return [u * (0.214 - 0.018 * v), y, z];
+  }, 0.022, false);
+  const parts = [
+    ...pan.map((g, k) => tag(g, k === 1 ? under : plastic, 0)),
+    ...back.map((g, k) => tag(g, k === 1 ? under : plastic, 0)),
+    // The ridge at the back of the pan, and the pedestal: stem, saddle, foot plate.
+    tag(rbox(0.4, 0.035, 0.04, 0.012, 2, 0, 0.43, 0.115), plastic, 0),
+    tag(box(0.05, 0.38, 0.05, 0, 0.2, 0.02), steel, 0),
+    tag(box(0.28, 0.025, 0.06, 0, 0.395, 0.02), steel, 0),
+    tag(box(0.16, 0.012, 0.14, 0, 0.006, 0.02), steel, 0),
+  ];
+  return merge(parts);
+}
+
 // `lite` (phones): the stadium shell with a three-point profile and no stem, about a third
 // of the triangles. Tens of thousands of seats are drawn, most under a person, so on a
 // phone the difference is felt in every frame and not seen.

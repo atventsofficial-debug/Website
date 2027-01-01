@@ -167,6 +167,65 @@ function stickMesh(head) {
   return g;
 }
 
+// Each person's own look, so twelve characters make a crowd that never repeats: the clothes
+// turned to another colour (the hue rotated, lighter or darker), the skin warmer or paler
+// (most of a Jakarta crowd is tan to brown), the hair near black, brown or dyed. The skin is
+// told apart from the clothes in the texture by its colour (warm, middling saturation), so
+// it stays skin whatever the clothes become. One shader for everyone, its numbers per person.
+const LOOK_GLSL = {
+  head: `uniform float uHue; uniform float uVal; uniform float uSat; uniform vec3 uSkin; uniform vec3 uHair; uniform float uIsHair;
+    vec3 atvHue(vec3 c, float a) {
+      const mat3 toY = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);
+      const mat3 toR = mat3(1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703);
+      vec3 y = toY * c; float h = atan(y.z, y.y) + a, ch = length(y.yz);
+      return max(toR * vec3(y.x, ch * cos(h), ch * sin(h)), 0.0);
+    }`,
+  body: `{
+      vec3 c = diffuseColor.rgb;
+      if (uIsHair > 0.5) {
+        float l = dot(c, vec3(0.3, 0.59, 0.11));
+        diffuseColor.rgb = uHair * (0.55 + 2.4 * l);
+      } else {
+        vec3 g = sqrt(c);
+        float mx = max(g.r, max(g.g, g.b)), mn = min(g.r, min(g.g, g.b));
+        float sat = (mx - mn) / max(mx, 1e-3);
+        float skin = step(g.b, g.g) * step(g.g, g.r) * smoothstep(0.06, 0.16, sat) * (1.0 - smoothstep(0.6, 0.75, sat))
+          * smoothstep(0.1, 0.2, g.r) * smoothstep(0.01, 0.04, g.r - g.g) * (1.0 - smoothstep(0.97, 1.0, g.g / max(g.r, 1e-3)));
+        vec3 cl = atvHue(c, uHue);
+        float lc = dot(cl, vec3(0.3, 0.59, 0.11));
+        cl = mix(vec3(lc), cl, uSat) * uVal;
+        diffuseColor.rgb = mix(cl, c * uSkin, skin);
+      }
+    }`,
+};
+const SKINS = [[1, 1, 1], [0.93, 0.84, 0.74], [0.86, 0.72, 0.58], [0.78, 0.62, 0.48], [0.68, 0.52, 0.4], [0.9, 0.78, 0.66]];
+const HAIRS = ['#1a1512', '#221a15', '#2a1f17', '#3a281b', '#1e1916', '#4a3323', '#6a4528', '#7a2e24', '#8a6a45', '#171515'];
+function lookFor(r) {
+  const keep = r() < 0.25;
+  return {
+    hue: keep ? 0 : (r() - 0.5) * Math.PI * 2,
+    val: keep ? 1 : 0.55 + r() * 0.65,
+    sat: keep ? 1 : 0.55 + r() * 0.75,
+    skin: SKINS[Math.floor(r() * SKINS.length)],
+    hair: new THREE.Color(HAIRS[Math.floor(r() * HAIRS.length)]),
+  };
+}
+function dressUp(body, look) {
+  body.traverse(o => {
+    if (!o.isMesh) return;
+    const src = o.material;
+    const m = src.clone();
+    const hair = /hair|lash|brow/i.test(src.name);
+    const u = { uHue: { value: look.hue }, uVal: { value: look.val }, uSat: { value: look.sat }, uSkin: { value: new THREE.Vector3(...look.skin) }, uHair: { value: look.hair }, uIsHair: { value: hair ? 1 : 0 } };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, u);
+      sh.fragmentShader = LOOK_GLSL.head + '\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + LOOK_GLSL.body);
+    };
+    m.customProgramCacheKey = () => 'atv-real-look';
+    o.material = m;
+  });
+}
+
 const pickW = (list, r) => {
   let t = list.reduce((a, m) => a + m.w, 0) * r;
   for (const m of list) { t -= m.w; if (t <= 0) return m; }
@@ -221,6 +280,7 @@ export class RealCrowd {
       const name = order[i % order.length];
       const src = lib.people.get(name);
       const body = cloneSkinned(src.root);
+      dressUp(body, lookFor(r));
       const move = pickW(MOVES, r());
       const clip = clipFor(name, move.clip);
       body.position.set(p.x, p.y, p.z);
@@ -287,6 +347,7 @@ export class RealCrowd {
     for (const p of this.people) {
       p.mixer.stopAllAction();
       this.group.remove(p.body);
+      p.body.traverse(o => { if (o.isMesh) o.material.dispose(); });
       if (p.stick) this.group.remove(p.stick);
     }
     this.people = [];

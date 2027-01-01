@@ -14,7 +14,7 @@ import { IMAGES } from './media.js';
 import { ScreenVideo } from './screenvideo.js';
 import { LensPass, GradePass, depthTarget } from './post.js';
 import { treadShading, concreteNormalMap } from './arena-detail.js';
-import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
+import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, stadiumSeatHD, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
 
 const PLUMBOB = '<svg viewBox="0 0 24 40" aria-hidden="true"><path class="pb-a" d="M12 1 2 14h10z"/><path class="pb-b" d="M12 1l10 13H12z"/><path class="pb-c" d="M2 14l10 25V14z"/><path class="pb-d" d="M22 14 12 39V14z"/></svg><i class="pb-glow"></i>';
 
@@ -345,6 +345,7 @@ export class SeatScene {
     this.real?.dispose();
     this.real = null;
     this.advLights = null;
+    this.nearSeat = null;
     this.screenVideo?.stop();
     this.screenVideo = null;
     this.setRoute(null);
@@ -2022,13 +2023,20 @@ export class SeatScene {
     const M = P.data.matrix, L = P.data.look;
     const fx = this.focus.x - eye.x, fz = this.focus.z - eye.z, fl = Math.hypot(fx, fz) || 1;
     const ux = fx / fl, uz = fz / fl;
-    const max = this.small ? 22 : 44, list = [], slots = new Set();
+    // Everyone close by, ahead, beside and behind (those behind count as further away, as
+    // they are seen least), nearest first.
+    const max = this.small ? 36 : 84, cand = [];
     for (const k of P.nearSlots) {
-      if (list.length >= max) break;
       if (P.skip?.has(k) || k === P.hidden) continue;
       const o = k * 16, dx = M[o + 12] - eye.x, dz = M[o + 14] - eye.z, dy = M[o + 13] - eye.y;
-      const ahead = dx * ux + dz * uz, side = Math.abs(dx * uz - dz * ux);
-      if (ahead < 0.9 || ahead > 18 || side > (ahead < 2.2 ? 0.75 : 1.2 + ahead * 0.7) || dy > 0.6) continue;
+      const ahead = dx * ux + dz * uz, d = Math.hypot(dx, dz);
+      if (d < 0.35 || d > 20 || dy > 1.2) continue;
+      cand.push([d * (ahead > 0 ? 1 : 1.8), k]);
+    }
+    cand.sort((a, b) => a[0] - b[0]);
+    const list = [], slots = new Set();
+    for (const [, k] of cand.slice(0, max)) {
+      const o = k * 16;
       const h = Math.hypot(M[o + 4], M[o + 5], M[o + 6]) || 1;
       const standing = (Math.floor(L[k * 4]) & 16) !== 0;
       list.push({ x: M[o + 12], y: M[o + 13] - (standing ? STAND_LIFT * h : 0), z: M[o + 14], yaw: Math.atan2(M[o + 8], M[o + 10]), seed: k + 1 });
@@ -2036,10 +2044,59 @@ export class SeatScene {
     }
     this.real.place(list);
     P.setReal(slots);
+    this._nearSeats(true);
+  }
+
+  // Advanced mode: the seats round the fan drawn again as moulded plastic bucket seats
+  // (venues3d.js stadiumSeatHD) in a glossy plastic, their ordinary ones moved out of sight.
+  // Stadium shells only, the nearest NEAR_SEATS within NEAR_R metres.
+  _nearSeats(on) {
+    const old = this.nearSeat;
+    if (old) {
+      const m = new THREE.Matrix4();
+      for (const [i, mat] of old.userData.saved) { m.fromArray(mat); this.seatMesh.setMatrixAt(i, m); }
+      this.seatMesh.instanceMatrix.needsUpdate = true;
+      this.scene?.remove(old);
+      old.geometry.dispose(); old.material.dispose();
+      this.nearSeat = null;
+    }
+    const seats = this.venue?.seats, eye = this.eye;
+    if (!on || !seats || !eye || !this.seatMesh || this.venue.seatStyle !== 'shell') return;
+    const NEAR_R = this.small ? 18 : 30, NEAR_SEATS = this.small ? 900 : 2600;
+    const pick = [];
+    for (let i = 0; i < seats.length; i++) {
+      const s = seats[i];
+      if (s.standing) continue;
+      const d = (s.x - eye.x) ** 2 + (s.z - eye.z) ** 2 + ((s.y - eye.y) * 1.5) ** 2;
+      if (d < NEAR_R * NEAR_R) pick.push([d, i]);
+    }
+    pick.sort((a, b) => a[0] - b[0]);
+    pick.length = Math.min(pick.length, NEAR_SEATS);
+    if (!pick.length) return;
+    const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#cfcfcf', roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.5 });
+    const mesh = new THREE.InstancedMesh(stadiumSeatHD(), mat, pick.length);
+    mesh.receiveShadow = true;
+    mesh.castShadow = this.level === 2;
+    const m = new THREE.Matrix4(), hide = new THREE.Matrix4(), c = new THREE.Color(), saved = [];
+    pick.forEach(([, i], k) => {
+      this.seatMesh.getMatrixAt(i, m);
+      saved.push([i, m.toArray()]);
+      mesh.setMatrixAt(k, m);
+      mesh.setColorAt(k, this.seatColor(i, c));
+      hide.copy(m); hide.elements[13] -= 500;
+      this.seatMesh.setMatrixAt(i, hide);
+    });
+    this.seatMesh.instanceMatrix.needsUpdate = true;
+    mesh.userData.saved = saved;
+    mesh.userData.index = pick.map(p => p[1]);
+    mesh.computeBoundingSphere();
+    this.scene.add(mesh);
+    this.nearSeat = mesh;
   }
 
   _clearReal() {
     this._realToken = null;
+    this._nearSeats(false);
     this.real?.clear();
     this.people?.setReal(null);
   }
@@ -2047,7 +2104,8 @@ export class SeatScene {
   setShow(opts = {}) {
     this.show = { ...(this.show || { color: '#ffffff', mix: 0, fx: 'beat', ocean: 0 }), ...opts };
     this._applyShow();
-    if ('stand' in opts) this._standUp(!!opts.stand);
+    // Advanced mode keeps the house on its feet whatever the show panel asks.
+    if ('stand' in opts) this._standUp(!!opts.stand || !!this.advanced);
   }
 
   // Show mode, Plus: everyone at a seated venue on their feet, the fan too. The people step
@@ -2075,6 +2133,9 @@ export class SeatScene {
     u.uStickAll.value = o.ocean > 0 || this.venue?.meta?.style === 'kpop' || this.advanced ? 1 : 0;
     // Advanced mode: the whole house holds up the show's light sticks, in its colour.
     if (this.advanced) { u.uStickCol.value.set(ADV.stick); u.uStickMix.value = Math.max(o.mix, 0.65); }
+    // The house in the dark of a show: the far crowd's clothes dimmed, so the stands read as
+    // people under the lights with their sticks glowing, not as a pale speckle.
+    if (u.uHouse) u.uHouse.value = this.advanced ? 0.42 : 1;
     if (u.uCheer) u.uCheer.value = o.cheer || 0;
     u.uStage.value.set(this.focus?.x || 0, this.focus?.z || 0);
   }
