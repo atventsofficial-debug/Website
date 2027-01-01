@@ -2091,7 +2091,7 @@ export class SeatScene {
     }
     this.nearSeat = null;
     const seats = this.venue?.seats, eye = this.eye;
-    if (!on || !seats || !eye || !this.seatMesh || this.venue.seatStyle !== 'shell') return;
+    if (!on || !seats || !eye || !this.seatMesh || !['shell', 'flipup'].includes(this.venue.seatStyle)) return;
     const NEAR_R = this.small ? 18 : 30, NEAR_SEATS = this.small ? 300 : 870;
     const pick = [];
     for (let i = 0; i < seats.length; i++) {
