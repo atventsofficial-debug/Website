@@ -609,8 +609,6 @@ export const EVENTS = [
   },
   {
     id: 'evt-westlife-jakarta', venue: 'gbk-westlife', style: 'pop',
-    // The first show with Advanced 3D: real, animated people round the seat (realcrowd.js).
-    advanced: true,
     // Four singers out front, the band behind them.
     lineup: [{ role: 'vocals' }, { role: 'vocals' }, { role: 'vocals' }, { role: 'vocals' }, { role: 'guitar' }, { role: 'bass' }, { role: 'keys' }, { role: 'drums' }],
     title: 'Westlife', subtitle: '25: The Anniversary World Tour',
@@ -691,6 +689,10 @@ export const DEMOS = [
     { mark: 'CENTRE COURT', sub: 'LIVE IN 3D', hall: 'SATRIA HALL', title: 'NUSANTARA OPEN · SURABAYA' }),
   DEMO('cinema', 'Cinema studio', 'Stadium seating in front of a wide screen, rows A to N, sweetboxes on the back row.', DEMO_PLACE.cinema),
 ];
+
+// Advanced 3D (real, animated people round the seat) is on for every show but the cinemas
+// (Organoo, 1 Jan 2027: "untuk seluruh event"). An event can still set advanced: false.
+export const advancedOf = e => !!e && (e.advanced ?? (e.type !== 'cinema' && !/cinema|xxi/.test(e.venue || '')));
 
 const byId = new Map([...EVENTS, ...DEMOS].map(e => [e.id, e]));
 const cache = {};

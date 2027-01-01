@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { REAL_PEOPLE, MOVES, MOVE_CLIPS } from '../js/realcrowd.js';
-import { getEvent } from '../js/events.js';
+import { getEvent, EVENTS, advancedOf } from '../js/events.js';
 
 const dir = new URL('../assets/crowd/real/', import.meta.url);
 
@@ -25,6 +25,8 @@ test('every move has its clip, on the skeleton the clips were made on', () => {
   }
 });
 
-test('Westlife at GBK offers Advanced 3D', () => {
-  assert.equal(getEvent('evt-westlife-jakarta').meta.advanced, true);
+test('every show has Advanced 3D but the cinemas', () => {
+  assert.equal(advancedOf(getEvent('evt-westlife-jakarta').meta), true);
+  assert.equal(advancedOf(getEvent('evt-bigbang-1').meta), true);
+  for (const e of EVENTS) assert.equal(advancedOf(e), e.type !== 'cinema', e.id);
 });
