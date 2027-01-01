@@ -9,11 +9,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Crowd, Band, Cast, crowdMaterial } from './crowd3d.js';
+import { superPoint } from './seatgeo.js';
 import { IMAGES } from './media.js';
 import { ScreenVideo } from './screenvideo.js';
 import { LensPass, GradePass, depthTarget } from './post.js';
 import { treadShading, concreteNormalMap } from './arena-detail.js';
-import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
+import { buildConcert, buildCinema, buildCombat, buildStadium, prepareVenue, preparePoster, posterArt, seatGeometry, stadiumSeatHD, floorChairHD, floorChairLite, crowdGeometries, mats, SEAT_HINGE, concertStage } from './venues3d.js';
 
 const PLUMBOB = '<svg viewBox="0 0 24 40" aria-hidden="true"><path class="pb-a" d="M12 1 2 14h10z"/><path class="pb-b" d="M12 1l10 13H12z"/><path class="pb-c" d="M2 14l10 25V14z"/><path class="pb-d" d="M22 14 12 39V14z"/></svg><i class="pb-glow"></i>';
 
@@ -21,6 +22,8 @@ const SEATED_EYE = 1.2;
 const STANDING_EYE = 1.72;
 const STAND_LIFT = 0.42;   // a standing person's hips sit this much higher than a seated one's
 const SEAT_FOV = 50;
+// Advanced mode's look: the wash over the bowl and the light sticks' colour.
+const ADV = { sky: '#6a48e0', ground: '#12081c', key: '#ff6fd6', rim: '#7a8cff', stick: '#a68dff', lamp: '#fff0fb' };
 // The eye heights above are a person of EYE_REF_CM. 3D Pass Plus lets the fan set their own
 // height and that of the people a few rows in front (seatplus.js, setEye). Seated, only the
 // body above the seat grows (the seat stays where it is); standing, the whole person does.
@@ -74,6 +77,8 @@ const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Every venue is drawn with the live crowd, the camera feel and the lens (crowd3d.js,
 // post.js): concerts, matches, fight nights, tennis and cinemas alike.
 const isRealistic = v => !!v;
+// A loose chair on a concert floor (the pitch), not a seat in the stands.
+const isFloorChair = s => s.y < 0.3 && (s.width || 0.5) < 1;
 // What the crowd does once the lights go down (crowd3d.js Crowd), and how much of the house
 // the people fill beyond the seats sold: a concert is close to full, a cinema less so.
 const crowdMood = v => (v.kind === 'cinema' ? 'cinema' : v.kind === 'concert' || v.show ? 'concert' : 'sport');
@@ -339,6 +344,13 @@ export class SeatScene {
 
   disposeScene() {
     if (!this.scene) return;
+    this.real?.dispose();
+    this.real = null;
+    this.advLights = null;
+    this.nearSeat = null;
+    this.floorChair = null;
+    this._floorSaved = null;
+    this._slotSeat = null;
     this.screenVideo?.stop();
     this.screenVideo = null;
     this.setRoute(null);
@@ -1414,6 +1426,7 @@ export class SeatScene {
     if (this.mode === 'overview') this.savedOverview = { pos: this.camera.position.clone(), target: this.controls.target.clone() };
     this.controls.enabled = false;
     this.mode = 'flying';
+    this._clearReal();
     this.cb.onMode?.('flying', seat);
 
     const seatBase = new THREE.Vector3(seat.x, seat.y, seat.z);
@@ -1506,6 +1519,7 @@ export class SeatScene {
         this.moodTarget = 1;
         this.cb.onMode?.('seat', seat);
         this.cb.onArrive?.(seat, eye.distanceTo(this.focus));
+        if (this.advanced) this._placeReal();
       },
     };
   }
@@ -1523,6 +1537,7 @@ export class SeatScene {
     this.refreshColors();
     this.moodTarget = 0;
     this.mode = 'flying';
+    this._clearReal();
     this._lite(true);
     this.cb.onMode?.('leaving');
     const qa = new THREE.Vector3(), qb = new THREE.Vector3();
@@ -1935,6 +1950,256 @@ export class SeatScene {
   // The light sticks round the seat (viewer.js): `color` a CSS colour, `mix` how much of the
   // crowd's sticks take it (0 their own colours, 1 all of them), `fx` 'beat', 'steady' or
   // 'wave', `ocean` above 0 for everyone holding one up (0 as they came; a K-pop show always).
+  // ---------- advanced mode ----------
+
+  // Advanced mode (a show that offers it, venue.meta.advanced): the people round the seat as
+  // real, textured, animated humans (realcrowd.js), the house on its feet with the show's
+  // light sticks up all round, a coloured wash over the bowl and the full quality passes
+  // (glow, depth of field), whatever the device would choose. Off: back to the light mode.
+  async setAdvanced(on) {
+    on = !!on;
+    if (on === !!this.advanced) return;
+    this.advanced = on;
+    if (on) {
+      this._advSaved = { lite: this.lite, level: this.level, mode: this.qualityMode };
+      this.lite = false;
+      this.level = 2;
+      this.qualityMode = 'advanced';
+    } else if (this._advSaved) {
+      ({ lite: this.lite, level: this.level, mode: this.qualityMode } = this._advSaved);
+      this._advSaved = null;
+    }
+    this._applyQuality();
+    this._advLighting(on);
+    this._applyShow();
+    this._applyMood(this.moodValue);
+    this._standUp(on);
+    if (this.mode === 'seat') {
+      if (on) await this._placeReal(); else this._clearReal();
+    }
+  }
+
+  _advLighting(on) {
+    if (this.advLights) { this.scene?.remove(this.advLights); this.advLights = null; }
+    if (!on || !this.scene) return;
+    const g = new THREE.Group();
+    const f = this.focus || new THREE.Vector3();
+    const add = (l, k) => { l.userData.k = k; l.intensity = k; g.add(l); return l; };
+    // A violet sky over the bowl, a warm pink from the stage and a cool rim from behind.
+    add(new THREE.HemisphereLight(ADV.sky, ADV.ground, 1), 0.45);
+    const key = add(new THREE.DirectionalLight(ADV.key, 1), 1.25);
+    key.position.set(f.x, 28, f.z);
+    key.target.position.set(0, 0, 0);
+    g.add(key.target);
+    const rim = add(new THREE.DirectionalLight(ADV.rim, 1), 0.35);
+    rim.position.set(-f.x * 0.5, 30, -f.z * 0.5 + 60);
+    // GBK: lamps all along the show's truss under the roof's edge, small and bright, so the
+    // ring overhead sparkles as it does in photos of a night show there.
+    const G = this.venue?.gbk;
+    if (G?.roof) {
+      const { roof, p } = G, [frx, frz] = roof.frame || roof.inner, rx = frx + 1.2, rz = frz + 1.2;
+      const y = roof.innerY - 2.6 - 3.2 - 0.62;
+      const around = Math.PI * (3 * (rx + rz) - Math.sqrt((3 * rx + rz) * (rx + 3 * rz))), n = Math.round(around / 1.4);
+      const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(ADV.lamp).multiplyScalar(1.6), toneMapped: false });
+      const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), lamp, n);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < n; i++) {
+        const [x, z] = superPoint(i / n * Math.PI * 2, rx + (i % 2 ? 0.3 : -0.3), rz + (i % 2 ? 0.3 : -0.3), p);
+        lamps.setMatrixAt(i, m.makeTranslation(x, y, z));
+      }
+      lamps.userData.noShadow = true;
+      g.add(lamps);
+    }
+    this.advLights = g;
+    this.scene.add(g);
+    this._applyMood(this.moodValue);
+  }
+
+  // The nearest people in front of the seat become real characters; their ordinary figures
+  // are left out (Crowd.setReal). Called on landing in a seat, and when advanced mode starts there.
+  async _placeReal() {
+    const P = this.people, eye = this.eye;
+    if (!P?.far || !eye || this.mode !== 'seat') return;
+    const token = this._realToken = {};
+    const mod = await import('./realcrowd.js');
+    await mod.loadRealPeople();
+    if (this._realToken !== token || !this.advanced || this.mode !== 'seat' || !this.scene) return;
+    this.real ||= new mod.RealCrowd(this.scene, { stickColor: ADV.stick });
+    const M = P.data.matrix, L = P.data.look;
+    const fx = this.focus.x - eye.x, fz = this.focus.z - eye.z, fl = Math.hypot(fx, fz) || 1;
+    const ux = fx / fl, uz = fz / fl;
+    // Everyone close by, ahead, beside and behind (those behind count as further away, as
+    // they are seen least), nearest first.
+    // The venue is modelled lighter than the real thing: one seat stands for `sub` real ones
+    // (GBK: every 1.5 m of a row, where the real seats are 0.5 m apart). Close up, each gets
+    // its neighbours back, people and seats, so the rows are as packed as in the stadium.
+    const W = this.venue.seats[this.current]?.width || 0.5, sub = Math.max(1, Math.round(W / 0.5));
+    const max = Math.ceil((this.small ? 42 : 100) / sub), cand = [];
+    for (const k of P.nearSlots) {
+      if (P.skip?.has(k) || k === P.hidden) continue;
+      const o = k * 16, dx = M[o + 12] - eye.x, dz = M[o + 14] - eye.z, dy = M[o + 13] - eye.y;
+      const ahead = dx * ux + dz * uz, d = Math.hypot(dx, dz);
+      if (d < 0.35 || d > 20 || dy > 1.2) continue;
+      cand.push([d * (ahead > 0 ? 1 : 1.8), k]);
+    }
+    cand.sort((a, b) => a[0] - b[0]);
+    const list = [], slots = new Set(), seated = !this.standUp;
+    if (!this._slotSeat && this.crowdSlot) { this._slotSeat = new Map(); for (const [i, k] of this.crowdSlot) this._slotSeat.set(k, i); }
+    this._sitters = new Set();
+    const chosen = cand.slice(0, max).map(c => c[1]);
+    if (P.hidden != null && P.hidden >= 0 && sub > 1) chosen.unshift(P.hidden);
+    for (const k of chosen) {
+      const o = k * 16;
+      const h = Math.hypot(M[o + 4], M[o + 5], M[o + 6]) || 1;
+      const sx = Math.hypot(M[o], M[o + 1], M[o + 2]) || 1, ax = M[o] / sx, az = M[o + 2] / sx;
+      const standing = (Math.floor(L[k * 4]) & 16) !== 0;
+      const y = M[o + 13] - (standing ? STAND_LIFT * h : 0), yaw = Math.atan2(M[o + 8], M[o + 10]);
+      for (let j = 0; j < sub; j++) {
+        const off = (j - (sub - 1) / 2) * (W / sub);
+        // The fan's own place stays theirs; their neighbours stand either side.
+        if (k === P.hidden && Math.abs(off) < 1e-3) continue;
+        if (seated) this._sitters.add(`${this._slotSeat?.get(k)}:${j}`);
+        list.push({ x: M[o + 12] + ax * off, y, z: M[o + 14] + az * off, yaw, seed: k * 7 + j + 1 });
+      }
+      if (k !== P.hidden) slots.add(k);
+    }
+    this.real.place(list, { seated });
+    P.setReal(slots);
+    this._nearSeats(true);
+    this._floorChairs(true);
+  }
+
+  // Advanced mode: the seats round the fan drawn again as real tip-up seats (venues3d.js
+  // stadiumSeatHD), their ordinary ones moved out of sight. A pan is down under someone who
+  // sits, folded up on an empty seat and whenever the house stands. Stand seats only (the
+  // floor's chairs are _floorChairs'), the nearest NEAR_SEATS within NEAR_R metres.
+  _nearSeats(on) {
+    for (const old of this.nearSeat || []) {
+      const m = new THREE.Matrix4();
+      for (const [i, mat] of old.userData.saved || []) { m.fromArray(mat); this.seatMesh.setMatrixAt(i, m); }
+      this.seatMesh.instanceMatrix.needsUpdate = true;
+      this.scene?.remove(old);
+      old.geometry.dispose(); old.material.dispose();
+    }
+    this.nearSeat = null;
+    const seats = this.venue?.seats, eye = this.eye;
+    if (!on || !seats || !eye || !this.seatMesh || this.venue.seatStyle !== 'shell') return;
+    const NEAR_R = this.small ? 18 : 30, NEAR_SEATS = this.small ? 300 : 870;
+    const pick = [];
+    for (let i = 0; i < seats.length; i++) {
+      const s = seats[i];
+      if (s.standing || isFloorChair(s)) continue;
+      const d = (s.x - eye.x) ** 2 + (s.z - eye.z) ** 2 + ((s.y - eye.y) * 1.5) ** 2;
+      if (d < NEAR_R * NEAR_R) pick.push([d, i]);
+    }
+    pick.sort((a, b) => a[0] - b[0]);
+    pick.length = Math.min(pick.length, NEAR_SEATS);
+    if (!pick.length) return;
+    // Each modelled seat stands for `sub` real ones side by side (see _placeReal).
+    const W = seats[this.current]?.width || 0.5, sub = Math.max(1, Math.round(W / 0.5)), mid = (sub - 1) / 2;
+    const seated = !this.standUp;
+    const sits = (i, j) => seated && (this._sitters?.has(`${i}:${j}`) || (j === mid && (this.crowdSlot?.has(i) || i === this.current)));
+    const rows = [];
+    const m = new THREE.Matrix4(), hide = new THREE.Matrix4(), saved = [];
+    pick.forEach(([, i]) => {
+      this.seatMesh.getMatrixAt(i, m);
+      saved.push([i, m.toArray()]);
+      const e = m.elements, sx = Math.hypot(e[0], e[1], e[2]) || 1;
+      for (let j = 0; j < sub; j++) {
+        const off = (j - mid) * (W / sub), one = m.clone();
+        one.elements[12] += (e[0] / sx) * off; one.elements[14] += (e[2] / sx) * off;
+        rows.push([one, i, sits(i, j)]);
+      }
+      hide.copy(m); hide.elements[13] -= 500;
+      this.seatMesh.setMatrixAt(i, hide);
+    });
+    this.seatMesh.instanceMatrix.needsUpdate = true;
+    const c = new THREE.Color(), meshes = [];
+    for (const open of [false, true]) {
+      const list = rows.filter(r => r[2] === open);
+      if (!list.length) continue;
+      const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#cfcfcf', roughness: 0.5, clearcoat: 0.15, clearcoatRoughness: 0.4, envMapIntensity: 0.5 });
+      const mesh = new THREE.InstancedMesh(stadiumSeatHD({ folded: !open }), mat, list.length);
+      mesh.receiveShadow = true;
+      mesh.castShadow = this.level === 2;
+      list.forEach(([mm, i], k) => { mesh.setMatrixAt(k, mm); mesh.setColorAt(k, this.seatColor(i, c)); });
+      mesh.computeBoundingSphere();
+      this.scene.add(mesh);
+      meshes.push(mesh);
+    }
+    if (meshes[0]) meshes[0].userData.saved = saved;
+    this.nearSeat = meshes;
+  }
+
+  // Advanced mode: every chair on the floor drawn as a concert's folding chair in dark
+  // plastic on a steel frame, the ones near the fan in full (floorChairHD), the rest lighter.
+  // Their ordinary seats are moved out of sight while the fan is in a seat (from above the
+  // plan's own seats stay, as they show the picks).
+  _floorChairs(on) {
+    for (const old of this.floorChair || []) { this.scene?.remove(old); old.geometry.dispose(); old.material.dispose(); }
+    this.floorChair = null;
+    const seats = this.venue?.seats;
+    if (!seats || !this.seatMesh) return;
+    const m = new THREE.Matrix4();
+    if (!on) {
+      if (this._floorSaved) {
+        for (const [i, mat] of this._floorSaved) { m.fromArray(mat); this.seatMesh.setMatrixAt(i, m); }
+        this.seatMesh.instanceMatrix.needsUpdate = true;
+        this._floorSaved = null;
+      }
+      return;
+    }
+    const list = [];
+    for (let i = 0; i < seats.length; i++) if (!seats[i].standing && isFloorChair(seats[i])) list.push(i);
+    if (!list.length) return;
+    if (!this._floorSaved) {
+      this._floorSaved = [];
+      const hide = new THREE.Matrix4();
+      for (const i of list) {
+        this.seatMesh.getMatrixAt(i, m);
+        this._floorSaved.push([i, m.toArray()]);
+        hide.copy(m); hide.elements[13] -= 500;
+        this.seatMesh.setMatrixAt(i, hide);
+      }
+      this.seatMesh.instanceMatrix.needsUpdate = true;
+    }
+    const eye = this.mode === 'seat' ? this.eye : null, R = this.small ? 14 : 24;
+    const near = [], far = [];
+    for (const i of list) {
+      const s = seats[i];
+      (eye && (s.x - eye.x) ** 2 + (s.z - eye.z) ** 2 < R * R ? near : far).push(i);
+    }
+    const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+    const meshes = [];
+    for (const [geo, ids] of [[floorChairHD, near], [floorChairLite, far]]) {
+      if (!ids.length) continue;
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+      const mesh = new THREE.InstancedMesh(geo(), mat, ids.length);
+      mesh.receiveShadow = true;
+      ids.forEach((i, k) => {
+        const s = seats[i];
+        q.setFromAxisAngle(up, s.yaw);
+        mesh.setMatrixAt(k, m.compose(v.set(s.x, s.y, s.z), q, one));
+        // Rental chairs: charcoal, a touch of the category's colour, the fan's own one theirs.
+        c.set('#2a2b2f');
+        if (this.mine?.has(s.id)) c.copy(MAP.mine);
+        mesh.setColorAt(k, c);
+      });
+      mesh.computeBoundingSphere();
+      this.scene.add(mesh);
+      meshes.push(mesh);
+    }
+    this.floorChair = meshes;
+  }
+
+  _clearReal() {
+    this._realToken = null;
+    this._nearSeats(false);
+    this._floorChairs(false);
+    this.real?.clear();
+    this.people?.setReal(null);
+  }
+
   setShow(opts = {}) {
     this.show = { ...(this.show || { color: '#ffffff', mix: 0, fx: 'beat', ocean: 0 }), ...opts };
     this._applyShow();
@@ -1953,6 +2218,9 @@ export class SeatScene {
       upAttr.needsUpdate = true;
     }
     if (this.mode === 'seat') this.setEye(this.eyeOpts);
+    // Advanced: the real people sit down or get up with everyone, and the seats round the fan
+    // open under those who sit.
+    if (this.advanced && this.mode === 'seat' && this.real) this._placeReal();
   }
 
   _applyShow() {
@@ -1963,7 +2231,12 @@ export class SeatScene {
     u.uStickFx.value = { beat: 0, steady: 1, wave: 2 }[o.fx] ?? 0;
     // A K-pop show (BTS and the rest): every fan in the house holds up a light stick, show
     // mode or not. Elsewhere the ocean, when asked for, is the whole crowd too.
-    u.uStickAll.value = o.ocean > 0 || this.venue?.meta?.style === 'kpop' ? 1 : 0;
+    u.uStickAll.value = o.ocean > 0 || this.venue?.meta?.style === 'kpop' || this.advanced ? 1 : 0;
+    // Advanced mode: the whole house holds up the show's light sticks, in its colour.
+    if (this.advanced) { u.uStickCol.value.set(ADV.stick); u.uStickMix.value = Math.max(o.mix, 0.65); }
+    // The house in the dark of a show: the far crowd's clothes dimmed, so the stands read as
+    // people under the lights with their sticks glowing, not as a pale speckle.
+    if (u.uHouse) u.uHouse.value = this.advanced ? 0.42 : 1;
     if (u.uCheer) u.uCheer.value = o.cheer || 0;
     u.uStage.value.set(this.focus?.x || 0, this.focus?.z || 0);
   }
@@ -2002,7 +2275,8 @@ export class SeatScene {
       this.renderer.toneMappingExposure = a.exposure[0] + (a.exposure[1] - a.exposure[0]) * m;
     }
     for (const c of this.cutaways) c.visible = m > 0.35;
-    if (this.bloom) this.bloom.strength = (0.25 + 0.5 * m) * (this.bloomK ?? 1);
+    if (this.bloom) this.bloom.strength = (0.25 + 0.5 * m) * (this.bloomK ?? 1) * (this.advanced ? 1.1 : 1);
+    if (this.advLights) for (const l of this.advLights.children) l.intensity = l.userData.k * (0.25 + 0.75 * m);
   }
 
   // The crowd's figures arrive after the scene's shaders were compiled (_compile), and the
@@ -2068,6 +2342,7 @@ export class SeatScene {
     for (const fn of this.ticks) fn(time, dt);
     this._crowdDots();
     this.people?.update(time, this.moodValue, this.camera, this.focus);
+    this.real?.update(dt);
     this.band?.update(time);
     this.cast?.update(time, dt);
     if (this.seatUniforms) {

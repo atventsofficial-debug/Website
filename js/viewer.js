@@ -378,11 +378,20 @@ export async function openViewer(id, { cat, seat, back, tour } = {}) {
   paintViewer();
   setMode('overview');
   loading.classList.add('gone');
+  startAdvanced();
   startNames(venue);
   if (state.tour) { startTour(); arriveTour(); }
   showShared();
   paintCompare();
   syncCompareBtn();
+}
+
+// Advanced 3D (a show that offers it, meta.advanced): real, animated people round the seat
+// and the show's lighting (scene3d.js setAdvanced). Always on for such a show, on every
+// device: there is no Lite / Advanced choice.
+function startAdvanced() {
+  state.advanced = !!state.venue?.meta?.advanced && !!state.scene;
+  if (state.advanced) state.scene.setAdvanced(true);
 }
 
 // Drop the scene when leaving the viewer: it is heavy.

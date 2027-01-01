@@ -370,7 +370,10 @@ const COLORS = [
 ];
 const FX = [['beat', 'On the beat'], ['steady', 'Steady'], ['wave', 'Wave']];
 const KEY = 'atv-show';
-const DEFAULT = { color: '#a259ff', mix: 0, fx: 'beat', ocean: 0, roam: true, stand: false, cheer: 0, play: true };
+const DEFAULT = { color: '#a259ff', mix: 0, fx: 'beat', ocean: 0, roam: true, cheer: 0, play: true };
+// Everyone seated or on their feet: the fan's choice, else the show's own default (an Advanced
+// 3D show starts with the house standing, as at the real thing; the rest seated).
+const standOf = o => o.stand ?? !!state.venue?.meta?.advanced;
 
 function loadShow() {
   try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULT }; }
@@ -411,8 +414,8 @@ export function showModeFor(mode) {
   // back the fan's choice. A match has no light sticks at all.
   const open = showOpen(), o = state.show;
   const base = kind === 'concert' ? { ...o, cheer: 0 } : { ...o, mix: 0, ocean: 0, fx: 'beat' };
-  state.scene?.setShow(open ? { ...base, stand: !!o.stand && hasSeats(), cheer: kind === 'sport' ? o.cheer || 0 : 0 }
-    : { ...base, mix: 0, ocean: 0, fx: 'beat', stand: false, cheer: 0 });
+  state.scene?.setShow(open ? { ...base, stand: standOf(o) && hasSeats(), cheer: kind === 'sport' ? o.cheer || 0 : 0 }
+    : { ...base, mix: 0, ocean: 0, fx: 'beat', stand: !!state.venue?.meta?.advanced && hasSeats(), cheer: 0 });
   state.scene?.setRoam(inSeat && roamOn());
   // The athletes play on unless a Plus fan holds them still.
   state.scene?.setPlay?.(!(open && kind === 'sport' && o.play === false));
@@ -452,7 +455,7 @@ function paintShow() {
           <label class="show-sw show-custom" title="Your own colour"${o.mix > 0 && !COLORS.some(([c]) => c === o.color) ? ' data-on="true"' : ''}><input type="color" value="${esc(o.color)}" data-show="custom" aria-label="Your own colour"><svg aria-hidden="true"><use href="#i-plus"/></svg></label></div>
         ${seg('mix', [['0', 'Mixed'], ['1', 'All my colour']], o.mix > 0 ? '1' : '0')}</dd></div>
       <div><dt>Effect</dt><dd>${seg('fx', FX, o.fx)}</dd></div>
-      ${hasSeats() ? `<div><dt>Everyone</dt><dd>${seg('stand', [['0', 'Seated'], ['1', 'Standing up']], o.stand ? '1' : '0')}</dd></div>` : ''}
+      ${hasSeats() ? `<div><dt>Everyone</dt><dd>${seg('stand', [['0', 'Seated'], ['1', 'Standing up']], standOf(o) ? '1' : '0')}</dd></div>` : ''}
       <div><dt>Crowd</dt><dd>${seg('ocean', [['0', 'As it is'], ['1', 'Light-stick ocean']], o.ocean > 0 ? '1' : '0')}</dd></div>
       ${hasBand() ? `<div><dt>Artist</dt><dd>${seg('roam', [['1', 'Walk the stage'], ['0', 'Stay put']], o.roam === false ? '0' : '1')}</dd></div>` : ''}
       <div><dt>Lights</dt><dd>${seg('lights', [['1', 'Show lights'], ['0', 'House lights up']], state.showLights === false ? '0' : '1')}</dd></div>
@@ -472,7 +475,7 @@ function paintMatch() {
   const seg = (group, opts, cur) => `<div class="show-seg">${opts.map(([val, label]) => `<button type="button" data-show="${group}" data-val="${esc(val)}" aria-pressed="${String(val) === String(cur)}">${esc(label)}</button>`).join('')}</div>`;
   panel.innerHTML = `${head}
     <dl class="show-rows">
-      ${hasSeats() ? `<div><dt>Everyone</dt><dd>${seg('stand', [['0', 'Seated'], ['1', 'Standing up']], o.stand ? '1' : '0')}</dd></div>` : ''}
+      ${hasSeats() ? `<div><dt>Everyone</dt><dd>${seg('stand', [['0', 'Seated'], ['1', 'Standing up']], standOf(o) ? '1' : '0')}</dd></div>` : ''}
       <div><dt>Crowd</dt><dd>${seg('cheer', [['0', 'As it is'], ['0.7', 'Cheering']], o.cheer > 0 ? '0.7' : '0')}</dd></div>
       ${state.scene?.cast ? `<div><dt>Athletes</dt><dd>${seg('play', [['1', 'In play'], ['0', 'Hold still']], o.play === false ? '0' : '1')}</dd></div>` : ''}
       <div><dt>Lights</dt><dd>${seg('lights', [['1', 'Match lights'], ['0', 'House lights up']], state.showLights === false ? '0' : '1')}</dd></div>
